@@ -480,6 +480,13 @@ function queueSave(id,data){
 }
 const saveCur=()=>{const b=STATE.months[viewIdx];if(b)queueSave(b.id,monthDoc(b))};
 const saveMeta=()=>queueSave('meta',{type:'meta',v:1,history:clone(STATE.history||[])});
+/* called by the updater in index.html before reloading into a new version: commit whatever is being typed and wait for saves */
+window.__beforeUpdate=async()=>{
+  try{const a=document.activeElement;if(a&&a!==document.body&&a.blur)a.blur()}catch(_){}
+  await new Promise(r=>setTimeout(r,80));
+  clearTimeout(saveT);if(pending.size&&!saving)flush();
+  const t0=Date.now();while((pending.size||saving)&&Date.now()-t0<5000)await new Promise(r=>setTimeout(r,100));
+};
 async function flush(){
   if(saving)return;saving=true;
   while(pending.size){const [id,data]=pending.entries().next().value;pending.delete(id);
