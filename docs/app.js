@@ -241,7 +241,7 @@ function init3D(){
   EDGE_M=new THREE.LineBasicMaterial({color:0x5a3d26,transparent:true,opacity:.35});PLANK=plankTex();
   const controls=new THREE.OrbitControls(camera,renderer.domElement);
   Object.assign(controls,{enableDamping:true,dampingFactor:.09,screenSpacePanning:false,minDistance:4,maxDistance:110,maxPolarAngle:1.38,minPolarAngle:.12,rotateSpeed:.75,zoomSpeed:.9,panSpeed:.9});
-  controls.touches={ONE:THREE.TOUCH.ROTATE,TWO:THREE.TOUCH.DOLLY_PAN};
+  controls.touches={ONE:THREE.TOUCH.PAN,TWO:THREE.TOUCH.DOLLY_PAN};controls.mouseButtons={LEFT:THREE.MOUSE.PAN,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.ROTATE};
   controls.target.set(15,.5,13.75);
   const root=new THREE.Group();scene.add(root);
   R3={renderer,scene,camera,controls,root};
@@ -336,6 +336,20 @@ function pick(e){const r=R3.renderer.domElement.getBoundingClientRect();ndc.set(
 function bindInput(){
   const el=R3.renderer.domElement,{controls}=R3;let down=null;
   controls.addEventListener('start',()=>{fly=null;$('hint').style.opacity=0});controls.addEventListener('change',()=>dirty=true);
+  // two-finger twist turns the house around its centre (pinch zoom and two-finger move stay with OrbitControls)
+  const tp=new Map();let twA=null,twAcc=0,twOn=false;const Y=new THREE.Vector3(0,1,0);
+  const ang=()=>{const [a,b]=[...tp.values()];return Math.atan2(b[1]-a[1],b[0]-a[0])};
+  const twistStart=()=>{twA=tp.size===2?ang():null;twAcc=0;twOn=false};
+  el.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;tp.set(e.pointerId,[e.clientX,e.clientY]);twistStart()});
+  el.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'||!tp.has(e.pointerId))return;tp.set(e.pointerId,[e.clientX,e.clientY]);
+    if(tp.size!==2||twA==null)return;const a=ang();let d=a-twA;twA=a;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;
+    if(!twOn){twAcc+=d;if(Math.abs(twAcc)<.07)return;twOn=true;d=twAcc}
+    const {camera}=R3;const off=camera.position.clone().sub(controls.target).applyAxisAngle(Y,d);camera.position.copy(controls.target).add(off);fly=null;dirty=true});
+  const tEnd=e=>{if(!tp.has(e.pointerId))return;tp.delete(e.pointerId);twistStart()};
+  el.addEventListener('pointerup',tEnd);el.addEventListener('pointercancel',tEnd);
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+  if(matchMedia('(pointer:coarse)').matches)$('hint').textContent='אצבע אחת מזיזה · צביטה לזום · סיבוב בשתי אצבעות מסובב את הבית · לחיצה על ארון פותחת אותו';
+  else $('hint').textContent='גרירה מזיזה · גרירה בכפתור ימני מסובבת · גלגלת לזום · לחיצה על ארון פותחת אותו';
   el.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now(),n:(down&&down.n)||0}});
   el.addEventListener('pointerup',e=>{if(!down)return;const mv=Math.hypot(e.clientX-down.x,e.clientY-down.y),dt=performance.now()-down.t;down=null;if(mv>7||dt>600)return;
     const hits=pick(e);const h=hits.find(x=>{let o=x.object;while(o&&!o.userData.obj)o=o.parent;return !!o});
@@ -394,6 +408,7 @@ function panelBody(o){
   return '';
 }
 function openPanel(o,anim=true){
+  if(anim){const t=navTop();if(!(t&&t.t==='panel'&&panelObj))navPush({t:'panel'})}
   panelObj=o;const pn=$('panel');pn.style.setProperty('--c',o.color);
   $('ph').innerHTML=`<div><h2>${esc(o.kind==='tv'?'חדר המגמה':first(o.title))}</h2><span class="tot n">${esc(fmt(o.total))}</span> ${chip(o.delta,'מהחודש הקודם')}</div><button class="edit" type="button" id="editP">עריכה</button><button class="x" type="button" id="closeP" aria-label="סגירה">✕</button>`;
   $('pb').innerHTML=(anim&&o.kind!=='tv'?'<div class="lid"><i></i><i></i></div>':'')+panelBody(o);
@@ -402,8 +417,15 @@ function openPanel(o,anim=true){
   if(o.kind==='tv')requestAnimationFrame(drawChart);
   if(anim)setTimeout(()=>$('closeP')?.focus({preventScroll:true}),350);
 }
-function closePanel(){panelObj=null;outDrawers.clear();$('panel').classList.remove('on');$('panel').setAttribute('aria-hidden','true');R3&&R3.renderer.domElement.focus({preventScroll:true})}
-$('panel').addEventListener('click',e=>{if(e.target.closest('#closeP')){closePanel();return}if(e.target.closest('#editP')){const o=panelObj;closePanel();openEditor(secFor(o));return}const d=e.target.closest('[data-drawer]');if(d){const k=d.dataset.drawer;outDrawers.has(k)?outDrawers.delete(k):outDrawers.add(k);const sc=$('pb').scrollTop;openPanel(panelObj,false);$('pb').scrollTop=sc}});
+const NAV=[];const navTop=()=>NAV[NAV.length-1];
+function navPush(e){NAV.push(e);try{history.pushState({n:NAV.length},'')}catch(_){}}
+function camPose(){if(!R3)return null;return {t:R3.controls.target.clone(),p:R3.camera.position.clone()}}
+function navUndo(e){if(e.t==='panel')closePanelUI();else if(e.t==='editor')closeEditorUI();else if(e.t==='room'&&e.pose)flyTo(e.pose.t,e.pose.p)}
+addEventListener('popstate',ev=>{const n=(ev.state&&ev.state.n)||0;while(NAV.length>n)navUndo(NAV.pop())});
+function closePanel(){const t=navTop();if(t&&t.t==='panel'&&panelObj)history.back();else closePanelUI()}
+function closeEditor(){const t=navTop();if(t&&t.t==='editor'&&edOpen)history.back();else closeEditorUI()}
+function closePanelUI(){panelObj=null;outDrawers.clear();$('panel').classList.remove('on');$('panel').setAttribute('aria-hidden','true');R3&&R3.renderer.domElement.focus({preventScroll:true})}
+$('panel').addEventListener('click',e=>{if(e.target.closest('#closeP')){closePanel();return}if(e.target.closest('#editP')){const o=panelObj;closePanelUI();const t=navTop();if(t&&t.t==='panel')NAV[NAV.length-1]={t:'editor'};openEditor(secFor(o));return}const d=e.target.closest('[data-drawer]');if(d){const k=d.dataset.drawer;outDrawers.has(k)?outDrawers.delete(k):outDrawers.add(k);const sc=$('pb').scrollTop;openPanel(panelObj,false);$('pb').scrollTop=sc}});
 function drawChart(){
   const s=$('chart'),tip=$('tip');if(!s)return;const W=s.clientWidth,Hh=s.clientHeight;if(!W||!Hh)return;
   const h=D.history,n=h.length,m={l:8,r:56,t:12,b:26};const max=Math.max(...h.map(x=>x.total));const step=max>1.2e6?250000:200000;const top=Math.ceil(max/step)*step;
@@ -481,9 +503,9 @@ function renderEditor(){
 const privacyText=()=>MODE==='live'?'הנתונים נשמרים בחשבון שלך באזור פרטי: כללי האבטחה של מסד הנתונים מאפשרים רק לך לקרוא ולכתוב אותם.':MODE==='local'?'מצב מקומי: הנתונים נשמרים רק בדפדפן הזה, במכשיר הזה. כדאי לשמור גיבוי מדי פעם.':'זה מצב הדגמה: השינויים לא נשמרים.';
 function importForm(){return `<div class="opt"><h3>ייבוא מהגיליון (קובץ CSV)</h3><p class="muted">בגיליון Google פותחים את הלשונית "חלוקה לקטגוריות", ואז קובץ ← הורדה ← ערכים מופרדים בפסיקים (CSV). את הקובץ שירד בוחרים כאן. נקראים החודש האחרון, החודש שלפניו וטבלת ההיסטוריה. הייבוא מחליף את הנתונים הקיימים.</p><label class="f">קובץ CSV<input type="file" id="csvFile" accept=".csv,text/csv"></label><button class="tbtn main" type="button" data-act="import">ייבוא</button><div class="msg" id="impMsg"></div></div>`}
 function backupForm(){return `<div class="opt"><h3>גיבוי</h3><p class="muted">שמירת כל הנתונים לקובץ במחשב, ושחזור מקובץ כזה.</p><div class="mbar"><button class="sbtn" type="button" data-act="export">הורדת גיבוי</button><label class="sbtn" style="display:inline-flex;align-items:center;cursor:pointer">שחזור מגיבוי<input type="file" id="jsonFile" accept=".json,application/json" hidden></label></div><div class="msg" id="bakMsg"></div></div>`}
-function openEditor(s){if(!B())return;if(s)openSecs.add(s);edSnap=JSON.stringify({months:STATE.months,history:STATE.history});edOpen=true;renderEditor();const e=$('editor');e.classList.add('on');e.setAttribute('aria-hidden','false');setSave(MODE==='live'?'שינויים נשמרים אוטומטית':MODE==='local'?'נשמר אוטומטית בדפדפן הזה':'מצב הדגמה · השינויים לא נשמרים',MODE==='demo'?'warn':'');
+function openEditor(s){if(!B())return;{const t=navTop();if(!(t&&t.t==='editor'))navPush({t:'editor'})}if(s)openSecs.add(s);edSnap=JSON.stringify({months:STATE.months,history:STATE.history});edOpen=true;renderEditor();const e=$('editor');e.classList.add('on');e.setAttribute('aria-hidden','false');setSave(MODE==='live'?'שינויים נשמרים אוטומטית':MODE==='local'?'נשמר אוטומטית בדפדפן הזה':'מצב הדגמה · השינויים לא נשמרים',MODE==='demo'?'warn':'');
   if(s){const d=$('eb').querySelector(`[data-sec="${s}"]`);if(d)setTimeout(()=>d.scrollIntoView({block:'start',behavior:'smooth'}),60)}setTimeout(()=>$('closeE').focus({preventScroll:true}),300)}
-function closeEditor(){edOpen=false;$('editor').classList.remove('on');$('editor').setAttribute('aria-hidden','true');flush()}
+function closeEditorUI(){edOpen=false;$('editor').classList.remove('on');$('editor').setAttribute('aria-hidden','true');flush()}
 let rbT=null;function scheduleRebuild(now){clearTimeout(rbT);rbT=setTimeout(rebuildAll,now?0:350)}
 function rebuildAll(){derive();buildObjects();build3D();renderDock();if(panelObj){const o=objById(panelObj.id);if(o)openPanel(o,false);else closePanel()}}
 let armed=null;
@@ -547,7 +569,7 @@ function renderDock(){
   $('dock').innerHTML=[['all','מרכז הבית',c.total],['liquid','נזילים',c.liqTotal],['split','חלוקה · ביד',c.inHand],['locked','נעולים',c.lockTotal],['kids','פינת ילדים',kidsTotal(D.cur)],['trend','מגמה',L?L.liquid:c.oursT]].map(([k,l,v])=>`<button class="chipb${k===lastWhere?' here':''}" type="button" data-go="${k}"><b>${esc(l)}</b><span class="n">${esc(short(v))}</span></button>`).join('');
   status(MODE==='live'?'הנתונים שלך · '+D.cur.month:MODE==='local'?'מקומי · '+D.cur.month:'הדגמה · נתונים לדוגמה',MODE==='demo'?'warn':'ok');
 }
-$('dock').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){closePanel();goRoom(b.dataset.go)}});
+$('dock').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){const pose=camPose();const t=navTop();if(t&&t.t==='panel'&&panelObj){closePanelUI();NAV[NAV.length-1]={t:'room',pose}}else navPush({t:'room',pose});goRoom(b.dataset.go)}});
 const FB=!!(window.FIREBASE_CONFIG&&window.firebase);
 function showWelcome(kind,extra){
   const w=$('welcome'),c=$('wcard');w.hidden=false;
@@ -597,7 +619,7 @@ function listen(col){
     hideWelcome();rebuildAll();if(wasFirst)goRoom('all');
   },err=>{clearTimeout(slow);showWelcome('error','אין גישה לנתונים ('+(err&&err.code||'שגיאה')+'). נסו להתנתק ולהתחבר שוב.')});
 }
-function stopListening(){if(unsub)unsub();unsub=null;COL=null;pending.clear();STATE={months:[],history:[]};viewIdx=-1;closePanel();if(edOpen)closeEditor();rebuildAll()}
+function stopListening(){if(unsub)unsub();unsub=null;COL=null;pending.clear();STATE={months:[],history:[]};viewIdx=-1;closePanelUI();if(edOpen)closeEditorUI();NAV.length=0;rebuildAll()}
 async function signIn(){
   const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
   try{await firebase.auth().signInWithPopup(p)}
