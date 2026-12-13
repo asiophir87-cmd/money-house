@@ -501,7 +501,7 @@ function renderEditor(){
   eb.innerHTML=h;eb.scrollTop=sc;
 }
 const privacyText=()=>MODE==='live'?'הנתונים נשמרים בחשבון שלך באזור פרטי: כללי האבטחה של מסד הנתונים מאפשרים רק לך לקרוא ולכתוב אותם.':MODE==='local'?'מצב מקומי: הנתונים נשמרים רק בדפדפן הזה, במכשיר הזה. כדאי לשמור גיבוי מדי פעם.':'זה מצב הדגמה: השינויים לא נשמרים.';
-function importForm(){return `<div class="opt"><h3>ייבוא מהגיליון (קובץ CSV)</h3><p class="muted">בגיליון Google פותחים את הלשונית "חלוקה לקטגוריות", ואז קובץ ← הורדה ← ערכים מופרדים בפסיקים (CSV). את הקובץ שירד בוחרים כאן. נקראים החודש האחרון, החודש שלפניו וטבלת ההיסטוריה. הייבוא מחליף את הנתונים הקיימים.</p><label class="f">קובץ CSV<input type="file" id="csvFile" accept=".csv,text/csv"></label><button class="tbtn main" type="button" data-act="import">ייבוא</button><div class="msg" id="impMsg"></div></div>`}
+function importForm(){return (FB&&MODE==='live'?`<div class="opt"><h3>ייבוא ישיר מהגיליון</h3><p class="muted">מדביקים את הקישור לגיליון Google שלך. בפעם הראשונה Google יבקש אישור לקרוא את הגיליונות שלך. רק את/ה מאשר/ת, והגיליון נשאר פרטי. נקראת הלשונית "חלוקה לקטגוריות". הייבוא מחליף את הנתונים הקיימים.</p><label class="f">קישור לגיליון<input type="url" id="sheetUrl" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/..." value="${esc(localStorage.getItem('money-house:sheet')||'')}"></label><button class="tbtn main" type="button" data-act="importSheet">ייבוא מהגיליון</button><div class="msg" id="sheetMsg"></div></div>`:'')+`<div class="opt"><h3>ייבוא מהגיליון (קובץ CSV)</h3><p class="muted">בגיליון Google פותחים את הלשונית "חלוקה לקטגוריות", ואז קובץ ← הורדה ← ערכים מופרדים בפסיקים (CSV). את הקובץ שירד בוחרים כאן. נקראים החודש האחרון, החודש שלפניו וטבלת ההיסטוריה. הייבוא מחליף את הנתונים הקיימים.</p><label class="f">קובץ CSV<input type="file" id="csvFile" accept=".csv,text/csv"></label><button class="tbtn main" type="button" data-act="import">ייבוא</button><div class="msg" id="impMsg"></div></div>`}
 function backupForm(){return `<div class="opt"><h3>גיבוי</h3><p class="muted">שמירת כל הנתונים לקובץ במחשב, ושחזור מקובץ כזה.</p><div class="mbar"><button class="sbtn" type="button" data-act="export">הורדת גיבוי</button><label class="sbtn" style="display:inline-flex;align-items:center;cursor:pointer">שחזור מגיבוי<input type="file" id="jsonFile" accept=".json,application/json" hidden></label></div><div class="msg" id="bakMsg"></div></div>`}
 function openEditor(s){if(!B())return;{const t=navTop();if(!(t&&t.t==='editor'))navPush({t:'editor'})}if(s)openSecs.add(s);edSnap=JSON.stringify({months:STATE.months,history:STATE.history});edOpen=true;renderEditor();const e=$('editor');e.classList.add('on');e.setAttribute('aria-hidden','false');setSave(MODE==='live'?'שינויים נשמרים אוטומטית':MODE==='local'?'נשמר אוטומטית בדפדפן הזה':'מצב הדגמה · השינויים לא נשמרים',MODE==='demo'?'warn':'');
   if(s){const d=$('eb').querySelector(`[data-sec="${s}"]`);if(d)setTimeout(()=>d.scrollIntoView({block:'start',behavior:'smooth'}),60)}setTimeout(()=>$('closeE').focus({preventScroll:true}),300)}
@@ -548,12 +548,37 @@ function replaceAll(months,history){
 async function doImport(file,msgEl){
   const say=(t,ok)=>{msgEl.textContent=t;msgEl.style.background=ok?'#e2f6e7':''};
   if(!file){say('בחרו קודם קובץ CSV.');return false}
-  let o=null;try{o=parseSheet(parseCSV(await file.text()))}catch(e){}
+  return applyRows(parseCSV(await file.text()),say);
+}
+function applyRows(rows,say){
+  let o=null;try{o=parseSheet(rows)}catch(e){}
   if(!o||!o.cur||!o.cur.holdings.length){say('לא מצאנו בקובץ חודש במבנה המוכר (טבלה עם "קטגוריה" ו"מיקום הכספים"). ודאו שהורדתם את הלשונית "חלוקה לקטגוריות".');return false}
   const months=[o.prev,o.cur].filter(Boolean).map(b=>normBlock({...b,kids:b.kids.map(k=>({name:k.name}))}));
   replaceAll(months,(o.history||[]).map(x=>({month:x.month,total:x.total,liquid:x.liquid,note:x.note||''})));
   say(`יובאו ${months.length} חודשים ו-${STATE.history.length} שורות היסטוריה.`,true);return true;
 }
+let sheetTok=null;
+async function sheetToken(force){
+  if(sheetTok&&!force&&Date.now()<sheetTok.exp)return sheetTok.t;
+  const p=new firebase.auth.GoogleAuthProvider();p.addScope('https://www.googleapis.com/auth/spreadsheets.readonly');
+  const u=firebase.auth().currentUser;if(!u)throw {code:'no-user'};
+  const res=await u.reauthenticateWithPopup(p);const t=res&&res.credential&&res.credential.accessToken;if(!t)throw {code:'no-token'};
+  sheetTok={t,exp:Date.now()+50*60*1000};return t;
+}
+async function importFromSheet(url,msgEl){
+  const say=(t,ok)=>{msgEl.textContent=t;msgEl.style.background=ok?'#e2f6e7':''};
+  const m=String(url||'').match(/\/d\/([a-zA-Z0-9_-]{20,})/)||String(url||'').trim().match(/^([a-zA-Z0-9_-]{30,})$/);
+  if(!m){say('הדביקו את הקישור המלא לגיליון (מתחיל ב-https://docs.google.com/spreadsheets/d/).');return false}
+  say('מתחבר לגיליון…');
+  const go=async force=>{const t=await sheetToken(force);return fetch(`https://sheets.googleapis.com/v4/spreadsheets/${m[1]}/values/${encodeURIComponent("'חלוקה לקטגוריות'!A1:L8000")}`,{headers:{Authorization:'Bearer '+t}})};
+  let r;try{r=await go(false);if(r.status===401)r=await go(true)}
+  catch(e){const c=e&&e.code;say(c==='auth/popup-blocked'?'הדפדפן חסם את חלון האישור של Google. אפשרו חלונות קופצים לאתר ונסו שוב.':c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'?'חלון האישור נסגר לפני שאושר. נסו שוב.':c==='auth/user-mismatch'?'בחרו באותו חשבון Google שאיתו נכנסתם לאתר.':'לא הצלחנו לקבל אישור מ-Google ('+(c||'שגיאה')+').');return false}
+  if(!r.ok){let msg='';try{msg=(await r.json()).error.message||''}catch(_){}
+    say(r.status===404?'הגיליון לא נמצא. בדקו את הקישור.':r.status===400?'לא מצאנו בגיליון לשונית בשם "חלוקה לקטגוריות".':r.status===403&&/has not been used|disabled/i.test(msg)?'צריך להפעיל את הרשות לקריאת גיליונות בפרויקט (שלב 5 בהגדרה).':r.status===403?'לחשבון הזה אין גישה לגיליון.':'שגיאה בקריאת הגיליון ('+r.status+').');return false}
+  const j=await r.json();localStorage.setItem('money-house:sheet',url.trim());
+  return applyRows(j.values||[],say);
+}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-act=importSheet]');if(!b)return;b.disabled=true;try{await importFromSheet($('sheetUrl').value,$('sheetMsg'))}finally{b.disabled=false}});
 function exportBackup(){
   const blob=new Blob([JSON.stringify({app:'money-house',v:1,savedAt:new Date().toISOString(),months:STATE.months,history:STATE.history},null,1)],{type:'application/json'});
   const a=document.createElement('a');const d=new Date();a.href=URL.createObjectURL(blob);a.download=`money-house-backup-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
