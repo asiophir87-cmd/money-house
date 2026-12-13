@@ -311,7 +311,7 @@ function build3D(){
   label(`פינת הילדים · <span class="n">${esc(fmt(kidsT))}</span>`,'sign kids',2190,(KGATE[0]+KGATE[1])/2,400);
   label(`מרכז הבית<strong class="n">${esc(fmt(c.total))}</strong>סך הכל בבית`,'sign big',1500,1500,260);
   label('חדר המגמה','sign trend',2300,1900,40);
-  for(const o of OBJ)if(o.kind!=='tv')label(plateHTML(o),'plate',o.u+o.wu/2,o.v+o.wv/2,16+o.h+26,o.id);
+  for(const o of OBJ)if(o.kind!=='tv')label(plateHTML(o),o.kind==='safe'?'plate safe':'plate',o.u+o.wu/2,o.v+o.wv/2,16+o.h+26,o.id);
   label(plateHTML(objById('tv')),'plate',2710,1045,330,'tv');
   dirty=true;
 }
@@ -357,7 +357,7 @@ function bindInput(){
     if(panelObj)closePanel();
   });
   el.addEventListener('dblclick',e=>{const h=pick(e)[0];if(!h)return;const {camera,controls}=R3;const t=h.point.clone();t.y=.5;const off=camera.position.clone().sub(controls.target).multiplyScalar(.55);if(off.length()<controls.minDistance)off.setLength(controls.minDistance);flyTo(t,t.clone().add(off),600)});
-  $('labels').addEventListener('click',e=>{const p=e.target.closest('[data-obj]');if(p){const o=objById(p.dataset.obj);if(o)openPanel(o)}});
+  $('labels').addEventListener('click',e=>{if(e.target.closest('.edin'))return;{const st=e.target.closest('.plate.safe strong');if(st&&EDITMODE&&canEdit()){plateEdit(st);return}}const p=e.target.closest('[data-obj]');if(p){const o=objById(p.dataset.obj);if(o)openPanel(o)}});
   $('labels').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const p=e.target.closest('[data-obj]');if(p){e.preventDefault();const o=objById(p.dataset.obj);if(o)openPanel(o)}}});
   $('cam').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const z=b.dataset.c;if(z==='in')orbitBy(0,.7);else if(z==='out')orbitBy(0,1/.7);else if(z==='left')orbitBy(-Math.PI/4);else if(z==='right')orbitBy(Math.PI/4);else goRoom('all')});
   addEventListener('keydown',e=>{if(e.key==='Escape'){if(edOpen)closeEditor();else if(panelObj)closePanel();return}
@@ -414,8 +414,8 @@ function panelBody(o){
 function openPanel(o,anim=true){
   if(anim){const t=navTop();if(!(t&&t.t==='panel'&&panelObj))navPush({t:'panel'})}
   panelObj=o;const pn=$('panel');pn.style.setProperty('--c',o.color);
-  $('ph').innerHTML=`<div><h2>${esc(o.kind==='tv'?'חדר המגמה':first(o.title))}</h2><span class="tot n">${esc(fmt(o.total))}</span> ${chip(o.delta,'מהחודש הקודם')}</div><button class="edit" type="button" id="editP">עריכה</button><button class="x" type="button" id="closeP" aria-label="סגירה">✕</button>`;
-  const body=panelBody(o);$('pb').innerHTML=(anim&&o.kind!=='tv'?'<div class="lid"><i></i><i></i></div>':'')+(EDR.size?'<p class="edtip">לחיצה על סכום עם ✎ משנה אותו במקום</p>':'')+body;
+  $('ph').innerHTML=`<div><h2>${esc(o.kind==='tv'?'חדר המגמה':first(o.title))}</h2><span class="tot n">${esc(fmt(o.total))}</span> ${chip(o.delta,'מהחודש הקודם')}</div><button class="x" type="button" id="closeP" aria-label="סגירה">✕</button>`;
+  const body=panelBody(o);$('pb').innerHTML=(anim&&o.kind!=='tv'?'<div class="lid"><i></i><i></i></div>':'')+(EDR.size?'<p class="edtip">לחיצה על סכום עם ✎ משנה אותו במקום</p>':'')+body+(canEdit()?'<button class="advlink" type="button" id="editP">עריכה מתקדמת: הוספה, מחיקה ושינוי שמות</button>':'');
   if(anim){pn.classList.remove('on');void pn.offsetWidth}
   pn.classList.add('on');pn.setAttribute('aria-hidden','false');
   if(o.kind==='tv')requestAnimationFrame(drawChart);
@@ -429,6 +429,20 @@ addEventListener('popstate',ev=>{const n=(ev.state&&ev.state.n)||0;while(NAV.len
 function closePanel(){const t=navTop();if(t&&t.t==='panel'&&panelObj)history.back();else closePanelUI()}
 function closeEditor(){const t=navTop();if(t&&t.t==='editor'&&edOpen)history.back();else closeEditorUI()}
 function closePanelUI(){panelObj=null;outDrawers.clear();$('panel').classList.remove('on');$('panel').setAttribute('aria-hidden','true');R3&&R3.renderer.domElement.focus({preventScroll:true})}
+let EDITMODE=false;
+function setEditMode(on){EDITMODE=!!on;document.body.classList.toggle('editmode',EDITMODE);$('editBar').hidden=!EDITMODE;if(EDITMODE)$('hint').style.opacity=0;$('editBtn').setAttribute('aria-pressed',EDITMODE)}
+$('editBar').addEventListener('click',e=>{const b=e.target.closest('[data-eb]');if(!b)return;if(b.dataset.eb==='adv'){setEditMode(false);openEditor(panelObj?secFor(panelObj):null)}else setEditMode(false)});
+function plateEdit(st){
+  const plate=st.closest('[data-obj]');const o=objById(plate.dataset.obj);if(!o||!o.row||st.querySelector('input'))return;
+  const ref=o.row,old=ref.amt;st.classList.add('editing');st.innerHTML=`<input class="edin" type="text" inputmode="decimal" dir="ltr" value="${esc(String(Math.round(old*100)/100))}" aria-label="סכום חדש">`;
+  const inp=st.querySelector('input');inp.focus();inp.select();let done=false;
+  const finish=save=>{if(done)return;done=true;const v=num(inp.value);
+    if(save&&v!=null&&v!==old){ref.amt=v;saveCur();rebuildAll();const n=document.querySelector(`#labels [data-obj="${o.id}"]`);if(n){n.classList.add('saved');setTimeout(()=>n.classList.remove('saved'),1300)}}
+    else st.innerHTML=esc(fmt(old)),st.classList.remove('editing')};
+  inp.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter'){ev.preventDefault();finish(true)}else if(ev.key==='Escape'){ev.preventDefault();finish(false)}});
+  inp.addEventListener('blur',()=>finish(true));
+  ['pointerdown','pointerup','click'].forEach(t=>inp.addEventListener(t,ev=>ev.stopPropagation()));
+}
 function startInline(el){
   const ref=EDR.get(el.dataset.ed);if(!ref||el.querySelector('input'))return;
   const old=ref.amt;el.classList.add('editing');el.innerHTML=`<input class="edin" type="text" inputmode="decimal" dir="ltr" value="${old==null?'':esc(String(Math.round(old*100)/100))}" aria-label="סכום חדש">`;
@@ -547,7 +561,7 @@ $('eb').addEventListener('click',async e=>{const btn=e.target.closest('[data-act
 $('closeE').addEventListener('click',closeEditor);
 $('undoE').addEventListener('click',()=>{if(!edSnap)return;const s=JSON.parse(edSnap);const curIds=new Set(STATE.months.map(m=>m.id));STATE.months=s.months.map(normBlock);STATE.history=s.history||[];
   for(const id of curIds)if(!STATE.months.some(m=>m.id===id))queueSave(id,null);for(const m of STATE.months)queueSave(m.id,monthDoc(m));saveMeta();viewIdx=Math.min(viewIdx,STATE.months.length-1);rebuildAll();renderEditor();setSave('השינויים בוטלו','ok')});
-$('editBtn').addEventListener('click',()=>{if(!B()){showWelcome(COL?'empty':'signin');return}edOpen?closeEditor():openEditor()});
+$('editBtn').addEventListener('click',()=>{if(!B()){showWelcome(COL?'empty':'signin');return}if(edOpen){closeEditor();return}setEditMode(!EDITMODE)});
 
 /* ---------- import from a CSV export of the sheet, backup to / from a JSON file ---------- */
 function parseCSV(t){const rows=[];let row=[],cur='',q=false;t=t.replace(/^﻿/,'');
@@ -633,7 +647,7 @@ $('welcome').addEventListener('click',async e=>{const b=e.target.closest('[data-
   else if(b.dataset.act==='import'){await doImport($('csvFile').files[0],$('impMsg'))}
 });
 let hudH=64,dockH=80;
-const syncHud=()=>{hudH=document.querySelector('.hud').offsetHeight;dockH=$('dock').offsetHeight;$('toprow').style.top=(hudH+10)+'px';$('cam').style.bottom=(dockH+14)+'px';$('hint').style.top=(hudH+62)+'px';$('acctMenu').style.top=(hudH+6)+'px'};
+const syncHud=()=>{hudH=document.querySelector('.hud').offsetHeight;dockH=$('dock').offsetHeight;$('toprow').style.top=(hudH+10)+'px';$('cam').style.bottom=(dockH+14)+'px';$('hint').style.top=(hudH+62)+'px';$('editBar').style.top=(hudH+62)+'px';$('acctMenu').style.top=(hudH+6)+'px'};
 addEventListener('resize',syncHud);
 
 /* ---------- storage backends: Firebase (per-user) or this browser only ---------- */

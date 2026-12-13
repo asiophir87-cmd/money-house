@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta http-equiv="Cache-Control" content="no-cache">
-<script>(function(){var V='7';window.APP_V=V;var busy=false;
+<script>(function(){var V='8';window.APP_V=V;var busy=false;
 function chk(){if(busy)return;busy=true;try{fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){busy=false;t=(t||'').trim();if(t&&t!==V&&new URLSearchParams(location.search).get('v')!==t)location.replace(location.pathname+'?v='+t+location.hash)}).catch(function(){busy=false})}catch(e){busy=false}}
 chk();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')chk()});addEventListener('pageshow',function(e){if(e.persisted)chk()});setInterval(chk,30*60*1000);})();</script>
 
@@ -170,6 +170,17 @@ details.sec>summary span{font-weight:600;font-size:15px;opacity:.75}
 .edin{font:inherit;font-weight:800;width:8.5em;max-width:46vw;padding:4px 8px;border:2.5px solid var(--ol);border-radius:8px;background:#fffdf5;color:inherit;text-align:center}
 .drawer{font:inherit;color:inherit}
 .edtip{font-size:13px;opacity:.75;margin:0 2px 8px}
+#editBar{position:fixed;z-index:15;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);top:var(--ebt,130px);background:#3a2a1c;color:#fff8ec;border-radius:999px;padding:5px 6px 5px 14px;font-size:13px;display:flex;flex-wrap:nowrap;gap:6px;white-space:nowrap;align-items:center;justify-content:space-between;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+#editBar[hidden]{display:none}
+#editBar button{font:inherit;font-weight:700;border:2px solid #fff8ec;background:transparent;color:#fff8ec;border-radius:999px;padding:3px 10px;margin-inline-start:4px;cursor:pointer;font-size:13px}
+#editBar button.main{background:#f2cf4a;color:#3a2a1c;border-color:#f2cf4a}
+body.editmode .plate.safe strong{border-bottom:2px dashed #8a5a32;cursor:text}
+body.editmode .plate.safe strong::after{content:" ✎";font-size:.75em;opacity:.7}
+body.editmode .plate.safe strong.editing{border:0}body.editmode .plate.safe strong.editing::after{content:none}
+.plate .edin{width:7em;font-size:17px;padding:2px 6px}
+.plate.saved{background:#c9f0d3}
+body.editmode #editBtn{background:#f2cf4a;color:#3a2a1c}
+.advlink{display:block;width:100%;margin-top:14px;font:inherit;font-size:14px;background:transparent;border:2px dashed rgba(90,61,38,.45);border-radius:12px;padding:10px;color:inherit;cursor:pointer}
 </style>
 </head>
 <body>
@@ -181,6 +192,7 @@ details.sec>summary span{font-weight:600;font-size:15px;opacity:.75}
 </header>
 <div class="acctMenu" id="acctMenu" hidden></div>
 <div class="toprow" id="toprow"><span class="pill"><span class="dot" id="syncdot"></span><span id="synctxt">טוען…</span></span><span class="where" id="where">כל הבית</span></div>
+<div id="editBar" hidden><span>✎ לחצו על סכום כדי לשנות</span><div><button type="button" data-eb="adv">עוד אפשרויות</button><button type="button" data-eb="done" class="main">סיום</button></div></div>
 <div class="hint" id="hint">אצבע אחת מזיזה · צביטה לזום · סיבוב בשתי אצבעות מסובב את הבית</div>
 <div class="cam" id="cam">
   <button type="button" data-c="in" aria-label="התקרבות">+</button>
@@ -203,6 +215,6 @@ details.sec>summary span{font-weight:600;font-size:15px;opacity:.75}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
