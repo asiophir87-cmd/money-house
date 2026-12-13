@@ -680,6 +680,7 @@ $('acctBtn').addEventListener('click',()=>{
   const m=$('acctMenu');if(!m.hidden){m.hidden=true;return}
   m.innerHTML=MODE==='live'?`<b>${esc(user.displayName||'')}</b><span>${esc(user.email||'')}</span><p class="muted">הנתונים שלך פרטיים: רק את/ה יכול/ה לקרוא ולכתוב אותם.</p><button class="sbtn" type="button" id="signOut">התנתקות</button>`
     :`<b>מצב מקומי</b><p class="muted">הנתונים נשמרים רק בדפדפן הזה. כדי להתחבר עם Google ולסנכרן בין מכשירים צריך להגדיר את Firebase (ראו את קובץ ההוראות).</p>`;
+  m.insertAdjacentHTML('beforeend',`<p class="muted" style="font-size:12px;opacity:.6;margin-top:8px">גרסה ${esc(String(window.APP_V||''))}</p>`);
   m.hidden=false;
 });
 document.addEventListener('click',e=>{const m=$('acctMenu');if(!m.hidden&&!e.target.closest('#acctMenu,#acctBtn'))m.hidden=true;if(e.target.id==='signOut'){m.hidden=true;firebase.auth().signOut()}});
