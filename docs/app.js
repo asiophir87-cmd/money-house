@@ -1,0 +1,642 @@
+/* הכסף שלנו · בית בובות תלת־ממדי לניהול הכסף המשפחתי */
+(()=>{
+'use strict';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{if(v==null||v==='')return null;const s=String(v).replace(/[₪,\s]/g,'');if(/^-?\d+(\.\d+)?(\+\d+(\.\d+)?)+$/.test(s))return s.split('+').reduce((a,b)=>a+(+b),0);const x=parseFloat(s);return isNaN(x)?null:x};
+const fmt=n=>(n<0?'-':'')+'₪'+Math.round(Math.abs(n)).toLocaleString('he-IL');
+const short=n=>{const a=Math.abs(n),s=n<0?'-':'';return a>=1e6?s+'₪'+(a/1e6).toFixed(2)+'M':a>=1e4?s+'₪'+Math.round(a/1e3)+'K':s+'₪'+Math.round(a).toLocaleString('he-IL')};
+const first=s=>String(s||'').split('\n')[0].trim();
+const rest=s=>String(s||'').split('\n').slice(1).map(x=>x.trim()).filter(Boolean).join('\n');
+const key=s=>first(s).replace(/["'״׳\s\-–()]/g,'');
+const sum=a=>a.reduce((x,y)=>x+(y||0),0);
+const $=id=>document.getElementById(id);
+/* ---------- live sheet parser ---------- */
+function parseSheet(rows){
+  const A=i=>String(rows[i]?.[0]??'').trim(),C=(i,c)=>rows[i]?.[c]??'',S=(i,c)=>String(C(i,c)).trim();
+  const out={};
+  let hi=-1;for(let i=rows.length-1;i>=0;i--)if(A(i)==='הפרש מחודש קודם'){hi=i;break}
+  if(hi>=0){const h=[];for(let i=hi+1;i<rows.length;i++){const m=S(i,1),t=num(C(i,2));if(m&&t!=null)h.push({month:m,total:t,liquid:num(C(i,3))??0,note:S(i,4),delta:num(C(i,0))})}if(h.length)out.history=h}
+  const starts=[];for(let i=0;i<rows.length-1;i++)if(A(i)==='קטגוריה'&&S(i,1)==='מיקום הכספים'&&A(i+1).startsWith('כספים נזילים'))starts.push(i);
+  const block=bi=>{
+    const b={month:'',holdings:[],kids:[],buckets:[],maaser:{red:[],green:[],s10:null,s20:null,done:''}};
+    for(let i=bi-1;i>=Math.max(0,bi-6);i--)if(A(i)&&!(rows[i]||[]).slice(1).some(x=>String(x).trim())){b.month=A(i);break}
+    let cat=null,end=bi;
+    for(let i=bi+1;i<rows.length&&i<bi+80;i++){const a=A(i);end=i;
+      if(/^סה["״]כ כספים/.test(a)){b.total=num(C(i,4));break}
+      if(a.startsWith('האם יש פער')||a==='קטגוריה')continue;
+      if(a){cat={cat:a,rows:[]};b.holdings.push(cat)}
+      const loc=S(i,1),amt=num(C(i,2));if(cat&&loc&&amt!=null)cat.rows.push({loc,amt});}
+    b.holdings=b.holdings.filter(c=>c.rows.length);
+    for(let i=end+1;i<rows.length&&i<end+12;i++){const a=A(i);if(a.startsWith('חשבון ')&&num(C(i,4))!=null)b.kids.push({name:a.slice(6).trim(),amt:num(C(i,4))})}
+    let ki=-1;for(let i=bi;i<rows.length&&i<bi+40;i++)if(S(i,6).startsWith('קוביות חלוקה')){ki=i;break}
+    if(ki>=0){let g='';for(let i=ki+1;i<rows.length&&i<ki+40;i++){const G=S(i,6),L=S(i,7);if(L.startsWith('כמה כסף'))break;if(G)g=G;const v=num(C(i,8));if(L&&v!=null)b.buckets.push({group:g,label:L,amt:v})}}
+    let mi=-1;for(let i=bi;i<rows.length&&i<bi+90;i++)if(S(i,6)==='מעשרות'&&!S(i,7)){mi=i;break}
+    if(mi>=0)for(let i=mi+1;i<rows.length&&i<mi+40;i++){const G=S(i,6);
+      if(/^סה["״]כ להוסיף/.test(G)){const v=rows[i+2]||[];b.maaser.s10=num(v[6]);b.maaser.s20=num(v[7]);b.maaser.done=String(v[8]||'').trim();break}
+      if(!G)continue;const it={label:G,amt:num(C(i,7))};(G.startsWith('להוסיף')?b.maaser.green:b.maaser.red).push(it)}
+    if(b.total==null)b.total=sum(b.holdings.map(c=>sum(c.rows.map(r=>r.amt))));
+    return b;
+  };
+  if(starts.length){out.cur=block(starts[starts.length-1]);if(starts.length>1)out.prev=block(starts[starts.length-2])}
+  return out;
+}
+
+/* ---------- derived numbers ---------- */
+const isLiq=c=>c.cat.startsWith('כספים נזילים');
+function calc(b){
+  if(!b)return null;
+  const liq=b.holdings.find(isLiq),locked=b.holdings.filter(c=>!isLiq(c));
+  const liqTotal=liq?sum(liq.rows.map(r=>r.amt)):0,lockTotal=sum(locked.map(c=>sum(c.rows.map(r=>r.amt))));
+  const notOurs=b.buckets.filter(x=>x.group.includes('לא')),ours=b.buckets.filter(x=>!x.group.includes('לא'));
+  const notOursT=sum(notOurs.map(x=>x.amt)),oursT=sum(ours.map(x=>x.amt));
+  const G=sum(b.maaser.green.map(x=>x.amt)),R=sum(b.maaser.red.map(x=>x.amt));
+  const mDrawer=(notOurs.find(x=>x.label.includes('מעשר'))||{}).amt||0;
+  const adj=2*G-R;const done=b.maaser.done==='כן';
+  return {liq,locked,liqTotal,lockTotal,notOurs,ours,notOursT,oursT,inHand:liqTotal-notOursT,gap:notOursT+oursT-liqTotal,G,R,adj,mDrawer,done,mAfter:done?mDrawer:mDrawer+adj,total:liqTotal+lockTotal};
+}
+const dlt=(a,b)=>a==null||b==null?null:a-b;
+function chip(d,label){if(d==null)return '';const c=Math.abs(d)<1?'flat':d>0?'up':'down';return `<span class="delta ${c}">${c==='flat'?'ללא שינוי':(d>0?'▲ ':'▼ ')+`<span class="n">${esc(fmt(Math.abs(d)))}</span>`}${label?' '+esc(label):''}</span>`}
+const findCat=(b,cat)=>b&&b.holdings.find(c=>c.cat.slice(0,12)===cat.slice(0,12));
+const findRow=(c,loc)=>c&&c.rows.find(r=>key(r.loc)===key(loc));
+const catSum=c=>c?sum(c.rows.map(r=>r.amt)):null;
+
+/* ---------- model: months, kids, history ---------- */
+const HM=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+const seqOf=l=>{const m=String(l||'').trim().match(/^(\S+)\s+(\d{2}|\d{4})$/);if(!m)return null;const i=HM.indexOf(m[1].replace(/['׳]$/,''));if(i<0)return null;const y=+m[2]<100?2000+ +m[2]:+m[2];return y*12+i};
+const labelOf=s=>HM[s%12]+' '+String(Math.floor(s/12)%100).padStart(2,'0');
+const nowSeq=()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const newId=()=>'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const isKidFund=c=>c.kidFund!=null?!!c.kidFund:((c.cat.includes('הראל')&&c.cat.includes('ילדים'))||c.cat.startsWith('חיסכון'));
+const tok=n=>String(n||'').trim().split(/\s+/)[0]||'';
+const kidRows=(b,name)=>{const t=tok(name);if(!t)return [];const out=[];for(const c of b.holdings.filter(x=>!isLiq(x)&&isKidFund(x)))for(const r of c.rows)if(first(r.loc).includes(t))out.push({cat:c,row:r});return out};
+const kidAmt=(b,name)=>b?sum(kidRows(b,name).map(x=>x.row.amt)):0;
+const kidsTotal=b=>b?sum(b.kids.map(k=>kidAmt(b,k.name))):0;
+function normBlock(b){
+  b=clone(b);b.id=b.id||newId();b.month=b.month||labelOf(nowSeq());
+  b.holdings=(b.holdings||[]).map(c=>({cat:String(c.cat||''),kidFund:c.kidFund??(isKidFund({cat:String(c.cat||'')})&&!String(c.cat||'').startsWith('כספים נזילים')),rows:(c.rows||[]).map(r=>({loc:String(r.loc||''),amt:num(r.amt)??0}))}));
+  if(!b.holdings.some(isLiq))b.holdings.unshift({cat:'כספים נזילים - בנקים והשקעות',kidFund:false,rows:[]});
+  b.kids=(b.kids||[]).map(k=>({name:String(k.name||'')}));
+  b.buckets=(b.buckets||[]).map(x=>({group:String(x.group||''),label:String(x.label||''),amt:num(x.amt)??0}));
+  const m=b.maaser||{};b.maaser={red:(m.red||[]).map(x=>({label:String(x.label||''),amt:num(x.amt)})),green:(m.green||[]).map(x=>({label:String(x.label||''),amt:num(x.amt)})),s10:m.s10??null,s20:m.s20??null,done:m.done||''};
+  delete b.total;return b;
+}
+function starterBlock(){return normBlock({month:labelOf(nowSeq()),holdings:[{cat:'כספים נזילים - בנקים והשקעות',rows:[{loc:'עו"ש',amt:0}]},{cat:'קופות גמל',rows:[]},{cat:'קופות השתלמות',rows:[]},{cat:'קופות פנסיה',rows:[]}],kids:[],buckets:[{group:'כספים לא שלנו',label:'מעשרות',amt:0},{group:'כספים שלנו',label:'עו"ש',amt:0}],maaser:{red:[],green:[]}})}
+
+/* sample family shown only in demo mode; nothing of it is saved */
+function demoState(){
+  const kidsN=['יואב','מאיה','אורי'];
+  const mkB=(month,f)=>normBlock({month,holdings:[
+    {cat:'כספים נזילים - בנקים והשקעות',rows:[{loc:'עו"ש בנק',amt:Math.round(48200*f)},{loc:'חיסכון בבנק',amt:Math.round(30500*f)},{loc:'מזומן',amt:1500},{loc:'תיק השקעות',amt:Math.round(26400*f)}]},
+    {cat:'חיסכון לכל ילד ביטוח לאומי',kidFund:true,rows:kidsN.map((k,i)=>({loc:'חיסכון לכל ילד - '+k,amt:Math.round((9200-i*2700)*f)}))},
+    {cat:'קופות גמל',rows:[{loc:'גמל להשקעה',amt:Math.round(41800*f)}]},
+    {cat:'קופות השתלמות',rows:[{loc:'השתלמות - הורה א׳',amt:Math.round(96300*f)},{loc:'השתלמות - הורה ב׳',amt:Math.round(71200*f)}]},
+    {cat:'קופות פנסיה',rows:[{loc:'פנסיה - הורה א׳',amt:Math.round(212000*f)},{loc:'פנסיה - הורה ב׳',amt:Math.round(158000*f)}]}],
+    kids:kidsN.map(name=>({name})),
+    buckets:[{group:'כספים לא שלנו',label:'ועד בית',amt:900},{group:'כספים לא שלנו',label:'מעשרות',amt:2400},{group:'כספים שלנו',label:'קרן חירום',amt:30000},{group:'כספים שלנו',label:'חופשה',amt:8000},{group:'כספים שלנו',label:'רכב',amt:Math.round(25000*f)},{group:'כספים שלנו',label:'עו"ש שוטף',amt:Math.round(40000*f)}],
+    maaser:{red:[{label:'תרומה חודשית קבועה',amt:300}],green:[{label:'להוסיף מעשר משכורת',amt:1100}],done:''}});
+  const prev=mkB('אוקטובר 26',.985),cur=mkB('נובמבר 26',1);
+  const s0=seqOf('נובמבר 25');const history=Array.from({length:12},(_,i)=>({month:labelOf(s0+i),total:Math.round(620000+i*9500+Math.sin(i)*6000),liquid:Math.round(88000+i*1700+Math.cos(i)*3000),note:i===4?'מענק שנתי':''}));
+  return {months:[prev,cur],history};
+}
+
+let STATE={months:[],history:[]};let viewIdx=-1;
+let D={cur:null,prev:null,history:[]};
+function sortMonths(){STATE.months.sort((a,b)=>(seqOf(a.month)??9e9)-(seqOf(b.month)??9e9))}
+function buildHistory(){
+  const h=(STATE.history||[]).map(x=>({month:String(x.month||''),total:num(x.total)??0,liquid:num(x.liquid)??0,note:String(x.note||'')}));
+  const have=new Set(h.map(x=>key(x.month)));
+  for(const m of STATE.months)if(!have.has(key(m.month))){const c=calc(m);h.push({month:m.month,total:c.total,liquid:c.oursT,note:'',auto:true})}
+  const sq=h.map((x,i)=>[seqOf(x.month),i,x]);sq.sort((a,b)=>(a[0]??a[1]+1e9)-(b[0]??b[1]+1e9)||a[1]-b[1]);
+  const out=sq.map(z=>z[2]);out.forEach((x,i)=>x.delta=i?x.total-out[i-1].total:null);return out;
+}
+function derive(){
+  sortMonths();if(viewIdx<0||viewIdx>=STATE.months.length)viewIdx=STATE.months.length-1;
+  D.cur=STATE.months[viewIdx]||null;D.prev=STATE.months[viewIdx-1]||null;D.history=D.cur?buildHistory():[];
+}
+const COLS=['#3f5d91','#2e8c86','#e3b53a','#d9708e','#8b6cc6','#c74f88','#e8873a','#8ccd78','#f0cd4a'];
+const shortName=s=>{let t=first(s).split(' - ')[0].replace(/\s*\(.*$/,'').trim();
+  const map=[['קופת גמל "הראל"','גמל הראל · ילדים'],['חיסכון לכל ילד','חיסכון לכל ילד'],['קופות גמל נוספות','גמל נוספות'],['קופות השתלמות','השתלמות'],['קופות פנסיה','פנסיה']];
+  for(const [a,b] of map)if(t.startsWith(a))return b;return t.length>18?t.slice(0,17)+'…':t};
+function place(sl,w,d,h){return sl.f==='v'?{u:sl.at-w/2,v:sl.wall+28,wu:w,wv:d,h,f:'v'}:{u:sl.wall+28,v:sl.at-w/2,wu:d,wv:w,h,f:'u'}}
+function spare(r,i){const cols=3;return {u:r[0]+260+(i%cols)*220,v:r[1]+430+Math.floor(i/cols)*200,f:'v'}}
+
+/* ---------- house plan (plan units: 100 = 1 metre) ---------- */
+const CELLS={liquid:[0,1000,1000,2000],locked:[1000,0,2200,1000],kids:[2200,0,3000,1000],hall:[1000,1000,2000,2000],trend:[2000,1000,3000,2000],garden:[1000,2000,2750,2750]};
+const NAMES={liquid:'כספים נזילים',locked:'כספים נעולים',hall:'מרכז הבית',kids:'פינת הילדים',trend:'חדר המגמה',garden:'החצר',split:'חדר החלוקה',all:'כל הבית'};
+const SPLITR=[420,1440,980,1780],KGATE=[400,620];
+function areaOf(u,v){if(u>=SPLITR[0]&&u<=SPLITR[2]&&v>=SPLITR[1]&&v<=SPLITR[3])return 'split';for(const k in CELLS){const r=CELLS[k];if(u>=r[0]&&u<=r[2]&&v>=r[1]&&v<=r[3])return k}return 'all'}
+function mix(h,k){const n=parseInt(String(h).slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const t=k<0?0:255,a=Math.abs(k);r=Math.round(r+(t-r)*a);g=Math.round(g+(t-g)*a);b=Math.round(b+(t-b)*a);return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1)}
+
+/* ---------- objects: one per dresser / wardrobe ---------- */
+let OBJ=[];
+function buildObjects(){
+  const o=[];const b=D.cur;if(!b){OBJ=o;return}
+  const c=calc(b),p=calc(D.prev);
+  const put=(room,items,slots,dims)=>items.forEach((it,i)=>{const sl=slots[i];const [w,d,h,type]=typeof dims==='function'?dims(it,i):dims;const g=sl?place(sl,w,d,h):{...spare(CELLS[room],i-slots.length),wu:w,wv:d,h};o.push({...it,room,...g,type,short:it.short||shortName(it.title)})});
+  put('liquid',(c.liq?.rows||[]).map((r,i)=>({id:'liq'+i,kind:'safe',title:r.loc,total:r.amt,delta:p&&p.liq?dlt(r.amt,findRow(p.liq,r.loc)?.amt):null,color:COLS[i%COLS.length]})),
+    [...[190,420,650,880].map(x=>({f:'v',at:x,wall:1000})),...[1270,1520,1770].map(y=>({f:'u',at:y,wall:0}))],[170,105,150,'dresser']);
+  o.push({id:'no',room:'split',kind:'notours',title:'כספים לא שלנו',short:'כספים לא שלנו',total:c.notOursT,delta:p&&dlt(c.notOursT,p.notOursT),color:'#d9708e',u:500,v:1560,wu:190,wv:110,h:175,f:'v',type:'dresser'});
+  o.push({id:'ours',room:'split',kind:'ours',title:'כספים שלנו · כסף ביד',short:'כסף ביד',total:c.inHand,delta:p&&dlt(c.inHand,p.inHand),color:'#f0cd4a',u:740,v:1560,wu:190,wv:110,h:175,f:'v',type:'dresser'});
+  const lcol=[['קופת גמל','#d9708e'],['חיסכון','#e8873a'],['קופות גמל','#5fae6b'],['קופות השתלמות','#9b6b45'],['קופות פנסיה','#8a3f2c']];
+  const lockObj=(cat,id,color)=>{const pc=findCat(D.prev,cat.cat);const t=catSum(cat);return {id,kind:'drawers',title:cat.cat,total:t,delta:pc?dlt(t,catSum(pc)):null,color:color||(lcol.find(([k])=>cat.cat.startsWith(k))||[0,'#8b6cc6'])[1],cat,pc}};
+  const pens=x=>x.cat.startsWith('קופות פנסיה')||x.cat.includes('פנסיה')?1:0;
+  const locked=c.locked.filter(x=>!isKidFund(x)).sort((a,b)=>pens(b)-pens(a));
+  put('locked',locked.map((cat,i)=>lockObj(cat,'lk'+i)),
+    [...[1230,1490,1740].map(x=>({f:'v',at:x,wall:0})),...[420,680].map(y=>({f:'u',at:y,wall:1000}))],(it,i)=>i===0&&pens(it.cat)?[210,120,300,'wardrobe']:[180,110,160,'dresser']);
+  // the kids' funds stand like gateposts at the entrance of the kids corner
+  const GP=[[KGATE[0]-150,'#e98fb0'],[KGATE[1]+30,'#6fb6e0'],[60,'#9fdc9a'],[820,'#f6d55c']];
+  c.locked.filter(isKidFund).forEach((cat,i)=>{const g=GP[i];const base=lockObj(cat,'kg'+i,g?g[1]:COLS[i%COLS.length]);
+    o.push({...base,room:'locked',gate:true,...(g?{u:2010,v:g[0]}:spare(CELLS.locked,i)),wu:170,wv:120,h:175,f:'v',type:'dresser',short:shortName(cat.cat)})});
+  const kc=['#f3a7bd','#9fd0ec','#f6d55c','#c6a8e8','#9fdc9a','#f6b27a'];
+  put('kids',b.kids.filter(k=>k.name.trim()).map((k,i)=>{const t=tok(k.name);const amt=kidAmt(b,k.name);const hadPrev=D.prev&&D.prev.kids.some(x=>tok(x.name)===t);
+    return {id:'kid'+i,kind:'drawers',title:k.name,total:amt,delta:hadPrev?dlt(amt,kidAmt(D.prev,k.name)):null,color:kc[i%kc.length],
+     drawers:kidRows(b,k.name).map(({cat,row})=>{const pc=findCat(D.prev,cat.cat);const pr=pc&&pc.rows.find(r=>first(r.loc).includes(t));return {label:shortName(cat.cat)+(rest(row.loc)?'\n'+rest(row.loc):'')+'\n'+first(row.loc),amt:row.amt,delta:dlt(row.amt,pr?.amt)}})}}),
+    [2320,2505,2690,2875].map(x=>({f:'v',at:x,wall:0})),[170,110,210,'wardrobe']);
+  const H=D.history,L=H[H.length-1];
+  o.push({id:'tv',room:'trend',kind:'tv',title:'מגמת ההון',short:'מגמת ההון',total:L?L.total:c.total,delta:L?L.delta:null,color:'#7fb4e6'});
+  OBJ=o;
+}
+const objById=id=>OBJ.find(x=>x.id===id);
+
+/* ---------- 3D house (three.js) ---------- */
+const K=.01,EXT=320,INT=130;
+let R3=null;  // {renderer,scene,camera,controls,root}
+const MATS=new Map();
+const mat=(col,extra)=>{const k=col+(extra?JSON.stringify(extra):'');if(!MATS.has(k))MATS.set(k,new THREE.MeshLambertMaterial({color:col,...(extra||{})}));return MATS.get(k)};
+let EDGE_M=null,PLANK=null;
+let CLICK=[],WALLS=[],LABELS=[];
+function plankTex(){
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,256,256);
+  for(let r=0;r<8;r++){g.fillStyle=`rgba(255,255,255,${.0})`;const y=r*32;g.fillStyle=r%2?'rgba(110,70,30,.05)':'rgba(255,240,220,.05)';g.fillRect(0,y,256,32);g.fillStyle='rgba(110,70,30,.28)';g.fillRect(0,y,256,2);const off=(r*97)%256;g.fillRect(off,y,2,32);g.fillRect((off+128)%256,y,2,32)}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;
+}
+function tag(m,id){m.userData.obj=id;CLICK.push(m);return m}
+// box in plan units: corner (u,v), lifted z, sizes wu (x), wv (z), h (y)
+function bx(par,u,v,z,wu,wv,h,col,o={}){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(wu*K,h*K,wv*K),o.mats||mat(col));
+  m.position.set((u+wu/2)*K,(z+h/2)*K,(v+wv/2)*K);m.castShadow=o.cast!==false;m.receiveShadow=true;par.add(m);
+  if(o.edges){const e=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),EDGE_M);m.add(e)}
+  if(o.id)tag(m,o.id);return m;
+}
+function cyl(par,u,v,z,r,h,col,o={}){const m=new THREE.Mesh(new THREE.CylinderGeometry(o.r2??r*K,r*K,h*K,o.seg||18),mat(col,o.em?{emissive:o.em}:null));m.position.set(u*K,(z+h/2)*K,v*K);m.castShadow=o.cast!==false;m.receiveShadow=true;par.add(m);return m}
+function ball(par,u,v,z,r,col){const m=new THREE.Mesh(new THREE.SphereGeometry(r*K,18,14),mat(col));m.position.set(u*K,z*K,v*K);m.castShadow=true;par.add(m);return m}
+
+function floor3(par,r,col,planks=true){
+  const top=planks?new THREE.MeshLambertMaterial({color:col,map:(()=>{const t=PLANK.clone();t.needsUpdate=true;t.repeat.set((r[2]-r[0])*K/4.8,(r[3]-r[1])*K/4.8);return t})()}):mat(col);
+  const side=mat(mix(col,-.35));
+  const m=bx(par,r[0],r[1],-46,r[2]-r[0],r[3]-r[1],46,col,{mats:[side,side,top,side,side,side],cast:false});return m;
+}
+// a wall along u (constant v=at) or along v (constant u=at); th<0 puts the thickness on the low side
+function wall3(par,axis,at,a,b,h,doors=[],col='#f5ede0',th=-20,ext=true){
+  let cur=a;const segs=[];for(const [d0,d1] of doors){segs.push([cur,d0]);cur=d1}segs.push([cur,b]);
+  const side=mat(col),cap=mat('#fffaf3'),out=[];
+  for(const [x0,x1] of segs){if(x1-x0<1)continue;
+    const g=new THREE.BoxGeometry(axis==='u'?(x1-x0)*K:Math.abs(th)*K,h*K,axis==='u'?Math.abs(th)*K:(x1-x0)*K);g.translate(0,h*K/2,0);
+    const m=new THREE.Mesh(g,[side,side,cap,side,side,side]);m.castShadow=true;m.receiveShadow=true;
+    const t0=th<0?at+th:at;
+    if(axis==='u')m.position.set((x0+x1)/2*K,0,(t0+Math.abs(th)/2)*K);else m.position.set((t0+Math.abs(th)/2)*K,0,(x0+x1)/2*K);
+    par.add(m);const w={m,axis,ext,cx:m.position.x,cz:m.position.z,s:1,attach:[]};WALLS.push(w);out.push(w);
+    // skirting board
+    const sk=new THREE.Mesh(new THREE.BoxGeometry(axis==='u'?(x1-x0)*K:Math.abs(th)*K+.03,.14,axis==='u'?Math.abs(th)*K+.03:(x1-x0)*K),mat('#d9c6ad'));sk.position.set(m.position.x,.07,m.position.z);par.add(sk);
+  }
+  return out;
+}
+function rug3(par,r,col,col2){bx(par,r[0],r[1],0,r[2]-r[0],r[3]-r[1],2,col,{cast:false});bx(par,r[0]+22,r[1]+22,0,r[2]-r[0]-44,r[3]-r[1]-44,3,col2,{cast:false});bx(par,r[0]+32,r[1]+32,0,r[2]-r[0]-64,r[3]-r[1]-64,4,col,{cast:false})}
+function plant3(par,u,v,s=1){cyl(par,u,v,0,24*s,55*s,'#c98a5a',{r2:30*s*K});ball(par,u,v,95*s,42*s,'#4f9a4c');ball(par,u-20*s,v+10*s,125*s,28*s,'#6cb862');ball(par,u+18*s,v-12*s,130*s,24*s,'#5aa957')}
+function lamp3(par,u,v){cyl(par,u,v,0,26,4,'#6b4a2a');cyl(par,u,v,4,4,240,'#6b4a2a');cyl(par,u,v,226,38,44,'#fff1cc',{r2:20*K,em:0x6b5a2a,cast:false})}
+function armchair3(par,u,v,col='#efe4d2'){bx(par,u,v,16,120,120,50,col,{edges:true});bx(par,u,v,16,30,120,120,col,{edges:true});bx(par,u+30,v,16,90,26,85,col,{edges:true});bx(par,u+30,v+94,16,90,26,85,col,{edges:true});bx(par,u+34,v+30,66,80,60,18,'#f2c45a')}
+function bush3(par,u,v,r){ball(par,u,v,r*.7,r,'#4f9a4c');ball(par,u-r*.4,v+r*.2,r*1.15,r*.62,'#6cb862')}
+
+function dresser3(par,o){
+  const {u,v,wu,wv,h,f,color,type,id}=o;const z=16;const g=new THREE.Group();par.add(g);
+  for(const [a,b] of [[u+12,v+12],[u+wu-12,v+12],[u+12,v+wv-12],[u+wu-12,v+wv-12]])tag(cyl(g,a,b,0,4,z,'#4a3322'),id);
+  bx(g,u,v,z,wu,wv,h,color,{edges:true,id});bx(g,u-4,v-4,z+h,wu+8,wv+8,6,mix(color,-.18),{id,edges:true});
+  const face=mix(color,.2);
+  const panel=(a0,a1,b0,b1)=>{if(f==='v')bx(g,u+a0*wu,v+wv,z+b0*h,(a1-a0)*wu,3,(b1-b0)*h,face,{id,edges:true,cast:false});else bx(g,u+wu,v+a0*wv,z+b0*h,3,(a1-a0)*wv,(b1-b0)*h,face,{id,edges:true,cast:false})};
+  const knob=(a,b)=>{const m=f==='v'?ball(g,u+a*wu,v+wv+6,z+b*h,5,'#f3d27a'):ball(g,u+wu+6,v+a*wv,z+b*h,5,'#f3d27a');tag(m,id)};
+  if(type==='wardrobe'){for(const [a0,a1] of [[.06,.48],[.52,.94]])panel(a0,a1,.05,.95);knob(.44,.5);knob(.56,.5)}
+  else{const span=f==='v'?wu:wv;const cols=span>160&&(wu+wv)>300?[[.06,.48],[.52,.94]]:[[.07,.93]];for(let r=0;r<3;r++){const b0=.07+r*.31,b1=b0+.26;for(const [a0,a1] of cols){panel(a0,a1,b0,b1);knob((a0+a1)/2,(b0+b1)/2)}}}
+}
+function tvTexture(){
+  const W=1024,Hh=570,c=document.createElement('canvas');c.width=W;c.height=Hh;const g=c.getContext('2d');
+  g.fillStyle='#eaf4fb';g.fillRect(0,0,W,Hh);g.fillStyle='#33241a';g.font='700 44px Rubik, Arial';g.textAlign='center';g.direction='rtl';g.fillText('ההון שלנו לאורך זמן',W/2,64);
+  const H=D.history;const n=H.length;if(n){const max=Math.max(1,...H.map(x=>x.total))*1.08;const X=i=>60+(W-120)*(n<2?.5:i/(n-1)),Y=v=>Hh-40-(Hh-130)*(v/max);
+    g.strokeStyle='rgba(51,36,26,.15)';g.lineWidth=2;for(let k=1;k<=4;k++){const y=Y(max*k/4.4);g.beginPath();g.moveTo(50,y);g.lineTo(W-50,y);g.stroke()}
+    for(const [k,col] of [['total','#e3a92a'],['liquid','#2e8c86']]){g.strokeStyle=col;g.lineWidth=9;g.lineJoin='round';g.beginPath();H.forEach((x,i)=>{const px=X(i),py=Y(x[k]);i?g.lineTo(px,py):g.moveTo(px,py)});g.stroke()}}
+  const t=new THREE.CanvasTexture(c);return t;
+}
+
+function init3D(){
+  if(!window.THREE||!THREE.OrbitControls){$('stage').insertAdjacentHTML('afterbegin','<div class="fallback">לא הצלחנו לטעון את מנוע התלת־ממד. בדקו את החיבור לאינטרנט ונסו לפתוח שוב את הדף.</div>');return false}
+  let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){$('stage').insertAdjacentHTML('afterbegin','<div class="fallback">הדפדפן הזה לא תומך בתלת־ממד (WebGL). נסו דפדפן אחר או מכשיר אחר.</div>');return false}
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  $('stage').prepend(renderer.domElement);renderer.domElement.setAttribute('aria-label','הבית בתלת־ממד');renderer.domElement.tabIndex=0;
+  const scene=new THREE.Scene();scene.background=new THREE.Color('#f3ece1');
+  const camera=new THREE.PerspectiveCamera(38,1,.3,500);
+  scene.add(new THREE.HemisphereLight(0xfff8ee,0xb08a60,.82));
+  const sun=new THREE.DirectionalLight(0xffffff,.5);sun.position.set(26,40,8);sun.target.position.set(15,0,13);scene.add(sun.target);
+  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:120});sun.shadow.bias=-.0006;scene.add(sun);
+  const ground=new THREE.Mesh(new THREE.CircleGeometry(80,48),mat('#e9dfcf'));ground.rotation.x=-Math.PI/2;ground.position.set(15,-.47,14);ground.receiveShadow=true;scene.add(ground);
+  EDGE_M=new THREE.LineBasicMaterial({color:0x5a3d26,transparent:true,opacity:.35});PLANK=plankTex();
+  const controls=new THREE.OrbitControls(camera,renderer.domElement);
+  Object.assign(controls,{enableDamping:true,dampingFactor:.09,screenSpacePanning:false,minDistance:4,maxDistance:110,maxPolarAngle:1.38,minPolarAngle:.12,rotateSpeed:.75,zoomSpeed:.9,panSpeed:.9});
+  controls.touches={ONE:THREE.TOUCH.ROTATE,TWO:THREE.TOUCH.DOLLY_PAN};
+  controls.target.set(15,.5,13.75);
+  const root=new THREE.Group();scene.add(root);
+  R3={renderer,scene,camera,controls,root};
+  const rs=()=>{const w=$('stage').clientWidth,h=$('stage').clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();controls.maxDistance=houseDist()*1.25;dirty=true};
+  new ResizeObserver(rs).observe($('stage'));rs();
+  camera.position.copy(controls.target).add(new THREE.Vector3().setFromSphericalCoords(houseDist(),.95,Math.PI/4));controls.update();
+  bindInput();requestAnimationFrame(loop);
+  return true;
+}
+const houseDist=()=>{const a=R3?R3.camera.aspect:1.6;return 46/Math.min(1.05,Math.max(.52,a*.82))};
+
+function clearRoot(){
+  const root=R3.root;root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&!Array.isArray(o.material)&&o.material.map){o.material.map.dispose();o.material.dispose()}else if(Array.isArray(o.material))o.material.forEach(m=>{if(m.map){m.map.dispose();m.dispose()}})});
+  root.clear();CLICK=[];WALLS=[];LABELS=[];$('labels').innerHTML='';
+}
+function label(html,cls,u,v,z,objId){const el=document.createElement('div');el.className='lbl';el.innerHTML=`<div class="${cls}"${objId?` data-obj="${esc(objId)}" role="button" tabindex="0"`:''}>${html}</div>`;$('labels').appendChild(el);LABELS.push({el,p:new THREE.Vector3(u*K,z*K,v*K),plate:!!objId,on:null});return el}
+function plateHTML(o){const d=o.delta,dc=d==null?'':Math.abs(d)<1?'#8b7b6b':d>0?'var(--up)':'var(--down)',ds=d==null?'':Math.abs(d)<1?'ללא שינוי':(d>0?'▲ ':'▼ ')+fmt(Math.abs(d));return `<b>${esc(o.short)}</b><strong>${esc(fmt(o.total))}</strong>${ds?`<i style="color:${dc}">${esc(ds)}</i>`:''}`}
+
+function build3D(){
+  if(!R3)return;clearRoot();const R=R3.root;if(!D.cur){dirty=true;return}
+  const c=calc(D.cur);const kidsT=kidsTotal(D.cur);
+  // floors
+  floor3(R,CELLS.liquid,'#d9a670');floor3(R,[1000,0,3000,1000],'#d39c63');bx(R,2200,0,0,800,1000,1,'#e7b98c',{cast:false});
+  floor3(R,CELLS.hall,'#dcaa74');floor3(R,CELLS.trend,'#d9a670');
+  const gm=bx(R,1000,2000,-56,1750,750,46,'#78c25f',{cast:false});gm.material=[mat('#5e9a48'),mat('#5e9a48'),mat('#78c25f'),mat('#5e9a48'),mat('#5e9a48'),mat('#5e9a48')];
+  // outer walls (cut down when they face the camera)
+  const wPic=wall3(R,'u',1000,0,1000,EXT);wall3(R,'v',0,1000,2000,EXT);wall3(R,'u',2000,0,1000,EXT,[],'#f5ede0',20);
+  const wWin=wall3(R,'v',1000,0,1000,EXT);wall3(R,'u',0,1000,2200,EXT);wall3(R,'u',0,2200,3000,EXT,[],'#fbe6ec');
+  wall3(R,'v',3000,0,1000,EXT,[],'#fbe6ec',20);wall3(R,'v',3000,1000,2000,EXT,[],'#f5ede0',20);wall3(R,'u',2000,2000,3000,EXT,[],'#f5ede0',20);
+  wall3(R,'u',2000,1000,2000,EXT,[[1640,1860]],'#f5ede0',20);
+  // inner walls stay low
+  wall3(R,'v',1000,1000,2000,INT,[[1380,1620]],'#efe5d6',-20,false);wall3(R,'u',1000,1000,2000,INT,[[1380,1620]],'#efe5d6',-20,false);
+  wall3(R,'v',2000,1000,2000,INT,[[1640,1860]],'#efe5d6',20,false);wall3(R,'u',1000,2000,3000,INT,[],'#efe5d6',-20,false);
+  wall3(R,'v',2200,0,1000,110,[KGATE],'#f6d6e0',-20,false);
+  // wall decor that hides with its wall
+  {const f=bx(R,40,1000,250,100,4,100,'#b98d5f');const p=bx(R,48,1004,258,84,2,84,'#e7c9a9');wPic[0].attach.push(f,p)}
+  {const w=wWin[0];const a=bx(R,1000,90,190,4,210,160,'#b98d5f'),b=bx(R,1004,100,200,2,190,140,'#cfe8f3');w.attach.push(a,b)}
+  // liquid room + split corner
+  plant3(R,80,1080,.9);rug3(R,SPLITR,'#f6e7c8','#d9708e');
+  // locked room
+  rug3(R,[1420,420,1800,800],'#efe2cf','#c9a27a');armchair3(R,1520,560);lamp3(R,1930,120);bx(R,1030,860,0,60,120,200,'#9b6b45',{edges:true});
+  rug3(R,[1960,KGATE[0]+10,2440,KGATE[1]-10],'#fde3ec','#e98fb0');
+  const tiles=['#f7c8d4','#cfe9f5','#fbe7a4','#d8f0cf'];for(let i=0;i<4;i++)for(let j=0;j<4;j++)bx(R,2440+i*90,270+j*90,0,90,90,3,tiles[(i+j)%4],{cast:false});
+  bx(R,2174,KGATE[0]-30,0,26,30,360,'#e98fb0',{edges:true});bx(R,2174,KGATE[1],0,26,30,360,'#6fb6e0',{edges:true});bx(R,2166,KGATE[0]-40,360,42,KGATE[1]-KGATE[0]+80,26,'#f6d55c',{edges:true});
+  bx(R,2500,330,0,55,55,55,'#5f9be0',{edges:true});bx(R,2620,420,0,50,50,50,'#e8607a',{edges:true});bx(R,2560,520,0,45,45,45,'#f0cd4a',{edges:true});
+  bx(R,2840,330,0,150,280,60,'#f3a7bd',{edges:true});bx(R,2850,340,60,130,260,20,'#fffaf3');bx(R,2855,350,80,120,60,18,'#ffffff');bx(R,2850,470,80,130,130,10,'#7fb4e6');plant3(R,2950,840,.8);
+  // hall
+  rug3(R,[1250,1250,1750,1750],'#e9d8bf','#b98d5f');bx(R,1040,1700,0,80,220,90,'#9b6b45',{edges:true});plant3(R,1080,1660,.8);plant3(R,1880,1080,.8);
+  // trend room
+  rug3(R,[2420,1350,2900,1760],'#efe2cf','#c9a27a');bx(R,2560,1430,0,220,130,45,'#9b6b45',{edges:true});
+  bx(R,2460,1790,16,400,120,55,'#e9e2d6',{edges:true});bx(R,2460,1880,16,400,30,120,'#e9e2d6',{edges:true});bx(R,2460,1790,16,40,120,95,'#e9e2d6',{edges:true});bx(R,2820,1790,16,40,120,95,'#e9e2d6',{edges:true});bx(R,2540,1820,71,90,50,30,'#f2c45a');
+  plant3(R,2940,1090,.9);lamp3(R,2070,1090);bx(R,2060,1300,0,90,180,110,'#9b6b45',{edges:true});bx(R,2075,1360,110,40,60,50,'#2a2a2e');
+  bx(R,2530,1020,0,360,70,60,'#9b6b45',{edges:true,id:'tv'});bx(R,2700,1050,60,20,20,30,'#2a2a2e',{id:'tv'});
+  {const fr=bx(R,2520,1040,62,380,10,215,'#2a2a2e',{id:'tv'});const scr=new THREE.Mesh(new THREE.PlaneGeometry(3.6,1.98),new THREE.MeshBasicMaterial({map:tvTexture()}));scr.position.set(27.1,1.695,10.51);R.add(scr);tag(scr,'tv');void fr}
+  // garden
+  bx(R,1690,2120,-10,120,630,2,'#d7cfc2',{cast:false});bx(R,1650,2005,-10,200,110,20,'#bfb6a8',{edges:true});bx(R,1680,2005,10,140,55,20,'#cfc7ba',{edges:true});
+  bx(R,1180,2200,-10,280,220,30,'#c98a5a',{edges:true});bx(R,1200,2220,-10,240,180,32,'#f1d79a',{cast:false});bx(R,1260,2270,22,40,40,40,'#e8607a',{edges:true});bx(R,1360,2320,22,36,36,36,'#5f9be0',{edges:true});
+  for(const [u,v,r] of [[2250,2080,46],[2600,2090,52],[2690,2420,44],[2080,2620,40],[1100,2620,48],[1520,2660,40],[1580,2090,34]])bush3(R,u,v,r);
+  bx(R,2300,2380,26,300,150,78,'#d9433b',{edges:true});bx(R,2370,2392,104,160,126,56,'#a9d6ec',{edges:true});bx(R,2366,2388,160,168,134,12,'#c83a33',{edges:true});
+  for(const [u,v] of [[2350,2372],[2550,2372],[2350,2538],[2550,2538]]){const w=cyl(R,u,v,0,30,16,'#2a2a2e',{seg:20});w.rotation.x=Math.PI/2;w.position.y=.3}
+  // furniture
+  for(const o of OBJ)if(o.kind!=='tv')dresser3(R,o);
+  // signs and plates
+  label(`כספים נזילים · <span class="n">${esc(fmt(c.liqTotal))}</span>`,'sign',500,1060,390);
+  label(`חדר החלוקה · <span class="n">${esc(fmt(c.inHand))}</span><small>כסף ביד</small>`,'sign split',700,1700,40);
+  label(`כספים נעולים · <span class="n">${esc(fmt(c.lockTotal))}</span>`,'sign',1600,60,390);
+  label(`פינת הילדים · <span class="n">${esc(fmt(kidsT))}</span>`,'sign kids',2190,(KGATE[0]+KGATE[1])/2,400);
+  label(`מרכז הבית<strong class="n">${esc(fmt(c.total))}</strong>סך הכל בבית`,'sign big',1500,1500,260);
+  label('חדר המגמה','sign trend',2300,1900,40);
+  for(const o of OBJ)if(o.kind!=='tv')label(plateHTML(o),'plate',o.u+o.wu/2,o.v+o.wv/2,16+o.h+26,o.id);
+  label(plateHTML(objById('tv')),'plate',2710,1045,330,'tv');
+  dirty=true;
+}
+
+/* ---------- camera, input, render loop ---------- */
+let dirty=true,fly=null;
+function flyTo(t,pos,dur=900){const {camera,controls}=R3;fly={t0:performance.now(),dur,ft:controls.target.clone(),fp:camera.position.clone(),tt:t,tp:pos}}
+function viewFor(rect,distMul=1){
+  const {camera,controls}=R3;const t=new THREE.Vector3((rect[0]+rect[2])/2*K,.5,(rect[1]+rect[3])/2*K);
+  const sz=Math.max(rect[2]-rect[0],rect[3]-rect[1])*K;let d=(sz*1.25+4)*distMul;if(camera.aspect<.8)d*=1.55;
+  const s=new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));s.radius=d;s.phi=Math.min(1.05,Math.max(.62,s.phi));
+  return [t,t.clone().add(new THREE.Vector3().setFromSpherical(s))];
+}
+function goRoom(k){if(!R3)return;
+  if(k==='all'||k==='hall'){const {camera,controls}=R3;const t=new THREE.Vector3(15,.5,13.75);const s=new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));s.radius=houseDist();s.phi=.95;flyTo(t,t.clone().add(new THREE.Vector3().setFromSpherical(s)));return}
+  const r=k==='split'?[SPLITR[0]-60,SPLITR[1]-160,SPLITR[2]+40,SPLITR[3]+40]:k==='kids'?[1960,0,3000,1000]:CELLS[k];if(!r)return;
+  const [t,p]=viewFor(r);flyTo(t,p);
+}
+function orbitBy(dTheta,dMul=1){const {camera,controls}=R3;const s=new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));s.theta+=dTheta;s.radius=Math.max(controls.minDistance,Math.min(controls.maxDistance,s.radius*dMul));flyTo(controls.target.clone(),controls.target.clone().add(new THREE.Vector3().setFromSpherical(s)),600)}
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+function pick(e){const r=R3.renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,R3.camera);return ray.intersectObjects(R3.root.children,true)}
+function bindInput(){
+  const el=R3.renderer.domElement,{controls}=R3;let down=null;
+  controls.addEventListener('start',()=>{fly=null;$('hint').style.opacity=0});controls.addEventListener('change',()=>dirty=true);
+  el.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now(),n:(down&&down.n)||0}});
+  el.addEventListener('pointerup',e=>{if(!down)return;const mv=Math.hypot(e.clientX-down.x,e.clientY-down.y),dt=performance.now()-down.t;down=null;if(mv>7||dt>600)return;
+    const hits=pick(e);const h=hits.find(x=>{let o=x.object;while(o&&!o.userData.obj)o=o.parent;return !!o});
+    if(h){let o=h.object;while(!o.userData.obj)o=o.parent;const ob=objById(o.userData.obj);if(ob){openPanel(ob);return}}
+    if(panelObj)closePanel();
+  });
+  el.addEventListener('dblclick',e=>{const h=pick(e)[0];if(!h)return;const {camera,controls}=R3;const t=h.point.clone();t.y=.5;const off=camera.position.clone().sub(controls.target).multiplyScalar(.55);if(off.length()<controls.minDistance)off.setLength(controls.minDistance);flyTo(t,t.clone().add(off),600)});
+  $('labels').addEventListener('click',e=>{const p=e.target.closest('[data-obj]');if(p){const o=objById(p.dataset.obj);if(o)openPanel(o)}});
+  $('labels').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const p=e.target.closest('[data-obj]');if(p){e.preventDefault();const o=objById(p.dataset.obj);if(o)openPanel(o)}}});
+  $('cam').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const z=b.dataset.c;if(z==='in')orbitBy(0,.7);else if(z==='out')orbitBy(0,1/.7);else if(z==='left')orbitBy(-Math.PI/4);else if(z==='right')orbitBy(Math.PI/4);else goRoom('all')});
+  addEventListener('keydown',e=>{if(e.key==='Escape'){if(edOpen)closeEditor();else if(panelObj)closePanel();return}
+    if(panelObj||edOpen||e.target.closest('input,select,textarea,button,[data-obj]'))return;
+    if(e.key==='ArrowLeft')orbitBy(-Math.PI/8);else if(e.key==='ArrowRight')orbitBy(Math.PI/8);else if(e.key==='+'||e.key==='=')orbitBy(0,.8);else if(e.key==='-')orbitBy(0,1.25);else return;e.preventDefault()});
+}
+let lastWhere='';
+function loop(now){
+  requestAnimationFrame(loop);if(!R3)return;const {renderer,scene,camera,controls}=R3;
+  if(fly){const k=Math.min(1,(now-fly.t0)/fly.dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;controls.target.lerpVectors(fly.ft,fly.tt,e);camera.position.lerpVectors(fly.fp,fly.tp,e);if(k>=1)fly=null;dirty=true}
+  if(controls.update())dirty=true;
+  controls.target.x=Math.max(-2,Math.min(32,controls.target.x));controls.target.z=Math.max(-2,Math.min(30,controls.target.z));controls.target.y=.5;
+  // walls between the camera and the house drop to a low rim
+  const cx=camera.position.x,cz=camera.position.z;
+  for(const w of WALLS){let goal=1;if(w.ext){const side=w.axis==='u'?Math.sign(cz-w.cz):Math.sign(cx-w.cx);const d=w.axis==='u'?(w.cz-13.75)*side:(w.cx-15)*side;goal=d< -1?1:.15}
+    if(Math.abs(w.s-goal)>.002){w.s+=(goal-w.s)*.16;w.m.scale.y=w.s;dirty=true;const vis=w.s>.85;for(const a of w.attach)a.visible=vis}}
+  if(!dirty)return;dirty=false;renderer.render(scene,camera);
+  // labels
+  const W=renderer.domElement.clientWidth,H=renderer.domElement.clientHeight;const far=camera.position.distanceTo(controls.target);const v=new THREE.Vector3();
+  for(const L of LABELS){v.copy(L.p);const dist=camera.position.distanceTo(L.p);v.project(camera);
+    const show=v.z<1&&v.x>-1.2&&v.x<1.2&&v.y>-1.3&&v.y<1.3&&(!L.plate||dist<34||far<30);
+    if(show!==L.on){L.on=show;L.el.style.display=show?'':'none'}
+    if(!show)continue;const s=Math.max(L.plate?.5:.72,Math.min(1.12,(L.plate?17:30)/dist));
+    L.el.style.transform=`translate(${((v.x+1)/2*W).toFixed(1)}px,${((1-v.y)/2*H).toFixed(1)}px) translate(-50%,-100%) scale(${s.toFixed(3)})`;L.el.style.zIndex=String(Math.round(10000-dist*50))}
+  const t=controls.target;const ar=far>houseDist()*.78?'all':areaOf(t.x/K,t.z/K);
+  if(ar!==lastWhere){lastWhere=ar;$('where').textContent=NAMES[ar]||NAMES.all;document.querySelectorAll('.chipb').forEach(b=>b.classList.toggle('here',b.dataset.go===ar))}
+}
+/* ---------- panel ---------- */
+let panelObj=null;const outDrawers=new Set();
+function drawerHTML(id,d,total){const o=outDrawers.has(id);return `<button class="drawer${o?' out':''}" type="button" data-drawer="${esc(id)}" aria-expanded="${o}"><span class="lb">${esc(first(d.label))}</span><b class="am n">${esc(fmt(d.amt??0))}</b>${chip(d.delta)}</button>${o?`<div class="tray">${d.tray||`<div class="coins">${'<i></i>'.repeat(Math.max(1,Math.min(14,Math.round((d.amt||0)/Math.max(1,total)*14))))}</div>${esc(rest(d.label)||'אין הערות נוספות לשורה הזו')}`}</div>`:''}`}
+function gapBox(c){const g=Math.round(c.gap);return `<div class="box ${Math.abs(g)<1?'good':'bad'}"><b>${Math.abs(g)<1?'המגירות מסונכרנות עם חדר הכספים הנזילים':g>0?`יש יותר כסף במגירות: ${esc(fmt(g))} מעל מה שיש בחדר הנזילים`:`יש יותר כסף בחדר הנזילים: ${esc(fmt(-g))} שלא שובצו במגירות`}</b>\nחדר הנזילים <span class="n">${esc(fmt(c.liqTotal))}</span> · כל המגירות <span class="n">${esc(fmt(c.notOursT+c.oursT))}</span></div>`}
+function panelBody(o){
+  const c=calc(D.cur),p=calc(D.prev),b=D.cur;
+  if(o.kind==='safe')return `<div class="box"><div class="coins">${'<i></i>'.repeat(12)}</div><b class="n" style="font-size:28px">${esc(fmt(o.total))}</b>\n${chip(o.delta,'מהחודש הקודם')}${rest(o.title)?'\n\n'+esc(rest(o.title)):''}</div>`;
+  if(o.kind==='drawers'){const dr=o.drawers||o.cat.rows.map(r=>({label:r.loc,amt:r.amt,delta:o.pc?dlt(r.amt,findRow(o.pc,r.loc)?.amt):null}));
+    const note=o.cat&&o.cat.cat.includes('הראל')&&o.cat.cat.includes('ילדים')?`<div class="box">קצבת הילדים נכנסת לעו"ש, ומשם יוצאת הוראת קבע של 400 ש"ח בחודש לקופה. ה-400 מתחלקים בין המגירות של הילדים לפי הקצבה של כל אחד. מה שנשאר (הפרש בין ההפקדה לקצבאות, ורווחים והפסדים של הקופה) יושב במגירת "כללי".</div>`:'';
+    return dr.map((d,i)=>drawerHTML(o.id+':'+i,d,o.total)).join('')+note}
+  const pb=D.prev;const prevB=l=>pb?pb.buckets.find(x=>key(x.label)===key(l))?.amt:null;
+  if(o.kind==='notours'){
+    const mList=(a,cls,t)=>`<div class="comp ${cls}"><h4>${t}</h4>${a.map(x=>`<div><span>${esc(x.label.replace(/^להוריד (מעשר )?/,'').replace(/^להוסיף (מעשר )?/,''))}</span><span>${x.amt==null?'לא הוזן':esc(fmt(x.amt))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(sum(a.map(x=>x.amt))))}</span></div></div>`;
+    const tray=`<div class="split2">${mList(b.maaser.red,'red','כבר משולם כל חודש')}${mList(b.maaser.green,'green','מעשר להוסיף החודש (10%)')}</div><div class="calc"><div class="row"><span>ירוק × 2 (מפרישים 20%)</span><span class="n">${esc(fmt(2*c.G))}</span></div><div class="row"><span>פחות האדום</span><span class="n">${esc(fmt(-c.R))}</span></div><div class="row tot"><span>תוספת למגירה החודש</span><span class="n ${c.adj<0?'down':'up'}">${esc(fmt(c.adj))}</span></div><div class="row" style="margin-top:6px"><span>במגירה כרגע</span><span class="n">${esc(fmt(c.mDrawer))}</span></div><div class="row tot"><span>${c.done?'כבר עודכן במגירה':'אחרי שתעדכנו את המגירה'}</span><span class="n">${esc(fmt(c.mAfter))}</span></div></div>`;
+    return gapBox(c)+c.notOurs.map((x,i)=>{const m=x.label.includes('מעשר');return drawerHTML('no:'+i,{label:m?'מעשרות · לשלם':x.label,amt:m?c.mAfter:x.amt,delta:dlt(m?c.mAfter:x.amt,m?p?.mAfter:prevB(x.label)),tray:m?tray:null},o.total)}).join('')}
+  if(o.kind==='ours')return gapBox(c)+`<div class="box">כסף ביד = ${esc(fmt(c.total))} סה״כ − ${esc(fmt(c.lockTotal))} נעולים − ${esc(fmt(c.notOursT))} לא שלנו = <b class="n">${esc(fmt(c.inHand))}</b>\nסכום המגירות כאן: <span class="n">${esc(fmt(c.oursT))}</span></div>`+c.ours.map((x,i)=>drawerHTML('ours:'+i,{label:x.label,amt:x.amt,delta:dlt(x.amt,prevB(x.label))},c.oursT)).join('');
+  if(o.kind==='tv'){const H=D.history,L=H[H.length-1],F=H[0];
+    return `<div class="screen"><div class="legend"><span><i class="sw" style="background:#ffd84d"></i>כל ההון כולל נעולים</span><span><i class="sw" style="background:#3ec9a7"></i>נזיל ששייך לנו</span></div><div class="fig" id="fig"><svg id="chart"></svg><div class="tip" id="tip"></div></div></div>
+    <div class="box">מ${esc(F.month)} ההון גדל פי <b class="n">${F.total?(L.total/F.total).toFixed(2):'—'}</b> (<span class="n">${esc(fmt(L.total-F.total))}</span>), והנזיל שלנו פי <b class="n">${F.liquid?(L.liquid/F.liquid).toFixed(2):'—'}</b>.</div>
+    <div class="box" style="white-space:normal;overflow-x:auto"><table><tr><th>חודש</th><th class="r">כל ההון</th><th class="r">שינוי</th><th class="r">נזיל שלנו</th></tr>${H.slice().reverse().map(x=>`<tr><td>${esc(x.month)}${x.note?`<br><small>${esc(x.note)}</small>`:''}</td><td class="r"><span class="n">${esc(fmt(x.total))}</span></td><td class="r ${x.delta>=0?'up':'down'}"><span class="n">${x.delta==null?'':esc((x.delta>0?'+':'')+fmt(x.delta))}</span></td><td class="r"><span class="n">${esc(fmt(x.liquid))}</span></td></tr>`).join('')}</table></div>`}
+  return '';
+}
+function openPanel(o,anim=true){
+  panelObj=o;const pn=$('panel');pn.style.setProperty('--c',o.color);
+  $('ph').innerHTML=`<div><h2>${esc(o.kind==='tv'?'חדר המגמה':first(o.title))}</h2><span class="tot n">${esc(fmt(o.total))}</span> ${chip(o.delta,'מהחודש הקודם')}</div><button class="edit" type="button" id="editP">עריכה</button><button class="x" type="button" id="closeP" aria-label="סגירה">✕</button>`;
+  $('pb').innerHTML=(anim&&o.kind!=='tv'?'<div class="lid"><i></i><i></i></div>':'')+panelBody(o);
+  if(anim){pn.classList.remove('on');void pn.offsetWidth}
+  pn.classList.add('on');pn.setAttribute('aria-hidden','false');
+  if(o.kind==='tv')requestAnimationFrame(drawChart);
+  if(anim)setTimeout(()=>$('closeP')?.focus({preventScroll:true}),350);
+}
+function closePanel(){panelObj=null;outDrawers.clear();$('panel').classList.remove('on');$('panel').setAttribute('aria-hidden','true');R3&&R3.renderer.domElement.focus({preventScroll:true})}
+$('panel').addEventListener('click',e=>{if(e.target.closest('#closeP')){closePanel();return}if(e.target.closest('#editP')){const o=panelObj;closePanel();openEditor(secFor(o));return}const d=e.target.closest('[data-drawer]');if(d){const k=d.dataset.drawer;outDrawers.has(k)?outDrawers.delete(k):outDrawers.add(k);const sc=$('pb').scrollTop;openPanel(panelObj,false);$('pb').scrollTop=sc}});
+function drawChart(){
+  const s=$('chart'),tip=$('tip');if(!s)return;const W=s.clientWidth,Hh=s.clientHeight;if(!W||!Hh)return;
+  const h=D.history,n=h.length,m={l:8,r:56,t:12,b:26};const max=Math.max(...h.map(x=>x.total));const step=max>1.2e6?250000:200000;const top=Math.ceil(max/step)*step;
+  const X=i=>m.l+(W-m.l-m.r)*i/Math.max(1,n-1),Y=v=>m.t+(Hh-m.t-m.b)*(1-v/top);
+  const line=k=>h.map((x,i)=>`${i?'L':'M'}${X(i).toFixed(1)},${Y(x[k]).toFixed(1)}`).join(' ');
+  let g='';for(let v=0;v<=top;v+=step)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#3b3566" stroke-dasharray="4 6"/><text x="${W-m.r+6}" y="${Y(v)+4}">${esc(short(v))}</text>`;
+  const ev=W<420?12:6;h.forEach((x,i)=>{if((n-1-i)%ev===0)g+=`<text x="${X(i)}" y="${Hh-6}" text-anchor="middle">${esc(x.month.replace(/^(\S{3})\S*/,'$1׳'))}</text>`});
+  s.innerHTML=g+`<path d="${line('total')}" fill="none" stroke="#ffd84d" stroke-width="4" stroke-linejoin="round"/><path d="${line('liquid')}" fill="none" stroke="#3ec9a7" stroke-width="4" stroke-linejoin="round"/>${h.map((x,i)=>x.note?`<circle cx="${X(i)}" cy="${Y(x.total)}" r="5" fill="#fff" stroke="#2a2346" stroke-width="2.5"/>`:'').join('')}<rect id="hit" x="${m.l}" y="0" width="${W-m.l-m.r}" height="${Hh}" fill="transparent"/>`;
+  const mv=e=>{const r=s.getBoundingClientRect();const px=(e.touches?e.touches[0].clientX:e.clientX)-r.left;const i=Math.max(0,Math.min(n-1,Math.round((px-m.l)/((W-m.l-m.r)/Math.max(1,n-1)))));const x=h[i];tip.innerHTML=`<b>${esc(x.month)}</b><br>כל ההון <span class="n">${esc(fmt(x.total))}</span><br>נזיל שלנו <span class="n">${esc(fmt(x.liquid))}</span>${x.note?'<br>'+esc(x.note):''}`;tip.style.opacity=1;tip.style.left=Math.max(0,Math.min(W-215,X(i)-105))+'px';tip.style.top='2px'};
+  const hit=s.querySelector('#hit');hit.addEventListener('mousemove',mv);hit.addEventListener('touchstart',mv,{passive:true});hit.addEventListener('mouseleave',()=>tip.style.opacity=0);
+}
+
+/* ---------- storage: each person's own private subtree ---------- */
+let MODE='loading',COL=null,readOnly=false;
+const pending=new Map();let saving=false,saveT=null;
+const setSave=(t,c)=>{$('savetxt').textContent=t;$('savedot').className='dot '+(c||'')};
+const status=(t,c)=>{$('synctxt').textContent=t;$('syncdot').className='dot '+(c||'')};
+function monthDoc(b){return {type:'month',...clone(b)}}
+function queueSave(id,data){
+  if(MODE==='demo'||!COL){setSave(MODE==='demo'?'מצב הדגמה · השינויים לא נשמרים':'אין חיבור לשמירה','warn');return}
+  if(readOnly){setSave('צפייה בלבד · אין הרשאה לשמור','warn');return}
+  pending.set(id,data);setSave('שומר…');clearTimeout(saveT);saveT=setTimeout(flush,650);
+}
+const saveCur=()=>{const b=STATE.months[viewIdx];if(b)queueSave(b.id,monthDoc(b))};
+const saveMeta=()=>queueSave('meta',{type:'meta',v:1,history:clone(STATE.history||[])});
+async function flush(){
+  if(saving)return;saving=true;
+  while(pending.size){const [id,data]=pending.entries().next().value;pending.delete(id);
+    try{if(data===null)await COL.doc(id).delete();else await COL.doc(id).set(data)}
+    catch(e){const code=e&&e.code;
+      if(code==='unavailable'||code==='deadline-exceeded'){await new Promise(r=>setTimeout(r,800+Math.random()*800));try{data===null?await COL.doc(id).delete():await COL.doc(id).set(data);continue}catch(e2){}}
+      if(code==='permission-denied'){setSave('אין הרשאה לשמור · נסו להתנתק ולהתחבר שוב','warn')}
+      else if(code==='quota_exceeded'||code==='resource-exhausted')setSave('נגמר המקום לשמירה','warn');
+      else setSave('השמירה נכשלה · נסו שוב בעוד רגע','warn');
+      pending.clear();saving=false;return}}
+  saving=false;setSave('נשמר ✓','ok');
+}
+function applySnapshot(qs){
+  const months=[],hist=[];let meta=null;
+  for(const d of qs.docs){const x=d.data()||{};if(x.type==='meta')meta=x;else if(x.type==='month')months.push(normBlock({...x,id:d.id}))}
+  STATE={months,history:meta&&Array.isArray(meta.history)?clone(meta.history):[]};
+}
+
+/* ---------- editor ---------- */
+let edOpen=false,edSnap=null;const openSecs=new Set(['liq']);
+const B=()=>STATE.months[viewIdx];
+function secFor(o){if(!o)return 'liq';if(o.kind==='safe')return 'liq';if(o.kind==='notours'||o.kind==='ours')return 'split';if(o.kind==='tv')return 'hist';if(o.id&&o.id.startsWith('kid'))return 'kids';if(o.cat)return 'lock';return 'liq'}
+function getPath(k){const [pre,path]=k.split(':');let o=pre==='H'?STATE.history:B();if(!path)return o;for(const p of path.split('.'))o=o==null?o:o[p];return o}
+function setPath(k,val){const [pre,path]=k.split(':');const ps=path.split('.');const last=ps.pop();let o=pre==='H'?STATE.history:B();for(const p of ps)o=o[p];o[last]=val}
+const inp=(k,v,o={})=>`<input data-k="${esc(k)}"${o.t?` data-t="${o.t}"`:''}${o.part?` data-part="${o.part}"`:''} class="${o.cls||''}" value="${esc(v??'')}"${o.ph?` placeholder="${esc(o.ph)}"`:''}${o.t==='n'?' inputmode="decimal"':''} aria-label="${esc(o.al||o.ph||'')}">`;
+const delB=(k,al)=>`<button class="del" type="button" data-act="del" data-k="${esc(k)}" aria-label="${esc(al||'מחיקה')}">✕</button>`;
+const addB=(k,tpl,t)=>`<button class="add" type="button" data-act="add" data-k="${esc(k)}" data-tpl="${esc(JSON.stringify(tpl))}">+ ${esc(t)}</button>`;
+function rowsEd(pre,path,rows,lk,ak,tpl,addT,notes=true){
+  return rows.map((r,i)=>{const k=`${pre}:${path}.${i}`;return `<div class="erow">${inp(k+'.'+lk,first(r[lk]),{part:notes?'name':'',ph:'שם',al:'שם'})}${inp(k+'.'+ak,r[ak],{t:'n',cls:'amt',ph:'סכום',al:'סכום'})}${delB(k,'מחיקת '+first(r[lk]))}${notes?inp(k+'.'+lk,rest(r[lk]),{part:'notes',cls:'note',ph:'הערה (לא חובה)',al:'הערה'}):''}</div>`}).join('')+addB(`${pre}:${path}`,tpl,addT);
+}
+function sumText(id,b,c){return id==='liq'?`<span class="n">${esc(fmt(c.liqTotal))}</span>`:id==='lock'?`<span class="n">${esc(fmt(c.lockTotal))}</span>`:id==='kids'?`<span class="n">${esc(fmt(kidsTotal(b)))}</span>`:id==='split'?`<span class="n">${esc(fmt(c.inHand))}</span> ביד`:id==='maaser'?`תוספת <span class="n">${esc(fmt(c.adj))}</span>`:id==='hist'?`${D.history.length} חודשים`:''}
+function updateSums(){const b=B();if(!b)return;const c=calc(b);$('eb').querySelectorAll('[data-sum]').forEach(s=>s.innerHTML=sumText(s.dataset.sum,b,c))}
+function sec(id,title,sub,body){return `<details class="sec" data-sec="${id}"${openSecs.has(id)?' open':''}><summary>${esc(title)}<span data-sum="${id}">${sumText(id,B(),calc(B()))}</span></summary><div class="sbody">${body}</div></details>`}
+function renderEditor(){
+  const b=B();const eb=$('eb');const sc=eb.scrollTop;
+  if(!b){eb.innerHTML='<p class="muted">אין עדיין נתונים.</p>';return}
+  const c=calc(b);const li=b.holdings.findIndex(isLiq);
+  let h=`<div class="mbar"><select id="emonth" aria-label="בחירת חודש">${STATE.months.map((m,i)=>`<option value="${i}"${i===viewIdx?' selected':''}>${esc(m.month)}</option>`).join('')}</select><button class="sbtn" type="button" data-act="newmonth">+ חודש חדש</button><button class="sbtn danger" type="button" data-act="delmonth">מחיקת החודש</button></div>
+  <label class="f">שם החודש${inp('B:month',b.month,{ph:'למשל: דצמבר 26',al:'שם החודש'})}</label>`;
+  h+=sec('liq','כספים נזילים',`<span class="n">${esc(fmt(c.liqTotal))}</span>`,`<p class="muted">כל שורה היא שידה בחדר הכספים הנזילים.</p>`+rowsEd('B',`holdings.${li}.rows`,b.holdings[li].rows,'loc','amt',{loc:'',amt:0},'חשבון'));
+  h+=sec('lock','כספים נעולים',`<span class="n">${esc(fmt(c.lockTotal))}</span>`,b.holdings.map((cat,ci)=>isLiq(cat)?'':`<div class="cat"><input class="cname" data-k="B:holdings.${ci}.cat" value="${esc(cat.cat)}" aria-label="שם הקטגוריה"><label class="chk"><input type="checkbox" data-k="B:holdings.${ci}.kidFund" data-t="b"${isKidFund(cat)?' checked':''}> קופה של הילדים (עומדת בכניסה לפינת הילדים)</label>${rowsEd('B',`holdings.${ci}.rows`,cat.rows,'loc','amt',{loc:'',amt:0},'שורה')}<button class="sbtn danger" type="button" data-act="del" data-k="B:holdings.${ci}">מחיקת הקטגוריה</button></div>`).join('')+addB('B:holdings',{cat:'קטגוריה חדשה',kidFund:false,rows:[]},'קטגוריה נעולה'));
+  h+=sec('kids','ילדים',`<span class="n">${esc(fmt(kidsTotal(b)))}</span>`,`<p class="muted">הסכום של כל ילד מחושב לבד: כל השורות בקופות הילדים שהשם שלו מופיע בהן.</p>`+b.kids.map((k,i)=>`<div class="erow">${inp(`B:kids.${i}.name`,k.name,{ph:'שם',al:'שם הילד/ה'})}<span class="n" style="align-self:center">${esc(fmt(kidAmt(b,k.name)))}</span>${delB(`B:kids.${i}`)}</div>`).join('')+addB('B:kids',{name:''},'ילד/ה'));
+  const grp=(no)=>b.buckets.map((x,i)=>[x,i]).filter(([x])=>x.group.includes('לא')===no).map(([x,i])=>`<div class="erow">${inp(`B:buckets.${i}.label`,x.label,{ph:'שם המגירה',al:'שם המגירה'})}${inp(`B:buckets.${i}.amt`,x.amt,{t:'n',cls:'amt',al:'סכום'})}${delB(`B:buckets.${i}`)}</div>`).join('');
+  h+=sec('split','חדר החלוקה',`<span class="n">${esc(fmt(c.inHand))}</span> ביד`,`<b>כספים לא שלנו</b>${grp(true)}${addB('B:buckets',{group:'כספים לא שלנו',label:'',amt:0},'מגירה')}<b>כספים שלנו</b>${grp(false)}${addB('B:buckets',{group:'כספים שלנו',label:'',amt:0},'מגירה')}<p class="muted">${Math.abs(c.gap)<1?'המגירות מסונכרנות עם החדר הנזיל.':c.gap>0?`יש במגירות ${esc(fmt(c.gap))} יותר ממה שבחדר הנזיל.`:`בחדר הנזיל יש ${esc(fmt(-c.gap))} שלא שובצו במגירות.`}</p>`);
+  h+=sec('maaser','מעשרות',`תוספת <span class="n">${esc(fmt(c.adj))}</span>`,`<b>כבר משולם כל חודש (אדום)</b>${rowsEd('B','maaser.red',b.maaser.red,'label','amt',{label:'',amt:null},'תשלום קבוע',false)}<b>להוסיף החודש · 10% (ירוק)</b>${rowsEd('B','maaser.green',b.maaser.green,'label','amt',{label:'להוסיף ',amt:null},'הכנסה למעשר',false)}<label class="chk"><input type="checkbox" data-k="B:maaser.done" data-t="yn"${b.maaser.done==='כן'?' checked':''}> כבר עדכנתי את מגירת המעשרות החודש</label><p class="muted">ירוק × 2 פחות אדום = <span class="n">${esc(fmt(c.adj))}</span> · במגירה אחרי העדכון: <span class="n">${esc(fmt(c.mAfter))}</span></p>`);
+  h+=sec('hist','היסטוריה (חדר המגמה)',`${D.history.length} חודשים`,`<p class="muted">חודשים שמנוהלים כאן נכנסים לגרף לבד. כאן אפשר להוסיף חודשים קודמים או לתקן אותם.</p><div class="erow h4"><b>חודש</b><b>כל ההון</b><b class="liqh">נזיל שלנו</b><span></span></div>`+(STATE.history||[]).map((x,i)=>`<div class="erow h4">${inp(`H:${i}.month`,x.month,{ph:'חודש',al:'חודש'})}${inp(`H:${i}.total`,x.total,{t:'n',cls:'amt',al:'כל ההון'})}${inp(`H:${i}.liquid`,x.liquid,{t:'n',cls:'amt',al:'נזיל שלנו'})}${delB(`H:${i}`)}${inp(`H:${i}.note`,x.note,{cls:'note',ph:'הערה (לא חובה)',al:'הערה'})}</div>`).join('')+addB('H:',{month:'',total:0,liquid:0,note:''},'חודש להיסטוריה'));
+  h+=sec('data','ייבוא, גיבוי ופרטיות','',`<p class="muted">${privacyText()}</p>${importForm()}${backupForm()}<button class="sbtn danger" type="button" data-act="wipe">מחיקת כל הנתונים שלי</button>`);
+  eb.innerHTML=h;eb.scrollTop=sc;
+}
+const privacyText=()=>MODE==='live'?'הנתונים נשמרים בחשבון שלך באזור פרטי: כללי האבטחה של מסד הנתונים מאפשרים רק לך לקרוא ולכתוב אותם.':MODE==='local'?'מצב מקומי: הנתונים נשמרים רק בדפדפן הזה, במכשיר הזה. כדאי לשמור גיבוי מדי פעם.':'זה מצב הדגמה: השינויים לא נשמרים.';
+function importForm(){return `<div class="opt"><h3>ייבוא מהגיליון (קובץ CSV)</h3><p class="muted">בגיליון Google פותחים את הלשונית "חלוקה לקטגוריות", ואז קובץ ← הורדה ← ערכים מופרדים בפסיקים (CSV). את הקובץ שירד בוחרים כאן. נקראים החודש האחרון, החודש שלפניו וטבלת ההיסטוריה. הייבוא מחליף את הנתונים הקיימים.</p><label class="f">קובץ CSV<input type="file" id="csvFile" accept=".csv,text/csv"></label><button class="tbtn main" type="button" data-act="import">ייבוא</button><div class="msg" id="impMsg"></div></div>`}
+function backupForm(){return `<div class="opt"><h3>גיבוי</h3><p class="muted">שמירת כל הנתונים לקובץ במחשב, ושחזור מקובץ כזה.</p><div class="mbar"><button class="sbtn" type="button" data-act="export">הורדת גיבוי</button><label class="sbtn" style="display:inline-flex;align-items:center;cursor:pointer">שחזור מגיבוי<input type="file" id="jsonFile" accept=".json,application/json" hidden></label></div><div class="msg" id="bakMsg"></div></div>`}
+function openEditor(s){if(!B())return;if(s)openSecs.add(s);edSnap=JSON.stringify({months:STATE.months,history:STATE.history});edOpen=true;renderEditor();const e=$('editor');e.classList.add('on');e.setAttribute('aria-hidden','false');setSave(MODE==='live'?'שינויים נשמרים אוטומטית':MODE==='local'?'נשמר אוטומטית בדפדפן הזה':'מצב הדגמה · השינויים לא נשמרים',MODE==='demo'?'warn':'');
+  if(s){const d=$('eb').querySelector(`[data-sec="${s}"]`);if(d)setTimeout(()=>d.scrollIntoView({block:'start',behavior:'smooth'}),60)}setTimeout(()=>$('closeE').focus({preventScroll:true}),300)}
+function closeEditor(){edOpen=false;$('editor').classList.remove('on');$('editor').setAttribute('aria-hidden','true');flush()}
+let rbT=null;function scheduleRebuild(now){clearTimeout(rbT);rbT=setTimeout(rebuildAll,now?0:350)}
+function rebuildAll(){derive();buildObjects();build3D();renderDock();if(panelObj){const o=objById(panelObj.id);if(o)openPanel(o,false);else closePanel()}}
+let armed=null;
+function arm(btn,txt){if(armed===btn){armed=null;return true}armed=btn;const old=btn.textContent;btn.textContent=txt;btn.classList.add('armed');setTimeout(()=>{if(armed===btn){armed=null;btn.textContent=old;btn.classList.remove('armed')}},4000);return false}
+$('eb').addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k)return;let v;
+  if(el.dataset.t==='n')v=num(el.value);else if(el.dataset.t==='b')v=el.checked;else if(el.dataset.t==='yn')v=el.checked?'כן':'';
+  else if(el.dataset.part){const row=el.closest('.erow');const nm=row.querySelector('[data-part=name]').value.trim(),nt=row.querySelector('[data-part=notes]')?.value.trim();v=nm+(nt?'\n'+nt:'')}else v=el.value;
+  if(el.dataset.t==='n'&&v==null&&el.value.trim()!=='')return;
+  setPath(k,v);if(k.startsWith('H:'))saveMeta();else saveCur();scheduleRebuild();updateSums();
+  if(el.type==='checkbox')renderEditor();
+});
+$('eb').addEventListener('change',e=>{if(e.target.id==='emonth'){viewIdx=+e.target.value;rebuildAll();renderEditor()}else if(e.target.dataset.t==='n'||e.target.dataset.k)setTimeout(()=>{if(!$('eb').contains(document.activeElement)||document.activeElement.tagName!=='INPUT')renderEditor()},0)});
+$('eb').addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.sec){d.open?openSecs.add(d.dataset.sec):openSecs.delete(d.dataset.sec)}},true);
+$('eb').addEventListener('click',async e=>{const btn=e.target.closest('[data-act]');if(!btn)return;const a=btn.dataset.act,k=btn.dataset.k;
+  if(a==='add'){const arr=getPath(k);arr.push(JSON.parse(btn.dataset.tpl));k.startsWith('H:')?saveMeta():saveCur();scheduleRebuild(true);renderEditor();const ins=$('eb').querySelectorAll(`[data-k^="${CSS.escape(k.endsWith(':')?k:k+'.')}"]`);const last=ins[ins.length-1];if(last&&last.tagName==='INPUT'){const row=last.closest('.erow,.cat');(row?row.querySelector('input'):last).focus()}}
+  else if(a==='del'){const [pre,path]=k.split(':');const ps=path.split('.');const i=+ps.pop();const arr=getPath(pre+':'+ps.join('.'));if(btn.classList.contains('sbtn')&&!arm(btn,'בטוח? לחיצה נוספת מוחקת'))return;arr.splice(i,1);pre==='H'?saveMeta():saveCur();scheduleRebuild(true);renderEditor()}
+  else if(a==='newmonth'){const last=STATE.months[STATE.months.length-1];let s=seqOf(last.month);let label=s!=null?labelOf(s+1):'חודש חדש';const used=new Set(STATE.months.map(m=>key(m.month)));if(s!=null)while(used.has(key(label)))label=labelOf(++s+1);
+    const nb=normBlock({...clone(last),id:newId(),month:label});nb.maaser.green=nb.maaser.green.map(x=>({...x,amt:null}));nb.maaser.done='';STATE.months.push(nb);derive();viewIdx=STATE.months.indexOf(nb);saveCur();rebuildAll();renderEditor();setSave('נפתח חודש חדש · עדכנו את הסכומים','ok')}
+  else if(a==='delmonth'){if(STATE.months.length<2){setSave('אי אפשר למחוק את החודש היחיד','warn');return}if(!arm(btn,'בטוח? לחיצה נוספת מוחקת'))return;const b=B();STATE.months.splice(viewIdx,1);queueSave(b.id,null);viewIdx=Math.min(viewIdx,STATE.months.length-1);rebuildAll();renderEditor()}
+  else if(a==='import'){await doImport($('csvFile').files[0],$('impMsg'));}
+  else if(a==='export'){exportBackup()}
+  else if(a==='wipe'){if(!arm(btn,'למחוק הכל? לחיצה נוספת מוחקת'))return;for(const m of STATE.months)queueSave(m.id,null);queueSave('meta',null);STATE={months:[],history:[]};closeEditor();rebuildAll();showWelcome(MODE==='demo'?(COL?'empty':'signin'):'empty')}
+});
+$('closeE').addEventListener('click',closeEditor);
+$('undoE').addEventListener('click',()=>{if(!edSnap)return;const s=JSON.parse(edSnap);const curIds=new Set(STATE.months.map(m=>m.id));STATE.months=s.months.map(normBlock);STATE.history=s.history||[];
+  for(const id of curIds)if(!STATE.months.some(m=>m.id===id))queueSave(id,null);for(const m of STATE.months)queueSave(m.id,monthDoc(m));saveMeta();viewIdx=Math.min(viewIdx,STATE.months.length-1);rebuildAll();renderEditor();setSave('השינויים בוטלו','ok')});
+$('editBtn').addEventListener('click',()=>{if(!B()){showWelcome(COL?'empty':'signin');return}edOpen?closeEditor():openEditor()});
+
+/* ---------- import from a CSV export of the sheet, backup to / from a JSON file ---------- */
+function parseCSV(t){const rows=[];let row=[],cur='',q=false;t=t.replace(/^﻿/,'');
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}
+    else if(ch==='"')q=true;else if(ch===','){row.push(cur);cur=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur=''}else cur+=ch}
+  if(cur!==''||row.length){row.push(cur);rows.push(row)}return rows}
+function replaceAll(months,history){
+  for(const m of STATE.months)queueSave(m.id,null);
+  STATE={months,history};derive();viewIdx=STATE.months.length-1;
+  for(const m of STATE.months)queueSave(m.id,monthDoc(m));saveMeta();rebuildAll();if(edOpen)renderEditor();hideWelcome();
+}
+async function doImport(file,msgEl){
+  const say=(t,ok)=>{msgEl.textContent=t;msgEl.style.background=ok?'#e2f6e7':''};
+  if(!file){say('בחרו קודם קובץ CSV.');return false}
+  let o=null;try{o=parseSheet(parseCSV(await file.text()))}catch(e){}
+  if(!o||!o.cur||!o.cur.holdings.length){say('לא מצאנו בקובץ חודש במבנה המוכר (טבלה עם "קטגוריה" ו"מיקום הכספים"). ודאו שהורדתם את הלשונית "חלוקה לקטגוריות".');return false}
+  const months=[o.prev,o.cur].filter(Boolean).map(b=>normBlock({...b,kids:b.kids.map(k=>({name:k.name}))}));
+  replaceAll(months,(o.history||[]).map(x=>({month:x.month,total:x.total,liquid:x.liquid,note:x.note||''})));
+  say(`יובאו ${months.length} חודשים ו-${STATE.history.length} שורות היסטוריה.`,true);return true;
+}
+function exportBackup(){
+  const blob=new Blob([JSON.stringify({app:'money-house',v:1,savedAt:new Date().toISOString(),months:STATE.months,history:STATE.history},null,1)],{type:'application/json'});
+  const a=document.createElement('a');const d=new Date();a.href=URL.createObjectURL(blob);a.download=`money-house-backup-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+document.addEventListener('change',async e=>{if(e.target.id!=='jsonFile')return;const f=e.target.files[0];const msg=$('bakMsg');if(!f)return;
+  try{const j=JSON.parse(await f.text());if(j.app!=='money-house'||!Array.isArray(j.months))throw 0;replaceAll(j.months.map(normBlock),Array.isArray(j.history)?j.history:[]);msg.textContent=`שוחזרו ${j.months.length} חודשים.`;msg.style.background='#e2f6e7'}
+  catch(err){msg.textContent='הקובץ הזה לא נראה כמו גיבוי של האפליקציה.';msg.style.background=''}e.target.value=''});
+
+/* ---------- dock, welcome, account ---------- */
+function renderDock(){
+  if(!D.cur){$('dock').innerHTML='';return}
+  const c=calc(D.cur),L=D.history[D.history.length-1];
+  $('dock').innerHTML=[['all','מרכז הבית',c.total],['liquid','נזילים',c.liqTotal],['split','חלוקה · ביד',c.inHand],['locked','נעולים',c.lockTotal],['kids','פינת ילדים',kidsTotal(D.cur)],['trend','מגמה',L?L.liquid:c.oursT]].map(([k,l,v])=>`<button class="chipb${k===lastWhere?' here':''}" type="button" data-go="${k}"><b>${esc(l)}</b><span class="n">${esc(short(v))}</span></button>`).join('');
+  status(MODE==='live'?'הנתונים שלך · '+D.cur.month:MODE==='local'?'מקומי · '+D.cur.month:'הדגמה · נתונים לדוגמה',MODE==='demo'?'warn':'ok');
+}
+$('dock').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){closePanel();goRoom(b.dataset.go)}});
+const FB=!!(window.FIREBASE_CONFIG&&window.firebase);
+function showWelcome(kind,extra){
+  const w=$('welcome'),c=$('wcard');w.hidden=false;
+  const demoBtn='<button class="tbtn" type="button" data-w="demo">לראות הדגמה עם נתונים לדוגמה</button>';
+  const intro='<p>כאן כל הכסף של המשפחה מסודר כמו בית בובות: חדר לכספים הנזילים, חדר לכספים הנעולים, פינת ילדים וחדר מגמה.</p>';
+  if(kind==='loading')c.innerHTML='<h1>הכסף שלנו</h1><p>טוען את הבית שלך…</p>';
+  else if(kind==='signin')c.innerHTML=`<h1>הכסף שלנו</h1>${intro}<p>מתחברים עם חשבון Google, וכל אחד רואה רק את הנתונים של עצמו.</p>
+    <button class="tbtn main" type="button" data-w="google" style="align-self:flex-start"><svg viewBox="0 0 24 24"><path fill="#fff" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#fff" opacity=".85" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#fff" opacity=".7" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z"/><path fill="#fff" opacity=".55" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.4 3-4.1 5.6-4.1z"/></svg>התחברות עם Google</button>
+    <div class="msg" id="authMsg">${extra?esc(extra):''}</div>${demoBtn}`;
+  else if(kind==='empty')c.innerHTML=`<h1>ברוכים הבאים לבית שלכם</h1>${intro}<p class="muted">${esc(privacyText())}</p>
+    ${importForm()}
+    <div class="opt"><h3>להתחיל מבית ריק</h3><p class="muted">מתחילים עם כמה ארונות בסיסיים וממלאים בעריכה.</p><button class="tbtn main" type="button" data-w="start">בית ריק</button></div>
+    <div class="opt"><h3>שחזור מגיבוי</h3><label class="sbtn" style="display:inline-flex;align-items:center;cursor:pointer;align-self:flex-start">בחירת קובץ גיבוי<input type="file" id="jsonFile" accept=".json,application/json" hidden></label><div class="msg" id="bakMsg"></div></div>${demoBtn}`;
+  else if(kind==='error')c.innerHTML=`<h1>הכסף שלנו</h1><p>${esc(extra||'משהו השתבש.')}</p>${demoBtn}`;
+}
+function hideWelcome(){$('welcome').hidden=true}
+$('welcome').addEventListener('click',async e=>{const b=e.target.closest('[data-w],[data-act]');if(!b)return;
+  if(b.dataset.w==='demo'){MODE='demo';STATE=demoState();viewIdx=-1;hideWelcome();rebuildAll();goRoom('all');renderAcct()}
+  else if(b.dataset.w==='start'){STATE={months:[starterBlock()],history:[]};viewIdx=0;for(const m of STATE.months)queueSave(m.id,monthDoc(m));saveMeta();hideWelcome();rebuildAll();openEditor('liq')}
+  else if(b.dataset.w==='google')signIn();
+  else if(b.dataset.act==='import'){await doImport($('csvFile').files[0],$('impMsg'))}
+});
+let hudH=64,dockH=80;
+const syncHud=()=>{hudH=document.querySelector('.hud').offsetHeight;dockH=$('dock').offsetHeight;$('toprow').style.top=(hudH+10)+'px';$('cam').style.bottom=(dockH+14)+'px';$('hint').style.top=(hudH+62)+'px';$('acctMenu').style.top=(hudH+6)+'px'};
+addEventListener('resize',syncHud);
+
+/* ---------- storage backends: Firebase (per-user) or this browser only ---------- */
+function localCol(){
+  const KEY='money-house:v1';const ls=[];let mem={};
+  const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return mem}};
+  const write=o=>{mem=o;try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}};
+  const emit=()=>{const o=read();const docs=Object.keys(o).map(id=>({id,data:()=>o[id]}));ls.forEach(f=>f({docs,empty:!docs.length,metadata:{fromCache:false}}))};
+  return {doc:id=>({set:async d=>{const o=read();o[id]=d;write(o);setTimeout(emit,0)},delete:async()=>{const o=read();delete o[id];write(o);setTimeout(emit,0)}}),
+    onSnapshot:next=>{ls.push(next);setTimeout(emit,0);return()=>{ls.splice(ls.indexOf(next),1)}}};
+}
+let unsub=null,user=null;
+function listen(col){
+  COL=col;let first=true;STATE={months:[],history:[]};
+  const slow=setTimeout(()=>{if(first)showWelcome('error','לא מצליחים להגיע כרגע לנתונים שלך. ממשיכים לנסות ברקע, והבית יופיע ברגע שהם יגיעו.')},10000);
+  unsub=col.onSnapshot(qs=>{
+    if(qs.metadata.fromCache&&qs.empty)return;
+    if(!first&&(pending.size||saving||edOpen))return;
+    if(MODE==='demo')return;
+    const wasFirst=first;first=false;clearTimeout(slow);
+    applySnapshot(qs);
+    if(!STATE.months.length){rebuildAll();showWelcome('empty');return}
+    hideWelcome();rebuildAll();if(wasFirst)goRoom('all');
+  },err=>{clearTimeout(slow);showWelcome('error','אין גישה לנתונים ('+(err&&err.code||'שגיאה')+'). נסו להתנתק ולהתחבר שוב.')});
+}
+function stopListening(){if(unsub)unsub();unsub=null;COL=null;pending.clear();STATE={months:[],history:[]};viewIdx=-1;closePanel();if(edOpen)closeEditor();rebuildAll()}
+async function signIn(){
+  const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+  try{await firebase.auth().signInWithPopup(p)}
+  catch(e){const c=e&&e.code;
+    if(c==='auth/popup-blocked'||c==='auth/operation-not-supported-in-this-environment')return firebase.auth().signInWithRedirect(p);
+    if(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request')return;
+    const m=$('authMsg');if(m)m.textContent=c==='auth/unauthorized-domain'?'הכתובת של האתר עדיין לא מאושרת ב-Firebase (Authentication ← Settings ← Authorized domains).':'ההתחברות נכשלה: '+(c||'שגיאה')}
+}
+function renderAcct(){
+  const b=$('acctBtn');
+  if(MODE==='live'&&user){const n=user.displayName||user.email||'';b.innerHTML=user.photoURL?`<img src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">`:`<span>${esc((n.trim()[0]||'?').toUpperCase())}</span>`;b.setAttribute('aria-label','החשבון של '+n);b.hidden=false}
+  else if(FB&&MODE==='demo'&&!user){b.innerHTML='<span class="t2">התחברות</span>';b.setAttribute('aria-label','התחברות');b.hidden=false}
+  else if(MODE==='local'){b.innerHTML='<span class="t2">מקומי</span>';b.setAttribute('aria-label','מצב מקומי');b.hidden=false}
+  else b.hidden=true;
+}
+$('acctBtn').addEventListener('click',()=>{
+  if(FB&&!user){showWelcome('signin');return}
+  const m=$('acctMenu');if(!m.hidden){m.hidden=true;return}
+  m.innerHTML=MODE==='live'?`<b>${esc(user.displayName||'')}</b><span>${esc(user.email||'')}</span><p class="muted">הנתונים שלך פרטיים: רק את/ה יכול/ה לקרוא ולכתוב אותם.</p><button class="sbtn" type="button" id="signOut">התנתקות</button>`
+    :`<b>מצב מקומי</b><p class="muted">הנתונים נשמרים רק בדפדפן הזה. כדי להתחבר עם Google ולסנכרן בין מכשירים צריך להגדיר את Firebase (ראו את קובץ ההוראות).</p>`;
+  m.hidden=false;
+});
+document.addEventListener('click',e=>{const m=$('acctMenu');if(!m.hidden&&!e.target.closest('#acctMenu,#acctBtn'))m.hidden=true;if(e.target.id==='signOut'){m.hidden=true;firebase.auth().signOut()}});
+
+/* ---------- start ---------- */
+(()=>{
+  derive();init3D();syncHud();
+  setTimeout(()=>{$('hint').style.opacity=0},9000);
+  showWelcome('loading');status('טוען…');renderAcct();
+  if(window.FIREBASE_CONFIG&&!window.firebase){MODE='error';showWelcome('error','לא הצלחנו לטעון את רכיבי ההתחברות. בדקו את החיבור לאינטרנט ונסו שוב.');return}
+  if(!FB){MODE='local';renderAcct();listen(localCol());return}
+  firebase.initializeApp(window.FIREBASE_CONFIG);
+  firebase.auth().getRedirectResult().catch(e=>{const m=$('authMsg');if(m&&e&&e.code)m.textContent='ההתחברות נכשלה: '+e.code});
+  firebase.auth().onAuthStateChanged(u=>{
+    if(u&&user&&u.uid===user.uid)return;
+    stopListening();user=u||null;
+    if(!u){MODE='signed-out';renderAcct();showWelcome('signin');status('לא מחובר','warn');return}
+    MODE='live';renderAcct();showWelcome('loading');
+    listen(firebase.firestore().collection('users').doc(u.uid).collection('docs'));
+  });
+})();
+})();
