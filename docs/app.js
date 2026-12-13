@@ -437,7 +437,7 @@ function plateEdit(st){
   const ref=o.row,old=ref.amt;st.classList.add('editing');st.innerHTML=`<input class="edin" type="text" inputmode="decimal" dir="ltr" value="${esc(String(Math.round(old*100)/100))}" aria-label="סכום חדש">`;
   const inp=st.querySelector('input');inp.focus();inp.select();let done=false;
   const finish=save=>{if(done)return;done=true;const v=num(inp.value);
-    if(save&&v!=null&&v!==old){ref.amt=v;saveCur();rebuildAll();const n=document.querySelector(`#labels [data-obj="${o.id}"]`);if(n){n.classList.add('saved');setTimeout(()=>n.classList.remove('saved'),1300)}}
+    if(save&&v!=null&&v!==old){const sm=snapMonths();ref.amt=v;recordDiff(sm,STATE.months);saveCur();rebuildAll();const n=document.querySelector(`#labels [data-obj="${o.id}"]`);if(n){n.classList.add('saved');setTimeout(()=>n.classList.remove('saved'),1300)}}
     else st.innerHTML=esc(fmt(old)),st.classList.remove('editing')};
   inp.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter'){ev.preventDefault();finish(true)}else if(ev.key==='Escape'){ev.preventDefault();finish(false)}});
   inp.addEventListener('blur',()=>finish(true));
@@ -448,7 +448,7 @@ function startInline(el){
   const old=ref.amt;el.classList.add('editing');el.innerHTML=`<input class="edin" type="text" inputmode="decimal" dir="ltr" value="${old==null?'':esc(String(Math.round(old*100)/100))}" aria-label="סכום חדש">`;
   const inp=el.querySelector('input');inp.focus();inp.select();let done=false;
   const finish=save=>{if(done)return;done=true;const v=num(inp.value);
-    if(save&&v!=null&&v!==old){ref.amt=v;saveCur();const sc=$('pb').scrollTop;rebuildAll();$('pb').scrollTop=sc;const n=$('pb').querySelector(`[data-ed="${el.dataset.ed}"]`)||$('pb').querySelector('.ed');if(n){n.classList.add('saved');setTimeout(()=>n.classList.remove('saved'),1200)}if(MODE==='demo')setSave('מצב הדגמה · השינויים לא נשמרים','warn')}
+    if(save&&v!=null&&v!==old){const sm=snapMonths();ref.amt=v;recordDiff(sm,STATE.months);saveCur();const sc=$('pb').scrollTop;rebuildAll();$('pb').scrollTop=sc;const n=$('pb').querySelector(`[data-ed="${el.dataset.ed}"]`)||$('pb').querySelector('.ed');if(n){n.classList.add('saved');setTimeout(()=>n.classList.remove('saved'),1200)}if(MODE==='demo')setSave('מצב הדגמה · השינויים לא נשמרים','warn')}
     else{const sc=$('pb').scrollTop;openPanel(panelObj,false);$('pb').scrollTop=sc}};
   inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();finish(true)}else if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();finish(false)}});
   inp.addEventListener('blur',()=>finish(true));
@@ -479,7 +479,8 @@ function queueSave(id,data){
   pending.set(id,data);setSave('שומר…');clearTimeout(saveT);saveT=setTimeout(flush,650);
 }
 const saveCur=()=>{const b=STATE.months[viewIdx];if(b)queueSave(b.id,monthDoc(b))};
-const saveMeta=()=>queueSave('meta',{type:'meta',v:1,history:clone(STATE.history||[])});
+let CHANGES=[],SHEETAT=0,SHEETDOC=null;
+const saveMeta=()=>queueSave('meta',{type:'meta',v:1,history:clone(STATE.history||[]),changes:clone(CHANGES),sheetAt:SHEETAT});
 /* called by the updater in index.html before reloading into a new version: commit whatever is being typed and wait for saves */
 window.__beforeUpdate=async()=>{
   try{const a=document.activeElement;if(a&&a!==document.body&&a.blur)a.blur()}catch(_){}
@@ -498,11 +499,14 @@ async function flush(){
       else setSave('השמירה נכשלה · נסו שוב בעוד רגע','warn');
       pending.clear();saving=false;return}}
   saving=false;setSave('נשמר ✓','ok');
+  setTimeout(retrySkipped,300);
 }
 function applySnapshot(qs){
   const months=[],hist=[];let meta=null;
-  for(const d of qs.docs){const x=d.data()||{};if(x.type==='meta')meta=x;else if(x.type==='month')months.push(normBlock({...x,id:d.id}))}
+  SHEETDOC=null;
+  for(const d of qs.docs){const x=d.data()||{};if(x.type==='meta')meta=x;else if(x.type==='month')months.push(normBlock({...x,id:d.id}));else if(x.type==='sheet')SHEETDOC=x}
   STATE={months,history:meta&&Array.isArray(meta.history)?clone(meta.history):[]};
+  CHANGES=meta&&Array.isArray(meta.changes)?clone(meta.changes):[];SHEETAT=meta&&+meta.sheetAt||0;
 }
 
 /* ---------- editor ---------- */
@@ -537,11 +541,59 @@ function renderEditor(){
   eb.innerHTML=h;eb.scrollTop=sc;
 }
 const privacyText=()=>MODE==='live'?'הנתונים נשמרים בחשבון שלך באזור פרטי: כללי האבטחה של מסד הנתונים מאפשרים רק לך לקרוא ולכתוב אותם.':MODE==='local'?'מצב מקומי: הנתונים נשמרים רק בדפדפן הזה, במכשיר הזה. כדאי לשמור גיבוי מדי פעם.':'זה מצב הדגמה: השינויים לא נשמרים.';
-function importForm(){return (FB&&MODE==='live'?`<div class="opt"><h3>ייבוא ישיר מהגיליון</h3><p class="muted">מדביקים את הקישור לגיליון Google שלך. בפעם הראשונה Google יבקש אישור לקרוא את הגיליונות שלך. רק את/ה מאשר/ת, והגיליון נשאר פרטי. נקראת הלשונית "חלוקה לקטגוריות". הייבוא מחליף את הנתונים הקיימים.</p><label class="f">קישור לגיליון<input type="url" id="sheetUrl" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/..." value="${esc(localStorage.getItem('money-house:sheet')||'')}"></label><button class="tbtn main" type="button" data-act="importSheet">ייבוא מהגיליון</button><div class="msg" id="sheetMsg"></div></div>`:'')+`<div class="opt"><h3>ייבוא מהגיליון (קובץ CSV)</h3><p class="muted">בגיליון Google פותחים את הלשונית "חלוקה לקטגוריות", ואז קובץ ← הורדה ← ערכים מופרדים בפסיקים (CSV). את הקובץ שירד בוחרים כאן. נקראים החודש האחרון, החודש שלפניו וטבלת ההיסטוריה. הייבוא מחליף את הנתונים הקיימים.</p><label class="f">קובץ CSV<input type="file" id="csvFile" accept=".csv,text/csv"></label><button class="tbtn main" type="button" data-act="import">ייבוא</button><div class="msg" id="impMsg"></div></div>`}
+function syncScript(){
+  const link=localStorage.getItem('money-house:sheet')||'';const m=link.match(/\/d\/([a-zA-Z0-9_-]{20,})/);
+  return `// סנכרון אוטומטי: הגיליון → האתר "הכסף שלנו". אין לשנות את שלוש השורות הבאות.
+const SHEET_ID='${m?m[1]:'הדביקו-כאן-את-מזהה-הגיליון'}';
+const UID='${user?user.uid:''}';
+const PROJECT='${(window.FIREBASE_CONFIG||{}).projectId||''}';
+const TAB='חלוקה לקטגוריות';
+
+function setup(){
+  ScriptApp.getProjectTriggers().forEach(t=>ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('sync').forSpreadsheet(SHEET_ID).onChange().create();
+  ScriptApp.newTrigger('sync').timeBased().everyMinutes(15).create();
+  sync(true);
+}
+
+function sync(force){
+  const sh=SpreadsheetApp.openById(SHEET_ID).getSheetByName(TAB);
+  const last=Math.min(Math.max(sh.getLastRow(),1),8000);
+  const vals=sh.getRange(1,1,last,12).getDisplayValues();
+  while(vals.length&&vals[vals.length-1].every(v=>v===''))vals.pop();
+  const json=JSON.stringify(vals);
+  const hash=Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,json,Utilities.Charset.UTF_8));
+  const props=PropertiesService.getScriptProperties();
+  if(force!==true&&props.getProperty('hash')===hash)return;
+  const url='https://firestore.googleapis.com/v1/projects/'+PROJECT+'/databases/(default)/documents/users/'+UID+'/docs/sheet';
+  const body={fields:{type:{stringValue:'sheet'},at:{integerValue:String(Date.now())},values:{stringValue:json}}};
+  const r=UrlFetchApp.fetch(url,{method:'patch',contentType:'application/json',payload:JSON.stringify(body),headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true});
+  if(r.getResponseCode()!==200)throw new Error('Firestore '+r.getResponseCode()+': '+r.getContentText().slice(0,300));
+  props.setProperty('hash',hash);
+}
+`}
+const MANIFEST=`{
+  "timeZone": "Asia/Jerusalem",
+  "runtimeVersion": "V8",
+  "exceptionLogging": "STACKDRIVER",
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/spreadsheets",
+    "https://www.googleapis.com/auth/script.external_request",
+    "https://www.googleapis.com/auth/script.scriptapp",
+    "https://www.googleapis.com/auth/datastore"
+  ]
+}`;
+function syncForm(){if(!(FB&&MODE==='live'))return '';const on=!!SHEETAT;
+  return `<div class="opt"><h3>סנכרון אוטומטי מהגיליון ${on?'<span class="okb">פעיל ✓</span>':''}</h3><p class="muted">${on?'הגיליון מעדכן את האתר לבד. עדכון אחרון: '+esc(new Date(SHEETAT).toLocaleString('he-IL')):'כשמפעילים, כל שינוי בגיליון מגיע לאתר לבד תוך דקה בערך. ההגדרה נעשית פעם אחת, לפי ההסבר שקיבלתם.'}</p>
+  <div class="mbar"><button class="sbtn" type="button" data-copy="script">העתקת הקוד</button><button class="sbtn" type="button" data-copy="manifest">העתקת ההגדרות (appsscript.json)</button></div><div class="msg" id="copyMsg"></div></div>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;const txt=b.dataset.copy==='script'?syncScript():MANIFEST;const m=$('copyMsg');
+  try{await navigator.clipboard.writeText(txt);m.textContent='הועתק ✓ עכשיו מדביקים בעורך של Apps Script.';m.style.background='#e2f6e7'}
+  catch(_){m.textContent='ההעתקה נחסמה. סמנו את הטקסט ידנית:';m.style.background='';const ta=document.createElement('textarea');ta.value=txt;ta.rows=8;ta.style.width='100%';ta.dir='ltr';m.appendChild(ta);ta.select()}});
+function importForm(){return syncForm()+(FB&&MODE==='live'?`<div class="opt"><h3>ייבוא ישיר מהגיליון</h3><p class="muted">מדביקים את הקישור לגיליון Google שלך. בפעם הראשונה Google יבקש אישור לקרוא את הגיליונות שלך. רק את/ה מאשר/ת, והגיליון נשאר פרטי. נקראת הלשונית "חלוקה לקטגוריות". הייבוא מחליף את הנתונים הקיימים.</p><label class="f">קישור לגיליון<input type="url" id="sheetUrl" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/..." value="${esc(localStorage.getItem('money-house:sheet')||'')}"></label><button class="tbtn main" type="button" data-act="importSheet">ייבוא מהגיליון</button><div class="msg" id="sheetMsg"></div></div>`:'')+`<div class="opt"><h3>ייבוא מהגיליון (קובץ CSV)</h3><p class="muted">בגיליון Google פותחים את הלשונית "חלוקה לקטגוריות", ואז קובץ ← הורדה ← ערכים מופרדים בפסיקים (CSV). את הקובץ שירד בוחרים כאן. נקראים החודש האחרון, החודש שלפניו וטבלת ההיסטוריה. הייבוא מחליף את הנתונים הקיימים.</p><label class="f">קובץ CSV<input type="file" id="csvFile" accept=".csv,text/csv"></label><button class="tbtn main" type="button" data-act="import">ייבוא</button><div class="msg" id="impMsg"></div></div>`}
 function backupForm(){return `<div class="opt"><h3>גיבוי</h3><p class="muted">שמירת כל הנתונים לקובץ במחשב, ושחזור מקובץ כזה.</p><div class="mbar"><button class="sbtn" type="button" data-act="export">הורדת גיבוי</button><label class="sbtn" style="display:inline-flex;align-items:center;cursor:pointer">שחזור מגיבוי<input type="file" id="jsonFile" accept=".json,application/json" hidden></label></div><div class="msg" id="bakMsg"></div></div>`}
 function openEditor(s){if(!B())return;{const t=navTop();if(!(t&&t.t==='editor'))navPush({t:'editor'})}if(s)openSecs.add(s);edSnap=JSON.stringify({months:STATE.months,history:STATE.history});edOpen=true;renderEditor();const e=$('editor');e.classList.add('on');e.setAttribute('aria-hidden','false');setSave(MODE==='live'?'שינויים נשמרים אוטומטית':MODE==='local'?'נשמר אוטומטית בדפדפן הזה':'מצב הדגמה · השינויים לא נשמרים',MODE==='demo'?'warn':'');
   if(s){const d=$('eb').querySelector(`[data-sec="${s}"]`);if(d)setTimeout(()=>d.scrollIntoView({block:'start',behavior:'smooth'}),60)}setTimeout(()=>$('closeE').focus({preventScroll:true}),300)}
-function closeEditorUI(){edOpen=false;$('editor').classList.remove('on');$('editor').setAttribute('aria-hidden','true');flush()}
+function closeEditorUI(){if(edOpen&&edSnap){try{recordDiff(JSON.parse(edSnap).months.map(normBlock),STATE.months)}catch(_){}}edOpen=false;$('editor').classList.remove('on');$('editor').setAttribute('aria-hidden','true');flush()}
 let rbT=null;function scheduleRebuild(now){clearTimeout(rbT);rbT=setTimeout(rebuildAll,now?0:350)}
 function rebuildAll(){derive();buildObjects();build3D();renderDock();if(panelObj){const o=objById(panelObj.id);if(o)openPanel(o,false);else closePanel()}}
 let armed=null;
@@ -563,7 +615,7 @@ $('eb').addEventListener('click',async e=>{const btn=e.target.closest('[data-act
   else if(a==='delmonth'){if(STATE.months.length<2){setSave('אי אפשר למחוק את החודש היחיד','warn');return}if(!arm(btn,'בטוח? לחיצה נוספת מוחקת'))return;const b=B();STATE.months.splice(viewIdx,1);queueSave(b.id,null);viewIdx=Math.min(viewIdx,STATE.months.length-1);rebuildAll();renderEditor()}
   else if(a==='import'){await doImport($('csvFile').files[0],$('impMsg'));}
   else if(a==='export'){exportBackup()}
-  else if(a==='wipe'){if(!arm(btn,'למחוק הכל? לחיצה נוספת מוחקת'))return;for(const m of STATE.months)queueSave(m.id,null);queueSave('meta',null);STATE={months:[],history:[]};closeEditor();rebuildAll();showWelcome(MODE==='demo'?(COL?'empty':'signin'):'empty')}
+  else if(a==='wipe'){if(!arm(btn,'למחוק הכל? לחיצה נוספת מוחקת'))return;for(const m of STATE.months)queueSave(m.id,null);queueSave('meta',null);STATE={months:[],history:[]};CHANGES=[];renderTodo();closeEditor();rebuildAll();showWelcome(MODE==='demo'?(COL?'empty':'signin'):'empty')}
 });
 $('closeE').addEventListener('click',closeEditor);
 $('undoE').addEventListener('click',()=>{if(!edSnap)return;const s=JSON.parse(edSnap);const curIds=new Set(STATE.months.map(m=>m.id));STATE.months=s.months.map(normBlock);STATE.history=s.history||[];
@@ -586,10 +638,57 @@ async function doImport(file,msgEl){
   if(!file){say('בחרו קודם קובץ CSV.');return false}
   return applyRows(parseCSV(await file.text()),say);
 }
+/* ---------- changes to copy back into the source sheet ---------- */
+function flatMonth(b){const m=new Map();if(!b)return m;
+  for(const c of b.holdings)for(const r of c.rows)m.set('h|'+key(c.cat)+'|'+key(r.loc),{where:shortName(c.cat)+' › '+first(r.loc),amt:r.amt});
+  for(const x of b.buckets)m.set('b|'+key(x.group)+'|'+key(x.label),{where:x.group+' › '+x.label,amt:x.amt});
+  for(const [g,t] of [['red','מעשרות שכבר משולמים'],['green','מעשר להוסיף']])for(const x of b.maaser[g])m.set('m|'+g+'|'+key(x.label),{where:t+' › '+x.label,amt:x.amt});
+  return m}
+function recordDiff(oldMonths,newMonths){
+  const byId=new Map(oldMonths.map(m=>[m.id,m]));let n=0;
+  for(const nb of newMonths){const ob=byId.get(nb.id);byId.delete(nb.id);
+    if(!ob){addChange('M|'+key(nb.month),nb.month,'חודש חדש באפליקציה',null,'נוסף');n++;continue}
+    const a=flatMonth(ob),b=flatMonth(nb);
+    for(const [k,v] of b){const o=a.get(k);a.delete(k);if(!o||o.amt!==v.amt){addChange(k,nb.month,v.where,o?o.amt:null,v.amt);n++}}
+    for(const [k,o] of a){addChange(k,nb.month,o.where,o.amt,null);n++}}
+  for(const ob of byId.values()){addChange('M|'+key(ob.month),ob.month,'חודש שנמחק באפליקציה','קיים','נמחק');n++}
+  if(n){saveMeta();renderTodo()}}
+function addChange(k,month,where,from,to){
+  const id=month+'¦'+k;const e=CHANGES.find(x=>x.id===id);
+  if(e){e.to=to;if(e.from===e.to)CHANGES.splice(CHANGES.indexOf(e),1)}
+  else CHANGES.push({id,k,month,where,from,to,at:Date.now()})}
+const snapMonths=()=>clone(STATE.months);
+function autoDone(months){
+  const before=CHANGES.length;
+  CHANGES=CHANGES.filter(c=>{const b=months.find(m=>key(m.month)===key(c.month));
+    if(c.k.startsWith('M|'))return !(c.to==='נוסף'?!!b:!b);
+    if(!b)return true;const v=flatMonth(b).get(c.k);
+    if(c.to==null)return !!v;return !(v&&Math.abs((v.amt||0)-c.to)<0.005)});
+  return before-CHANGES.length}
+function applySheetDoc(doc){
+  let rows;try{rows=JSON.parse(doc.values)}catch(e){return false}
+  SHEETAT=+doc.at;const ok=applyRows(rows,()=>{});
+  if(!ok){saveMeta();return false}
+  renderTodo();toast('עודכן אוטומטית מהגיליון');return true}
+function toast(t){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';document.body.appendChild(el)}el.textContent=t;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),2600)}
+const fmtV=v=>v==null?'—':typeof v==='number'?fmt(v):String(v);
+let todoOpen=false;
+document.addEventListener('click',e=>{const b=e.target.closest('#todo [data-t]');if(!b)return;const t=b.dataset.t;
+  if(t==='open')todoOpen=true;else if(t==='close')todoOpen=false;
+  else if(t==='done'){CHANGES.splice(+b.dataset.i,1);saveMeta();if(!CHANGES.length)todoOpen=false}
+  renderTodo()});
+function renderTodo(){
+  const el=$('todo');if(!el)return;const n=CHANGES.length;
+  if(!n||MODE==='demo'){el.hidden=true;todoOpen=false;return}el.hidden=false;el.style.bottom=(($('dock').offsetHeight||70)+14)+'px';
+  el.innerHTML=todoOpen?`<div class="tcard"><div class="th"><b>יש לעדכן את הנתונים הבאים בגיליון המקור</b><button type="button" class="tx" data-t="close" aria-label="סגירה">✕</button></div>
+    <ul>${CHANGES.map((c,i)=>`<li><div><span class="tw">${esc(c.where)}</span><span class="tm">${esc(c.month)}</span><span class="tv"><s class="n">${esc(fmtV(c.from))}</s> ← <b class="n">${esc(fmtV(c.to))}</b></span></div><button type="button" data-t="done" data-i="${i}">בוצע ✓</button></li>`).join('')}</ul>
+    <p class="muted">אחרי שהגיליון יתעדכן, שינוי שכבר מופיע בו יוסר מכאן לבד.</p></div>`
+   :`<button type="button" class="tpill" data-t="open">📝 ${n} ${n===1?'שינוי':'שינויים'} לעדכן בגיליון</button>`}
 function applyRows(rows,say){
   let o=null;try{o=parseSheet(rows)}catch(e){}
   if(!o||!o.cur||!o.cur.holdings.length){say('לא מצאנו בקובץ חודש במבנה המוכר (טבלה עם "קטגוריה" ו"מיקום הכספים"). ודאו שהורדתם את הלשונית "חלוקה לקטגוריות".');return false}
-  const months=[o.prev,o.cur].filter(Boolean).map(b=>normBlock({...b,kids:b.kids.map(k=>({name:k.name}))}));
+  const months=[o.prev,o.cur].filter(Boolean).map(b=>normBlock({...b,id:'s'+(seqOf(b.month)??key(b.month)),kids:b.kids.map(k=>({name:k.name}))}));
+  autoDone(months);
   replaceAll(months,(o.history||[]).map(x=>({month:x.month,total:x.total,liquid:x.liquid,note:x.note||''})));
   say(`יובאו ${months.length} חודשים ו-${STATE.history.length} שורות היסטוריה.`,true);return true;
 }
@@ -654,7 +753,7 @@ $('welcome').addEventListener('click',async e=>{const b=e.target.closest('[data-
   else if(b.dataset.act==='import'){await doImport($('csvFile').files[0],$('impMsg'))}
 });
 let hudH=64,dockH=80;
-const syncHud=()=>{hudH=document.querySelector('.hud').offsetHeight;dockH=$('dock').offsetHeight;$('toprow').style.top=(hudH+10)+'px';$('cam').style.bottom=(dockH+14)+'px';$('hint').style.top=(hudH+62)+'px';$('editBar').style.top=(hudH+62)+'px';$('acctMenu').style.top=(hudH+6)+'px'};
+const syncHud=()=>{hudH=document.querySelector('.hud').offsetHeight;dockH=$('dock').offsetHeight;$('toprow').style.top=(hudH+10)+'px';$('cam').style.bottom=(dockH+14)+'px';$('hint').style.top=(hudH+62)+'px';$('editBar').style.top=(hudH+62)+'px';$('todo').style.bottom=(dockH+14)+'px';$('acctMenu').style.top=(hudH+6)+'px'};
 addEventListener('resize',syncHud);
 
 /* ---------- storage backends: Firebase (per-user) or this browser only ---------- */
@@ -667,20 +766,27 @@ function localCol(){
     onSnapshot:next=>{ls.push(next);setTimeout(emit,0);return()=>{ls.splice(ls.indexOf(next),1)}}};
 }
 let unsub=null,user=null;
+let onQs=null,LASTQS=null,SKIPPED=false;
+const inlineOpen=()=>!!document.querySelector('.edin');
+function retrySkipped(){if(SKIPPED&&LASTQS&&onQs&&!pending.size&&!saving&&!edOpen&&!inlineOpen())onQs(LASTQS)}
 function listen(col){
   COL=col;let first=true;STATE={months:[],history:[]};
   const slow=setTimeout(()=>{if(first)showWelcome('error','לא מצליחים להגיע כרגע לנתונים שלך. ממשיכים לנסות ברקע, והבית יופיע ברגע שהם יגיעו.')},10000);
-  unsub=col.onSnapshot(qs=>{
+  onQs=qs=>{
     if(qs.metadata.fromCache&&qs.empty)return;
-    if(!first&&(pending.size||saving||edOpen))return;
+    LASTQS=qs;
+    if(!first&&(pending.size||saving||edOpen||inlineOpen())){SKIPPED=true;return}
+    SKIPPED=false;
     if(MODE==='demo')return;
     const wasFirst=first;first=false;clearTimeout(slow);
     applySnapshot(qs);
+    if(SHEETDOC&&+SHEETDOC.at>SHEETAT&&applySheetDoc(SHEETDOC))return;
     if(!STATE.months.length){rebuildAll();showWelcome('empty');return}
-    hideWelcome();rebuildAll();if(wasFirst)goRoom('all');
-  },err=>{clearTimeout(slow);showWelcome('error','אין גישה לנתונים ('+(err&&err.code||'שגיאה')+'). נסו להתנתק ולהתחבר שוב.')});
+    hideWelcome();rebuildAll();renderTodo();if(wasFirst)goRoom('all');
+  };
+  unsub=col.onSnapshot(qs=>onQs(qs),err=>{clearTimeout(slow);showWelcome('error','אין גישה לנתונים ('+(err&&err.code||'שגיאה')+'). נסו להתנתק ולהתחבר שוב.')});
 }
-function stopListening(){if(unsub)unsub();unsub=null;COL=null;pending.clear();STATE={months:[],history:[]};viewIdx=-1;closePanelUI();if(edOpen)closeEditorUI();NAV.length=0;rebuildAll()}
+function stopListening(){if(unsub)unsub();unsub=null;COL=null;pending.clear();CHANGES=[];SHEETAT=0;todoOpen=false;renderTodo();STATE={months:[],history:[]};viewIdx=-1;closePanelUI();if(edOpen)closeEditorUI();NAV.length=0;rebuildAll()}
 async function signIn(){
   const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
   try{await firebase.auth().signInWithPopup(p)}
