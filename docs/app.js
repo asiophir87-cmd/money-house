@@ -134,7 +134,7 @@ function buildObjects(){
   const o=[];const b=D.cur;if(!b){OBJ=o;return}
   const c=calc(b),p=calc(D.prev);
   const put=(room,items,slots,dims)=>items.forEach((it,i)=>{const sl=slots[i];const [w,d,h,type]=typeof dims==='function'?dims(it,i):dims;const g=sl?place(sl,w,d,h):{...spare(CELLS[room],i-slots.length),wu:w,wv:d,h};o.push({...it,room,...g,type,short:it.short||shortName(it.title)})});
-  put('liquid',(c.liq?.rows||[]).map((r,i)=>({id:'liq'+i,kind:'safe',title:r.loc,total:r.amt,delta:p&&p.liq?dlt(r.amt,findRow(p.liq,r.loc)?.amt):null,color:COLS[i%COLS.length]})),
+  put('liquid',(c.liq?.rows||[]).map((r,i)=>({id:'liq'+i,kind:'safe',row:r,title:r.loc,total:r.amt,delta:p&&p.liq?dlt(r.amt,findRow(p.liq,r.loc)?.amt):null,color:COLS[i%COLS.length]})),
     [...[190,420,650,880].map(x=>({f:'v',at:x,wall:1000})),...[1270,1520,1770].map(y=>({f:'u',at:y,wall:0}))],[170,105,150,'dresser']);
   o.push({id:'no',room:'split',kind:'notours',title:'כספים לא שלנו',short:'כספים לא שלנו',total:c.notOursT,delta:p&&dlt(c.notOursT,p.notOursT),color:'#d9708e',u:500,v:1560,wu:190,wv:110,h:175,f:'v',type:'dresser'});
   o.push({id:'ours',room:'split',kind:'ours',title:'כספים שלנו · כסף ביד',short:'כסף ביד',total:c.inHand,delta:p&&dlt(c.inHand,p.inHand),color:'#f0cd4a',u:740,v:1560,wu:190,wv:110,h:175,f:'v',type:'dresser'});
@@ -151,7 +151,7 @@ function buildObjects(){
   const kc=['#f3a7bd','#9fd0ec','#f6d55c','#c6a8e8','#9fdc9a','#f6b27a'];
   put('kids',b.kids.filter(k=>k.name.trim()).map((k,i)=>{const t=tok(k.name);const amt=kidAmt(b,k.name);const hadPrev=D.prev&&D.prev.kids.some(x=>tok(x.name)===t);
     return {id:'kid'+i,kind:'drawers',title:k.name,total:amt,delta:hadPrev?dlt(amt,kidAmt(D.prev,k.name)):null,color:kc[i%kc.length],
-     drawers:kidRows(b,k.name).map(({cat,row})=>{const pc=findCat(D.prev,cat.cat);const pr=pc&&pc.rows.find(r=>first(r.loc).includes(t));return {label:shortName(cat.cat)+(rest(row.loc)?'\n'+rest(row.loc):'')+'\n'+first(row.loc),amt:row.amt,delta:dlt(row.amt,pr?.amt)}})}}),
+     drawers:kidRows(b,k.name).map(({cat,row})=>{const pc=findCat(D.prev,cat.cat);const pr=pc&&pc.rows.find(r=>first(r.loc).includes(t));return {ref:row,label:shortName(cat.cat)+(rest(row.loc)?'\n'+rest(row.loc):'')+'\n'+first(row.loc),amt:row.amt,delta:dlt(row.amt,pr?.amt)}})}}),
     [2320,2505,2690,2875].map(x=>({f:'v',at:x,wall:0})),[170,110,210,'wardrobe']);
   const H=D.history,L=H[H.length-1];
   o.push({id:'tv',room:'trend',kind:'tv',title:'מגמת ההון',short:'מגמת ההון',total:L?L.total:c.total,delta:L?L.delta:null,color:'#7fb4e6'});
@@ -387,20 +387,24 @@ function loop(now){
 }
 /* ---------- panel ---------- */
 let panelObj=null;const outDrawers=new Set();
-function drawerHTML(id,d,total){const o=outDrawers.has(id);return `<button class="drawer${o?' out':''}" type="button" data-drawer="${esc(id)}" aria-expanded="${o}"><span class="lb">${esc(first(d.label))}</span><b class="am n">${esc(fmt(d.amt??0))}</b>${chip(d.delta)}</button>${o?`<div class="tray">${d.tray||`<div class="coins">${'<i></i>'.repeat(Math.max(1,Math.min(14,Math.round((d.amt||0)/Math.max(1,total)*14))))}</div>${esc(rest(d.label)||'אין הערות נוספות לשורה הזו')}`}</div>`:''}`}
+const EDR=new Map();
+const edAttr=ref=>{if(!ref||!canEdit())return '';const k='e'+EDR.size;EDR.set(k,ref);return ` data-ed="${k}" title="לחיצה לעריכת הסכום"`};
+const canEdit=()=>!!B()&&!readOnly;
+function drawerHTML(id,d,total){const o=outDrawers.has(id);const ea=edAttr(d.ref);return `<div class="drawer${o?' out':''}" role="button" tabindex="0" data-drawer="${esc(id)}" aria-expanded="${o}"><span class="lb">${esc(first(d.label))}</span><b class="am n${ea?' ed':''}"${ea}>${esc(fmt(d.amt??0))}</b>${chip(d.delta)}</div>${o?`<div class="tray">${d.tray||`<div class="coins">${'<i></i>'.repeat(Math.max(1,Math.min(14,Math.round((d.amt||0)/Math.max(1,total)*14))))}</div>${esc(rest(d.label)||'אין הערות נוספות לשורה הזו')}`}</div>`:''}`}
 function gapBox(c){const g=Math.round(c.gap);return `<div class="box ${Math.abs(g)<1?'good':'bad'}"><b>${Math.abs(g)<1?'המגירות מסונכרנות עם חדר הכספים הנזילים':g>0?`יש יותר כסף במגירות: ${esc(fmt(g))} מעל מה שיש בחדר הנזילים`:`יש יותר כסף בחדר הנזילים: ${esc(fmt(-g))} שלא שובצו במגירות`}</b>\nחדר הנזילים <span class="n">${esc(fmt(c.liqTotal))}</span> · כל המגירות <span class="n">${esc(fmt(c.notOursT+c.oursT))}</span></div>`}
 function panelBody(o){
+  EDR.clear();
   const c=calc(D.cur),p=calc(D.prev),b=D.cur;
-  if(o.kind==='safe')return `<div class="box"><div class="coins">${'<i></i>'.repeat(12)}</div><b class="n" style="font-size:28px">${esc(fmt(o.total))}</b>\n${chip(o.delta,'מהחודש הקודם')}${rest(o.title)?'\n\n'+esc(rest(o.title)):''}</div>`;
-  if(o.kind==='drawers'){const dr=o.drawers||o.cat.rows.map(r=>({label:r.loc,amt:r.amt,delta:o.pc?dlt(r.amt,findRow(o.pc,r.loc)?.amt):null}));
+  if(o.kind==='safe')return `<div class="box"><div class="coins">${'<i></i>'.repeat(12)}</div><b class="n big${canEdit()?' ed':''}" style="font-size:28px"${edAttr(o.row)}>${esc(fmt(o.total))}</b>\n${chip(o.delta,'מהחודש הקודם')}${rest(o.title)?'\n\n'+esc(rest(o.title)):''}</div>`;
+  if(o.kind==='drawers'){const dr=o.drawers||o.cat.rows.map(r=>({ref:r,label:r.loc,amt:r.amt,delta:o.pc?dlt(r.amt,findRow(o.pc,r.loc)?.amt):null}));
     const note=o.cat&&o.cat.cat.includes('הראל')&&o.cat.cat.includes('ילדים')?`<div class="box">קצבת הילדים נכנסת לעו"ש, ומשם יוצאת הוראת קבע של 400 ש"ח בחודש לקופה. ה-400 מתחלקים בין המגירות של הילדים לפי הקצבה של כל אחד. מה שנשאר (הפרש בין ההפקדה לקצבאות, ורווחים והפסדים של הקופה) יושב במגירת "כללי".</div>`:'';
     return dr.map((d,i)=>drawerHTML(o.id+':'+i,d,o.total)).join('')+note}
   const pb=D.prev;const prevB=l=>pb?pb.buckets.find(x=>key(x.label)===key(l))?.amt:null;
   if(o.kind==='notours'){
     const mList=(a,cls,t)=>`<div class="comp ${cls}"><h4>${t}</h4>${a.map(x=>`<div><span>${esc(x.label.replace(/^להוריד (מעשר )?/,'').replace(/^להוסיף (מעשר )?/,''))}</span><span>${x.amt==null?'לא הוזן':esc(fmt(x.amt))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(sum(a.map(x=>x.amt))))}</span></div></div>`;
     const tray=`<div class="split2">${mList(b.maaser.red,'red','כבר משולם כל חודש')}${mList(b.maaser.green,'green','מעשר להוסיף החודש (10%)')}</div><div class="calc"><div class="row"><span>ירוק × 2 (מפרישים 20%)</span><span class="n">${esc(fmt(2*c.G))}</span></div><div class="row"><span>פחות האדום</span><span class="n">${esc(fmt(-c.R))}</span></div><div class="row tot"><span>תוספת למגירה החודש</span><span class="n ${c.adj<0?'down':'up'}">${esc(fmt(c.adj))}</span></div><div class="row" style="margin-top:6px"><span>במגירה כרגע</span><span class="n">${esc(fmt(c.mDrawer))}</span></div><div class="row tot"><span>${c.done?'כבר עודכן במגירה':'אחרי שתעדכנו את המגירה'}</span><span class="n">${esc(fmt(c.mAfter))}</span></div></div>`;
-    return gapBox(c)+c.notOurs.map((x,i)=>{const m=x.label.includes('מעשר');return drawerHTML('no:'+i,{label:m?'מעשרות · לשלם':x.label,amt:m?c.mAfter:x.amt,delta:dlt(m?c.mAfter:x.amt,m?p?.mAfter:prevB(x.label)),tray:m?tray:null},o.total)}).join('')}
-  if(o.kind==='ours')return gapBox(c)+`<div class="box">כסף ביד = ${esc(fmt(c.total))} סה״כ − ${esc(fmt(c.lockTotal))} נעולים − ${esc(fmt(c.notOursT))} לא שלנו = <b class="n">${esc(fmt(c.inHand))}</b>\nסכום המגירות כאן: <span class="n">${esc(fmt(c.oursT))}</span></div>`+c.ours.map((x,i)=>drawerHTML('ours:'+i,{label:x.label,amt:x.amt,delta:dlt(x.amt,prevB(x.label))},c.oursT)).join('');
+    return gapBox(c)+c.notOurs.map((x,i)=>{const m=x.label.includes('מעשר');return drawerHTML('no:'+i,{label:m?'מעשרות · לשלם':x.label,amt:m?c.mAfter:x.amt,delta:dlt(m?c.mAfter:x.amt,m?p?.mAfter:prevB(x.label)),tray:m?tray:null,ref:m?null:x},o.total)}).join('')}
+  if(o.kind==='ours')return gapBox(c)+`<div class="box">כסף ביד = ${esc(fmt(c.total))} סה״כ − ${esc(fmt(c.lockTotal))} נעולים − ${esc(fmt(c.notOursT))} לא שלנו = <b class="n">${esc(fmt(c.inHand))}</b>\nסכום המגירות כאן: <span class="n">${esc(fmt(c.oursT))}</span></div>`+c.ours.map((x,i)=>drawerHTML('ours:'+i,{ref:x,label:x.label,amt:x.amt,delta:dlt(x.amt,prevB(x.label))},c.oursT)).join('');
   if(o.kind==='tv'){const H=D.history,L=H[H.length-1],F=H[0];
     return `<div class="screen"><div class="legend"><span><i class="sw" style="background:#ffd84d"></i>כל ההון כולל נעולים</span><span><i class="sw" style="background:#3ec9a7"></i>נזיל ששייך לנו</span></div><div class="fig" id="fig"><svg id="chart"></svg><div class="tip" id="tip"></div></div></div>
     <div class="box">מ${esc(F.month)} ההון גדל פי <b class="n">${F.total?(L.total/F.total).toFixed(2):'—'}</b> (<span class="n">${esc(fmt(L.total-F.total))}</span>), והנזיל שלנו פי <b class="n">${F.liquid?(L.liquid/F.liquid).toFixed(2):'—'}</b>.</div>
@@ -411,7 +415,7 @@ function openPanel(o,anim=true){
   if(anim){const t=navTop();if(!(t&&t.t==='panel'&&panelObj))navPush({t:'panel'})}
   panelObj=o;const pn=$('panel');pn.style.setProperty('--c',o.color);
   $('ph').innerHTML=`<div><h2>${esc(o.kind==='tv'?'חדר המגמה':first(o.title))}</h2><span class="tot n">${esc(fmt(o.total))}</span> ${chip(o.delta,'מהחודש הקודם')}</div><button class="edit" type="button" id="editP">עריכה</button><button class="x" type="button" id="closeP" aria-label="סגירה">✕</button>`;
-  $('pb').innerHTML=(anim&&o.kind!=='tv'?'<div class="lid"><i></i><i></i></div>':'')+panelBody(o);
+  const body=panelBody(o);$('pb').innerHTML=(anim&&o.kind!=='tv'?'<div class="lid"><i></i><i></i></div>':'')+(EDR.size?'<p class="edtip">לחיצה על סכום עם ✎ משנה אותו במקום</p>':'')+body;
   if(anim){pn.classList.remove('on');void pn.offsetWidth}
   pn.classList.add('on');pn.setAttribute('aria-hidden','false');
   if(o.kind==='tv')requestAnimationFrame(drawChart);
@@ -425,7 +429,18 @@ addEventListener('popstate',ev=>{const n=(ev.state&&ev.state.n)||0;while(NAV.len
 function closePanel(){const t=navTop();if(t&&t.t==='panel'&&panelObj)history.back();else closePanelUI()}
 function closeEditor(){const t=navTop();if(t&&t.t==='editor'&&edOpen)history.back();else closeEditorUI()}
 function closePanelUI(){panelObj=null;outDrawers.clear();$('panel').classList.remove('on');$('panel').setAttribute('aria-hidden','true');R3&&R3.renderer.domElement.focus({preventScroll:true})}
-$('panel').addEventListener('click',e=>{if(e.target.closest('#closeP')){closePanel();return}if(e.target.closest('#editP')){const o=panelObj;closePanelUI();const t=navTop();if(t&&t.t==='panel')NAV[NAV.length-1]={t:'editor'};openEditor(secFor(o));return}const d=e.target.closest('[data-drawer]');if(d){const k=d.dataset.drawer;outDrawers.has(k)?outDrawers.delete(k):outDrawers.add(k);const sc=$('pb').scrollTop;openPanel(panelObj,false);$('pb').scrollTop=sc}});
+function startInline(el){
+  const ref=EDR.get(el.dataset.ed);if(!ref||el.querySelector('input'))return;
+  const old=ref.amt;el.classList.add('editing');el.innerHTML=`<input class="edin" type="text" inputmode="decimal" dir="ltr" value="${old==null?'':esc(String(Math.round(old*100)/100))}" aria-label="סכום חדש">`;
+  const inp=el.querySelector('input');inp.focus();inp.select();let done=false;
+  const finish=save=>{if(done)return;done=true;const v=num(inp.value);
+    if(save&&v!=null&&v!==old){ref.amt=v;saveCur();const sc=$('pb').scrollTop;rebuildAll();$('pb').scrollTop=sc;const n=$('pb').querySelector(`[data-ed="${el.dataset.ed}"]`)||$('pb').querySelector('.ed');if(n){n.classList.add('saved');setTimeout(()=>n.classList.remove('saved'),1200)}if(MODE==='demo')setSave('מצב הדגמה · השינויים לא נשמרים','warn')}
+    else{const sc=$('pb').scrollTop;openPanel(panelObj,false);$('pb').scrollTop=sc}};
+  inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();finish(true)}else if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();finish(false)}});
+  inp.addEventListener('blur',()=>finish(true));
+}
+$('pb').addEventListener('keydown',e=>{if(e.target.closest('input'))return;const d=e.target.closest('[data-drawer]');if(d&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const ed=e.target.closest('[data-ed]');ed?startInline(ed):d.click()}});
+$('panel').addEventListener('click',e=>{if(e.target.closest('.edin'))return;{const ed=e.target.closest('[data-ed]');if(ed){startInline(ed);return}}if(e.target.closest('#closeP')){closePanel();return}if(e.target.closest('#editP')){const o=panelObj;closePanelUI();const t=navTop();if(t&&t.t==='panel')NAV[NAV.length-1]={t:'editor'};openEditor(secFor(o));return}const d=e.target.closest('[data-drawer]');if(d){const k=d.dataset.drawer;outDrawers.has(k)?outDrawers.delete(k):outDrawers.add(k);const sc=$('pb').scrollTop;openPanel(panelObj,false);$('pb').scrollTop=sc}});
 function drawChart(){
   const s=$('chart'),tip=$('tip');if(!s)return;const W=s.clientWidth,Hh=s.clientHeight;if(!W||!Hh)return;
   const h=D.history,n=h.length,m={l:8,r:56,t:12,b:26};const max=Math.max(...h.map(x=>x.total));const step=max>1.2e6?250000:200000;const top=Math.ceil(max/step)*step;
