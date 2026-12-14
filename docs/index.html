@@ -6,7 +6,7 @@
 /* עדכון אוטומטי: האתר בודק כל דקה (וגם בכל חזרה אליו) אם עלתה גרסה חדשה.
    אם כן, הוא שומר קודם את כל מה שבאמצע (window.__beforeUpdate באפליקציה) ואז נטען מחדש בגרסה החדשה,
    גם אם הוא פתוח באמצע עבודה. בכל עדכון קוד מעלים את המספר כאן ואת docs/version.txt לאותו מספר. */
-(function(){var V='12';window.APP_V=V;var busy=false,going=false;
+(function(){var V='13';window.APP_V=V;var busy=false,going=false;
 function go(t){if(going)return;going=true;
   var d=document.createElement('div');d.textContent='מתעדכן לגרסה חדשה…';d.style.cssText='position:fixed;z-index:99;left:50%;top:14px;transform:translateX(-50%);background:#3a2a1c;color:#fff8ec;padding:8px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)';
   (document.body||document.documentElement).appendChild(d);
@@ -193,13 +193,14 @@ body.editmode .plate.safe strong.editing{border:0}body.editmode .plate.safe stro
 .plate.saved{background:#c9f0d3}
 body.editmode #editBtn{background:#f2cf4a;color:#3a2a1c}
 .advlink{display:block;width:100%;margin-top:14px;font:inherit;font-size:14px;background:transparent;border:2px dashed rgba(90,61,38,.45);border-radius:12px;padding:10px;color:inherit;cursor:pointer}
-#todo{position:fixed;z-index:21;right:12px;bottom:var(--todob,110px);max-width:min(380px,calc(100% - 24px))}
+#todo{position:fixed;z-index:22;right:12px;bottom:var(--todob,110px);max-width:min(380px,calc(100% - 24px))}
 #todo[hidden]{display:none}
 #todo .tpill{font:inherit;font-weight:700;font-size:14px;background:#fff1c9;color:#3a2a1c;border:2.5px solid #8a5a32;border-radius:999px;padding:7px 14px;box-shadow:0 4px 0 rgba(70,45,25,.25);cursor:pointer}
 #todo .tcard{background:#fffaf0;border:3px solid #8a5a32;border-radius:16px;padding:10px 12px;box-shadow:0 6px 16px rgba(0,0,0,.2);max-height:55vh;overflow:auto}
 #todo .th{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;margin-bottom:6px}
 #todo .th b{font-size:15px}
-#todo .tx{font:inherit;border:0;background:transparent;font-size:18px;cursor:pointer;padding:0 4px}
+#todo .tmin{font:inherit;font-weight:700;font-size:13px;flex:none;order:-1;background:#8a5a32;color:#fff;border:0;border-radius:999px;padding:5px 11px;cursor:pointer;white-space:nowrap}
+#todo .th{position:sticky;top:-10px;background:#fffaf0;padding-top:2px;align-items:center}
 #todo ul{list-style:none;margin:0;padding:0}
 #todo li{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1.5px dashed rgba(90,61,38,.3);padding:8px 0}
 #todo li div{display:flex;flex-direction:column;gap:1px;min-width:0}
@@ -252,6 +253,6 @@ body.editmode #editBtn{background:#f2cf4a;color:#3a2a1c}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

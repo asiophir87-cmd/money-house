@@ -712,7 +712,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('#todo [data-t]')
 function renderTodo(){
   const el=$('todo');if(!el)return;const n=CHANGES.length;
   if(!n||MODE==='demo'){el.hidden=true;todoOpen=false;return}el.hidden=false;el.style.bottom=(($('dock').offsetHeight||70)+14)+'px';
-  el.innerHTML=todoOpen?`<div class="tcard"><div class="th"><b>יש לעדכן את הנתונים הבאים בגיליון המקור</b><button type="button" class="tx" data-t="close" aria-label="סגירה">✕</button></div>
+  el.innerHTML=todoOpen?`<div class="tcard"><div class="th"><button type="button" class="tmin" data-t="close" aria-label="מזעור החלון">▾ מזער</button><b>יש לעדכן את הנתונים הבאים בגיליון המקור</b></div>
     <ul>${CHANGES.map((c,i)=>`<li><div><span class="tw">${esc(c.where)}</span><span class="tm">${esc(c.month)}</span><span class="tv"><s class="n">${esc(fmtV(c.from))}</s> ← <b class="n">${esc(fmtV(c.to))}</b></span></div><button type="button" data-t="done" data-i="${i}">בוצע ✓</button></li>`).join('')}</ul>
     <p class="muted">אחרי שהגיליון יתעדכן, שינוי שכבר מופיע בו יוסר מכאן לבד.</p></div>`
    :`<button type="button" class="tpill" data-t="open">📝 ${n} ${n===1?'שינוי':'שינויים'} לעדכן בגיליון</button>`}
