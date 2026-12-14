@@ -47,7 +47,8 @@ function calc(b){
   if(!b)return null;
   const liq=b.holdings.find(isLiq),locked=b.holdings.filter(c=>!isLiq(c));
   const liqTotal=liq?sum(liq.rows.map(r=>r.amt)):0,lockTotal=sum(locked.map(c=>sum(c.rows.map(r=>r.amt))));
-  const notOurs=b.buckets.filter(x=>x.group.includes('לא')),ours=b.buckets.filter(x=>!x.group.includes('לא'));
+  const realB=b.buckets.filter(x=>/כספים|כסף/.test(x.group)&&!/^\s*(סכום נוכחי|סכום בחודש הקודם|יחס|סה"?כ|סך הכל)\s*$/.test(first(x.label)));
+  const notOurs=realB.filter(x=>x.group.includes('לא')),ours=realB.filter(x=>!x.group.includes('לא'));
   const notOursT=sum(notOurs.map(x=>x.amt)),oursT=sum(ours.map(x=>x.amt));
   const G=sum(b.maaser.green.map(x=>x.amt)),R=sum(b.maaser.red.map(x=>x.amt));
   const mDrawer=(notOurs.find(x=>x.label.includes('מעשר'))||{}).amt||0;
@@ -127,7 +128,8 @@ const NAMES={liquid:'היכן נמצאים הכספים הנזילים',locked:'
 const SPLITR=[0,2000,1000,2750],KGATE=[400,620];
 /* zones inside the liquid room */
 const ZR={bank:[60,1040,480,1380],cash:[510,1040,730,1380],apps:[740,1040,980,1380],inv:[40,1400,440,1980]};
-const ZN=[['bank','בנקים','#e3effa','#6fa8dc'],['inv','השקעות','#e6f4e0','#6fb37a'],['cash','מזומנים','#fff4d2','#e0b53a'],['apps','אפליקציות תשלומים','#f1e6fa','#a37bd1']];
+const ZN=[['bank','בנקים','#e3effa','#5b93cc'],['inv','השקעות','#e6f4e0','#5aa86a'],['cash','מזומנים','#fff4d2','#e0b53a'],['apps','אפליקציות תשלומים','#f1e6fa','#9a6fcf']];
+const ZC={bank:'#5b93cc',inv:'#5aa86a',cash:'#e0b53a',apps:'#9a6fcf'};
 const LSLOT={bank:[{f:'v',at:165,wall:1000},{f:'v',at:375,wall:1000}],cash:[{f:'v',at:620,wall:1000}],apps:[{f:'v',at:858,wall:1000}],inv:[{f:'u',at:1495,wall:0},{f:'u',at:1685,wall:0},{f:'u',at:1875,wall:0}]};
 function liqGroup(loc){const t=first(loc);
   if(/מזומ/.test(t))return 'cash';
@@ -146,9 +148,9 @@ function buildObjects(){
   {const rows=(c.liq?.rows||[]).map((r,i)=>({id:'liq'+i,kind:'safe',row:r,title:r.loc,total:r.amt,delta:p&&p.liq?dlt(r.amt,findRow(p.liq,r.loc)?.amt):null,color:COLS[i%COLS.length],grp:liqGroup(r.loc)}));
    for(const g of ['bank','cash','apps','inv'])rows.filter(x=>x.grp===g).forEach((it,i)=>{const sl=LSLOT[g][i];const w=170,d=105,h=150;let geo;
      if(sl)geo=place(sl,w,d,h);else{const z=ZR[g],k=i-LSLOT[g].length;geo=g==='inv'?{u:z[0]+170+(k%2)*200,v:z[1]+30+Math.floor(k/2)*170,wu:w,wv:d,h,f:'v'}:{u:z[0]+15+(k%2)*(w+15),v:z[1]+200+Math.floor(k/2)*150,wu:w,wv:d,h,f:'v'}}
-     o.push({...it,room:'liquid',...geo,type:'dresser',short:shortName(it.title)})})}
+     o.push({...it,room:'liquid',...geo,type:'cabinet',color:mix(ZC[g],i%2?.12:0),short:shortName(it.title)})})}
   o.push({id:'no',room:'split',kind:'notours',title:'כספים לא שלנו',short:'כספים לא שלנו',total:c.notOursT,delta:p&&dlt(c.notOursT,p.notOursT),color:'#d9708e',u:155,v:2190,wu:190,wv:110,h:175,f:'v',type:'dresser'});
-  o.push({id:'ours',room:'split',kind:'ours',title:'כספים שלנו',short:'כספים שלנו',total:c.inHand,delta:p&&dlt(c.inHand,p.inHand),color:'#f0cd4a',u:655,v:2190,wu:190,wv:110,h:175,f:'v',type:'dresser'});
+  o.push({id:'ours',room:'split',kind:'ours',title:'כספים שלנו',short:'כספים שלנו',total:c.oursT,delta:p&&dlt(c.oursT,p.oursT),color:'#f0cd4a',u:655,v:2190,wu:190,wv:110,h:175,f:'v',type:'dresser'});
   const lcol=[['קופת גמל','#d9708e'],['חיסכון','#e8873a'],['קופות גמל','#5fae6b'],['קופות השתלמות','#9b6b45'],['קופות פנסיה','#8a3f2c']];
   const lockObj=(cat,id,color)=>{const pc=findCat(D.prev,cat.cat);const t=catSum(cat);return {id,kind:'drawers',title:cat.cat,total:t,delta:pc?dlt(t,catSum(pc)):null,color:color||(lcol.find(([k])=>cat.cat.startsWith(k))||[0,'#8b6cc6'])[1],cat,pc}};
   const pens=x=>x.cat.startsWith('קופות פנסיה')||x.cat.includes('פנסיה')?1:0;
@@ -219,6 +221,14 @@ function lamp3(par,u,v){cyl(par,u,v,0,26,4,'#6b4a2a');cyl(par,u,v,4,4,240,'#6b4a
 function armchair3(par,u,v,col='#efe4d2'){bx(par,u,v,16,120,120,50,col,{edges:true});bx(par,u,v,16,30,120,120,col,{edges:true});bx(par,u+30,v,16,90,26,85,col,{edges:true});bx(par,u+30,v+94,16,90,26,85,col,{edges:true});bx(par,u+34,v+30,66,80,60,18,'#f2c45a')}
 function bush3(par,u,v,r){ball(par,u,v,r*.7,r,'#4f9a4c');ball(par,u-r*.4,v+r*.2,r*1.15,r*.62,'#6cb862')}
 
+function floorText(par,lines,u,v,w,h,col){
+  const S=4,c=document.createElement('canvas');c.width=Math.round(w*S);c.height=Math.round(h*S);const g=c.getContext('2d');
+  g.direction='rtl';g.textAlign='center';g.textBaseline='middle';g.fillStyle=col;
+  let fs=c.height/lines.length*.78;g.font=`800 ${fs}px Rubik, Arial`;const mw=Math.max(...lines.map(t=>g.measureText(t).width));if(mw>c.width*.94){fs*=c.width*.94/mw;g.font=`800 ${fs}px Rubik, Arial`}
+  lines.forEach((t,i)=>g.fillText(t,c.width/2,c.height*(i+.5)/lines.length));
+  const tx=new THREE.CanvasTexture(c);tx.anisotropy=4;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w*K,h*K),new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false}));
+  m.rotation.x=-Math.PI/2;m.position.set((u+w/2)*K,6*K,(v+h/2)*K);m.renderOrder=2;par.add(m);return m}
 function dresser3(par,o){
   const {u,v,wu,wv,h,f,color,type,id}=o;const z=16;const g=new THREE.Group();par.add(g);
   for(const [a,b] of [[u+12,v+12],[u+wu-12,v+12],[u+12,v+wv-12],[u+wu-12,v+wv-12]])tag(cyl(g,a,b,0,4,z,'#4a3322'),id);
@@ -226,7 +236,8 @@ function dresser3(par,o){
   const face=mix(color,.2);
   const panel=(a0,a1,b0,b1)=>{if(f==='v')bx(g,u+a0*wu,v+wv,z+b0*h,(a1-a0)*wu,3,(b1-b0)*h,face,{id,edges:true,cast:false});else bx(g,u+wu,v+a0*wv,z+b0*h,3,(a1-a0)*wv,(b1-b0)*h,face,{id,edges:true,cast:false})};
   const knob=(a,b)=>{const m=f==='v'?ball(g,u+a*wu,v+wv+6,z+b*h,5,'#f3d27a'):ball(g,u+wu+6,v+a*wv,z+b*h,5,'#f3d27a');tag(m,id)};
-  if(type==='wardrobe'){for(const [a0,a1] of [[.06,.48],[.52,.94]])panel(a0,a1,.05,.95);knob(.44,.5);knob(.56,.5)}
+  if(type==='cabinet'){panel(.07,.93,.05,.95);knob(.8,.5)}
+  else if(type==='wardrobe'){for(const [a0,a1] of [[.06,.48],[.52,.94]])panel(a0,a1,.05,.95);knob(.44,.5);knob(.56,.5)}
   else{const span=f==='v'?wu:wv;const cols=span>160&&(wu+wv)>300?[[.06,.48],[.52,.94]]:[[.07,.93]];for(let r=0;r<3;r++){const b0=.07+r*.31,b1=b0+.26;for(const [a0,a1] of cols){panel(a0,a1,b0,b1);knob((a0+a1)/2,(b0+b1)/2)}}}
 }
 function tvTexture(){
@@ -293,8 +304,11 @@ function build3D(){
   {const w=wWin[0];const a=bx(R,1000,90,190,4,210,160,'#b98d5f'),b=bx(R,1004,100,200,2,190,140,'#cfe8f3');w.attach.push(a,b)}
   // liquid room + split corner
   for(const [g,,c1,c2] of ZN)rug3(R,ZR[g],c1,c2);
+  floorText(R,['בנקים'],100,1170,340,130,'#3f74ab');floorText(R,['מזומנים'],530,1180,180,110,'#a8821c');floorText(R,['אפליקציות','תשלומים'],760,1160,200,160,'#7a4fb0');
+  floorText(R,['השקעות'],170,1560,240,300,'#3f8a50');
   bx(R,760,1690,0,150,150,60,'#9b6b45',{edges:true});bx(R,775,1705,60,120,120,8,'#f2cf4a',{edges:true});plant3(R,960,1960,.8);
-  rug3(R,[40,2060,470,2710],'#fde3ec','#d9708e');rug3(R,[530,2060,960,2710],'#fff3c4','#e0b53a');plant3(R,60,2700,.8);plant3(R,940,2700,.8);
+  rug3(R,[40,2060,470,2710],'#fde3ec','#d9708e');rug3(R,[530,2060,960,2710],'#fff3c4','#e0b53a');
+  floorText(R,['כספים','לא שלנו'],90,2350,330,250,'#c2476b');floorText(R,['כספים','שלנו'],580,2350,330,250,'#b38a12');plant3(R,60,2700,.8);plant3(R,940,2700,.8);
   // locked room
   rug3(R,[1420,420,1800,800],'#efe2cf','#c9a27a');armchair3(R,1520,560);lamp3(R,1930,120);bx(R,1030,860,0,60,120,200,'#9b6b45',{edges:true});
   rug3(R,[1960,KGATE[0]+10,2440,KGATE[1]-10],'#fde3ec','#e98fb0');
@@ -321,9 +335,10 @@ function build3D(){
   // signs and plates
   label('היכן נמצאים הכספים הנזילים שלי','sign',500,1060,390);
   label(`<small>סך הכול נזיל</small><span class="n">${esc(fmt(c.liqTotal))}</span>`,'sign total',835,1765,95);
-  for(const [g,t] of ZN){const z=ZR[g];label(t,'sign zone '+g,(z[0]+z[2])/2+(g==='inv'?60:0),z[3]-30,8)}
+  {const L=c.liqTotal,S=c.notOursT+c.oursT,ok=Math.abs(L-S)<1;
+   label(`${ok?'✓ יש הלימה בין החדרים':'✗ אין הלימה בין החדרים'}<small>נזילים <span class="n">${esc(fmt(L))}</span> · ייעוד <span class="n">${esc(fmt(S))}</span>${ok?'':` · פער <span class="n">${esc(fmt(Math.abs(L-S)))}</span>`}</small>`,'sign match '+(ok?'good':'bad'),470,2000,160)}
   label('מה הייעוד של הכספים','sign split',500,2715,30);
-  label('כספים לא שלנו','sign zone no',255,2620,8);label('כספים שלנו','sign zone ours',745,2620,8);
+
   label(`כספים נעולים · <span class="n">${esc(fmt(c.lockTotal))}</span>`,'sign',1600,60,390);
   label(`פינת הילדים · <span class="n">${esc(fmt(kidsT))}</span>`,'sign kids',2190,(KGATE[0]+KGATE[1])/2,400);
   label(`מרכז הבית<strong class="n">${esc(fmt(c.total))}</strong>סך הכל בבית`,'sign big',1500,1500,260);
@@ -743,7 +758,7 @@ document.addEventListener('change',async e=>{if(e.target.id!=='jsonFile')return;
 function renderDock(){
   if(!D.cur){$('dock').innerHTML='';return}
   const c=calc(D.cur),L=D.history[D.history.length-1];
-  $('dock').innerHTML=[['all','מרכז הבית',c.total],['liquid','נזילים',c.liqTotal],['split','ייעוד הכספים',c.inHand],['locked','נעולים',c.lockTotal],['kids','פינת ילדים',kidsTotal(D.cur)],['trend','מגמה',L?L.liquid:c.oursT]].map(([k,l,v])=>`<button class="chipb${k===lastWhere?' here':''}" type="button" data-go="${k}"><b>${esc(l)}</b><span class="n">${esc(short(v))}</span></button>`).join('');
+  $('dock').innerHTML=[['all','מרכז הבית',c.total],['liquid','נזילים',c.liqTotal],['split','ייעוד הכספים',c.notOursT+c.oursT],['locked','נעולים',c.lockTotal],['kids','פינת ילדים',kidsTotal(D.cur)],['trend','מגמה',L?L.liquid:c.oursT]].map(([k,l,v])=>`<button class="chipb${k===lastWhere?' here':''}" type="button" data-go="${k}"><b>${esc(l)}</b><span class="n">${esc(short(v))}</span></button>`).join('');
   status(MODE==='live'?'הנתונים שלך · '+D.cur.month:MODE==='local'?'מקומי · '+D.cur.month:'הדגמה · נתונים לדוגמה',MODE==='demo'?'warn':'ok');
 }
 $('dock').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){const pose=camPose();const t=navTop();if(t&&t.t==='panel'&&panelObj){closePanelUI();NAV[NAV.length-1]={t:'room',pose}}else navPush({t:'room',pose});goRoom(b.dataset.go)}});
