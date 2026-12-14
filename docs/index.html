@@ -6,7 +6,7 @@
 /* עדכון אוטומטי: האתר בודק כל דקה (וגם בכל חזרה אליו) אם עלתה גרסה חדשה.
    אם כן, הוא שומר קודם את כל מה שבאמצע (window.__beforeUpdate באפליקציה) ואז נטען מחדש בגרסה החדשה,
    גם אם הוא פתוח באמצע עבודה. בכל עדכון קוד מעלים את המספר כאן ואת docs/version.txt לאותו מספר. */
-(function(){var V='10';window.APP_V=V;var busy=false,going=false;
+(function(){var V='11';window.APP_V=V;var busy=false,going=false;
 function go(t){if(going)return;going=true;
   var d=document.createElement('div');d.textContent='מתעדכן לגרסה חדשה…';d.style.cssText='position:fixed;z-index:99;left:50%;top:14px;transform:translateX(-50%);background:#3a2a1c;color:#fff8ec;padding:8px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)';
   (document.body||document.documentElement).appendChild(d);
@@ -209,6 +209,11 @@ body.editmode #editBtn{background:#f2cf4a;color:#3a2a1c}
 #toast{position:fixed;z-index:60;left:50%;top:14px;transform:translate(-50%,-80px);background:#2f6b3a;color:#fff;padding:8px 16px;border-radius:999px;font-weight:600;transition:transform .3s;pointer-events:none}
 #toast.on{transform:translate(-50%,0)}
 .okb{font-size:12px;background:#e2f6e7;color:#2f6b3a;border-radius:999px;padding:2px 8px;margin-inline-start:6px}
+.sign.total{background:#fff8ec;color:var(--ink);border:3px solid #8a5a32;font-size:20px}
+.sign.total small{font-size:12px;opacity:.75}
+.sign.zone{font-size:13px;padding:3px 11px;border-radius:999px;font-weight:700;box-shadow:2px 2px 0 rgba(70,45,25,.2)}
+.sign.zone.bank{background:#4f86bd}.sign.zone.inv{background:#4f9a5f}.sign.zone.cash{background:#c49a24}.sign.zone.apps{background:#8a62b8}
+.sign.zone.no{background:#d9708e}.sign.zone.ours{background:#c49a24}
 </style>
 </head>
 <body>
@@ -244,6 +249,6 @@ body.editmode #editBtn{background:#f2cf4a;color:#3a2a1c}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

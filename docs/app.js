@@ -123,8 +123,17 @@ function spare(r,i){const cols=3;return {u:r[0]+260+(i%cols)*220,v:r[1]+430+Math
 
 /* ---------- house plan (plan units: 100 = 1 metre) ---------- */
 const CELLS={liquid:[0,1000,1000,2000],locked:[1000,0,2200,1000],kids:[2200,0,3000,1000],hall:[1000,1000,2000,2000],trend:[2000,1000,3000,2000],garden:[1000,2000,2750,2750]};
-const NAMES={liquid:'כספים נזילים',locked:'כספים נעולים',hall:'מרכז הבית',kids:'פינת הילדים',trend:'חדר המגמה',garden:'החצר',split:'חדר החלוקה',all:'כל הבית'};
-const SPLITR=[420,1440,980,1780],KGATE=[400,620];
+const NAMES={liquid:'היכן נמצאים הכספים הנזילים',locked:'כספים נעולים',hall:'מרכז הבית',kids:'פינת הילדים',trend:'חדר המגמה',garden:'החצר',split:'מה הייעוד של הכספים',all:'כל הבית'};
+const SPLITR=[0,2000,1000,2750],KGATE=[400,620];
+/* zones inside the liquid room */
+const ZR={bank:[60,1040,480,1380],cash:[510,1040,730,1380],apps:[740,1040,980,1380],inv:[40,1400,440,1980]};
+const ZN=[['bank','בנקים','#e3effa','#6fa8dc'],['inv','השקעות','#e6f4e0','#6fb37a'],['cash','מזומנים','#fff4d2','#e0b53a'],['apps','אפליקציות תשלומים','#f1e6fa','#a37bd1']];
+const LSLOT={bank:[{f:'v',at:165,wall:1000},{f:'v',at:375,wall:1000}],cash:[{f:'v',at:620,wall:1000}],apps:[{f:'v',at:858,wall:1000}],inv:[{f:'u',at:1495,wall:0},{f:'u',at:1685,wall:0},{f:'u',at:1875,wall:0}]};
+function liqGroup(loc){const t=first(loc);
+  if(/מזומ/.test(t))return 'cash';
+  if(/פייבוקס|ביט\b|^ביט|bit|paybox|pay ?pal|פייפאל|אפליקצי|פיי\b|pepper pay/i.test(t))return 'apps';
+  if(/עו"?ש|עו״ש|בנק|לאומי|הפועלים|דיסקונט|מזרחי|טפחות|אוצר החייל|יהב|ירושלים|הבינלאומי|מרכנתיל|וואן זירו|one ?zero|פיקדון|פקדון|מסד|איגוד/i.test(t))return 'bank';
+  return 'inv'}
 function areaOf(u,v){if(u>=SPLITR[0]&&u<=SPLITR[2]&&v>=SPLITR[1]&&v<=SPLITR[3])return 'split';for(const k in CELLS){const r=CELLS[k];if(u>=r[0]&&u<=r[2]&&v>=r[1]&&v<=r[3])return k}return 'all'}
 function mix(h,k){const n=parseInt(String(h).slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const t=k<0?0:255,a=Math.abs(k);r=Math.round(r+(t-r)*a);g=Math.round(g+(t-g)*a);b=Math.round(b+(t-b)*a);return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1)}
 
@@ -134,10 +143,12 @@ function buildObjects(){
   const o=[];const b=D.cur;if(!b){OBJ=o;return}
   const c=calc(b),p=calc(D.prev);
   const put=(room,items,slots,dims)=>items.forEach((it,i)=>{const sl=slots[i];const [w,d,h,type]=typeof dims==='function'?dims(it,i):dims;const g=sl?place(sl,w,d,h):{...spare(CELLS[room],i-slots.length),wu:w,wv:d,h};o.push({...it,room,...g,type,short:it.short||shortName(it.title)})});
-  put('liquid',(c.liq?.rows||[]).map((r,i)=>({id:'liq'+i,kind:'safe',row:r,title:r.loc,total:r.amt,delta:p&&p.liq?dlt(r.amt,findRow(p.liq,r.loc)?.amt):null,color:COLS[i%COLS.length]})),
-    [...[190,420,650,880].map(x=>({f:'v',at:x,wall:1000})),...[1270,1520,1770].map(y=>({f:'u',at:y,wall:0}))],[170,105,150,'dresser']);
-  o.push({id:'no',room:'split',kind:'notours',title:'כספים לא שלנו',short:'כספים לא שלנו',total:c.notOursT,delta:p&&dlt(c.notOursT,p.notOursT),color:'#d9708e',u:500,v:1560,wu:190,wv:110,h:175,f:'v',type:'dresser'});
-  o.push({id:'ours',room:'split',kind:'ours',title:'כספים שלנו · כסף ביד',short:'כסף ביד',total:c.inHand,delta:p&&dlt(c.inHand,p.inHand),color:'#f0cd4a',u:740,v:1560,wu:190,wv:110,h:175,f:'v',type:'dresser'});
+  {const rows=(c.liq?.rows||[]).map((r,i)=>({id:'liq'+i,kind:'safe',row:r,title:r.loc,total:r.amt,delta:p&&p.liq?dlt(r.amt,findRow(p.liq,r.loc)?.amt):null,color:COLS[i%COLS.length],grp:liqGroup(r.loc)}));
+   for(const g of ['bank','cash','apps','inv'])rows.filter(x=>x.grp===g).forEach((it,i)=>{const sl=LSLOT[g][i];const w=170,d=105,h=150;let geo;
+     if(sl)geo=place(sl,w,d,h);else{const z=ZR[g],k=i-LSLOT[g].length;geo=g==='inv'?{u:z[0]+170+(k%2)*200,v:z[1]+30+Math.floor(k/2)*170,wu:w,wv:d,h,f:'v'}:{u:z[0]+15+(k%2)*(w+15),v:z[1]+200+Math.floor(k/2)*150,wu:w,wv:d,h,f:'v'}}
+     o.push({...it,room:'liquid',...geo,type:'dresser',short:shortName(it.title)})})}
+  o.push({id:'no',room:'split',kind:'notours',title:'כספים לא שלנו',short:'כספים לא שלנו',total:c.notOursT,delta:p&&dlt(c.notOursT,p.notOursT),color:'#d9708e',u:155,v:2190,wu:190,wv:110,h:175,f:'v',type:'dresser'});
+  o.push({id:'ours',room:'split',kind:'ours',title:'כספים שלנו',short:'כספים שלנו',total:c.inHand,delta:p&&dlt(c.inHand,p.inHand),color:'#f0cd4a',u:655,v:2190,wu:190,wv:110,h:175,f:'v',type:'dresser'});
   const lcol=[['קופת גמל','#d9708e'],['חיסכון','#e8873a'],['קופות גמל','#5fae6b'],['קופות השתלמות','#9b6b45'],['קופות פנסיה','#8a3f2c']];
   const lockObj=(cat,id,color)=>{const pc=findCat(D.prev,cat.cat);const t=catSum(cat);return {id,kind:'drawers',title:cat.cat,total:t,delta:pc?dlt(t,catSum(pc)):null,color:color||(lcol.find(([k])=>cat.cat.startsWith(k))||[0,'#8b6cc6'])[1],cat,pc}};
   const pens=x=>x.cat.startsWith('קופות פנסיה')||x.cat.includes('פנסיה')?1:0;
@@ -257,7 +268,7 @@ function clearRoot(){
   const root=R3.root;root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&!Array.isArray(o.material)&&o.material.map){o.material.map.dispose();o.material.dispose()}else if(Array.isArray(o.material))o.material.forEach(m=>{if(m.map){m.map.dispose();m.dispose()}})});
   root.clear();CLICK=[];WALLS=[];LABELS=[];$('labels').innerHTML='';
 }
-function label(html,cls,u,v,z,objId){const el=document.createElement('div');el.className='lbl';el.innerHTML=`<div class="${cls}"${objId?` data-obj="${esc(objId)}" role="button" tabindex="0"`:''}>${html}</div>`;$('labels').appendChild(el);LABELS.push({el,p:new THREE.Vector3(u*K,z*K,v*K),plate:!!objId,on:null});return el}
+function label(html,cls,u,v,z,objId){const el=document.createElement('div');el.className='lbl';el.innerHTML=`<div class="${cls}"${objId?` data-obj="${esc(objId)}" role="button" tabindex="0"`:''}>${html}</div>`;$('labels').appendChild(el);LABELS.push({el,p:new THREE.Vector3(u*K,z*K,v*K),plate:!!objId||/\bzone\b/.test(cls),on:null});return el}
 function plateHTML(o){const d=o.delta,dc=d==null?'':Math.abs(d)<1?'#8b7b6b':d>0?'var(--up)':'var(--down)',ds=d==null?'':Math.abs(d)<1?'ללא שינוי':(d>0?'▲ ':'▼ ')+fmt(Math.abs(d));return `<b>${esc(o.short)}</b><strong>${esc(fmt(o.total))}</strong>${ds?`<i style="color:${dc}">${esc(ds)}</i>`:''}`}
 
 function build3D(){
@@ -265,10 +276,10 @@ function build3D(){
   const c=calc(D.cur);const kidsT=kidsTotal(D.cur);
   // floors
   floor3(R,CELLS.liquid,'#d9a670');floor3(R,[1000,0,3000,1000],'#d39c63');bx(R,2200,0,0,800,1000,1,'#e7b98c',{cast:false});
-  floor3(R,CELLS.hall,'#dcaa74');floor3(R,CELLS.trend,'#d9a670');
+  floor3(R,CELLS.hall,'#dcaa74');floor3(R,CELLS.trend,'#d9a670');floor3(R,SPLITR,'#e2b47e');
   const gm=bx(R,1000,2000,-56,1750,750,46,'#78c25f',{cast:false});gm.material=[mat('#5e9a48'),mat('#5e9a48'),mat('#78c25f'),mat('#5e9a48'),mat('#5e9a48'),mat('#5e9a48')];
   // outer walls (cut down when they face the camera)
-  const wPic=wall3(R,'u',1000,0,1000,EXT);wall3(R,'v',0,1000,2000,EXT);wall3(R,'u',2000,0,1000,EXT,[],'#f5ede0',20);
+  const wPic=wall3(R,'u',1000,0,1000,EXT);wall3(R,'v',0,1000,2000,EXT);wall3(R,'v',0,2000,2750,EXT);wall3(R,'u',2750,0,1000,EXT,[],'#fbe6ec',20);wall3(R,'v',1000,2000,2750,EXT,[],'#fbe6ec',20);
   const wWin=wall3(R,'v',1000,0,1000,EXT);wall3(R,'u',0,1000,2200,EXT);wall3(R,'u',0,2200,3000,EXT,[],'#fbe6ec');
   wall3(R,'v',3000,0,1000,EXT,[],'#fbe6ec',20);wall3(R,'v',3000,1000,2000,EXT,[],'#f5ede0',20);wall3(R,'u',2000,2000,3000,EXT,[],'#f5ede0',20);
   wall3(R,'u',2000,1000,2000,EXT,[[1640,1860]],'#f5ede0',20);
@@ -276,11 +287,14 @@ function build3D(){
   wall3(R,'v',1000,1000,2000,INT,[[1380,1620]],'#efe5d6',-20,false);wall3(R,'u',1000,1000,2000,INT,[[1380,1620]],'#efe5d6',-20,false);
   wall3(R,'v',2000,1000,2000,INT,[[1640,1860]],'#efe5d6',20,false);wall3(R,'u',1000,2000,3000,INT,[],'#efe5d6',-20,false);
   wall3(R,'v',2200,0,1000,110,[KGATE],'#f6d6e0',-20,false);
+  wall3(R,'u',2000,0,1000,INT,[[420,580]],'#efe5d6',20,false);wall3(R,'v',500,2160,2750,95,[],'#f6d6e0',-10,false);
   // wall decor that hides with its wall
   {const f=bx(R,40,1000,250,100,4,100,'#b98d5f');const p=bx(R,48,1004,258,84,2,84,'#e7c9a9');wPic[0].attach.push(f,p)}
   {const w=wWin[0];const a=bx(R,1000,90,190,4,210,160,'#b98d5f'),b=bx(R,1004,100,200,2,190,140,'#cfe8f3');w.attach.push(a,b)}
   // liquid room + split corner
-  plant3(R,80,1080,.9);rug3(R,SPLITR,'#f6e7c8','#d9708e');
+  for(const [g,,c1,c2] of ZN)rug3(R,ZR[g],c1,c2);
+  bx(R,760,1690,0,150,150,60,'#9b6b45',{edges:true});bx(R,775,1705,60,120,120,8,'#f2cf4a',{edges:true});plant3(R,960,1960,.8);
+  rug3(R,[40,2060,470,2710],'#fde3ec','#d9708e');rug3(R,[530,2060,960,2710],'#fff3c4','#e0b53a');plant3(R,60,2700,.8);plant3(R,940,2700,.8);
   // locked room
   rug3(R,[1420,420,1800,800],'#efe2cf','#c9a27a');armchair3(R,1520,560);lamp3(R,1930,120);bx(R,1030,860,0,60,120,200,'#9b6b45',{edges:true});
   rug3(R,[1960,KGATE[0]+10,2440,KGATE[1]-10],'#fde3ec','#e98fb0');
@@ -305,8 +319,11 @@ function build3D(){
   // furniture
   for(const o of OBJ)if(o.kind!=='tv')dresser3(R,o);
   // signs and plates
-  label(`כספים נזילים · <span class="n">${esc(fmt(c.liqTotal))}</span>`,'sign',500,1060,390);
-  label(`חדר החלוקה · <span class="n">${esc(fmt(c.inHand))}</span><small>כסף ביד</small>`,'sign split',700,1700,40);
+  label('היכן נמצאים הכספים הנזילים שלי','sign',500,1060,390);
+  label(`<small>סך הכול נזיל</small><span class="n">${esc(fmt(c.liqTotal))}</span>`,'sign total',835,1765,95);
+  for(const [g,t] of ZN){const z=ZR[g];label(t,'sign zone '+g,(z[0]+z[2])/2+(g==='inv'?60:0),z[3]-30,8)}
+  label('מה הייעוד של הכספים','sign split',500,2715,30);
+  label('כספים לא שלנו','sign zone no',255,2620,8);label('כספים שלנו','sign zone ours',745,2620,8);
   label(`כספים נעולים · <span class="n">${esc(fmt(c.lockTotal))}</span>`,'sign',1600,60,390);
   label(`פינת הילדים · <span class="n">${esc(fmt(kidsT))}</span>`,'sign kids',2190,(KGATE[0]+KGATE[1])/2,400);
   label(`מרכז הבית<strong class="n">${esc(fmt(c.total))}</strong>סך הכל בבית`,'sign big',1500,1500,260);
@@ -321,7 +338,7 @@ let dirty=true,fly=null;
 function flyTo(t,pos,dur=900){const {camera,controls}=R3;fly={t0:performance.now(),dur,ft:controls.target.clone(),fp:camera.position.clone(),tt:t,tp:pos}}
 function viewFor(rect,distMul=1){
   const {camera,controls}=R3;const t=new THREE.Vector3((rect[0]+rect[2])/2*K,.5,(rect[1]+rect[3])/2*K);
-  const sz=Math.max(rect[2]-rect[0],rect[3]-rect[1])*K;let d=(sz*1.25+4)*distMul;if(camera.aspect<.8)d*=1.55;
+  const sz=Math.max(rect[2]-rect[0],rect[3]-rect[1])*K;let d=(sz*1.25+4)*distMul;if(camera.aspect<.8)d*=Math.max(1.55,.9/camera.aspect);
   const s=new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));s.radius=d;s.phi=Math.min(1.05,Math.max(.62,s.phi));
   return [t,t.clone().add(new THREE.Vector3().setFromSpherical(s))];
 }
@@ -378,7 +395,7 @@ function loop(now){
   // labels
   const W=renderer.domElement.clientWidth,H=renderer.domElement.clientHeight;const far=camera.position.distanceTo(controls.target);const v=new THREE.Vector3();
   for(const L of LABELS){v.copy(L.p);const dist=camera.position.distanceTo(L.p);v.project(camera);
-    const show=v.z<1&&v.x>-1.2&&v.x<1.2&&v.y>-1.3&&v.y<1.3&&(!L.plate||dist<34||far<30);
+    const show=v.z<1&&v.x>-1.2&&v.x<1.2&&v.y>-1.3&&v.y<1.3&&(!L.plate||dist<(R3.camera.aspect<.8?46:34)||far<30);
     if(show!==L.on){L.on=show;L.el.style.display=show?'':'none'}
     if(!show)continue;const s=Math.max(L.plate?.5:.72,Math.min(1.12,(L.plate?17:30)/dist));
     L.el.style.transform=`translate(${((v.x+1)/2*W).toFixed(1)}px,${((1-v.y)/2*H).toFixed(1)}px) translate(-50%,-100%) scale(${s.toFixed(3)})`;L.el.style.zIndex=String(Math.round(10000-dist*50))}
@@ -534,7 +551,7 @@ function renderEditor(){
   h+=sec('lock','כספים נעולים',`<span class="n">${esc(fmt(c.lockTotal))}</span>`,b.holdings.map((cat,ci)=>isLiq(cat)?'':`<div class="cat"><input class="cname" data-k="B:holdings.${ci}.cat" value="${esc(cat.cat)}" aria-label="שם הקטגוריה"><label class="chk"><input type="checkbox" data-k="B:holdings.${ci}.kidFund" data-t="b"${isKidFund(cat)?' checked':''}> קופה של הילדים (עומדת בכניסה לפינת הילדים)</label>${rowsEd('B',`holdings.${ci}.rows`,cat.rows,'loc','amt',{loc:'',amt:0},'שורה')}<button class="sbtn danger" type="button" data-act="del" data-k="B:holdings.${ci}">מחיקת הקטגוריה</button></div>`).join('')+addB('B:holdings',{cat:'קטגוריה חדשה',kidFund:false,rows:[]},'קטגוריה נעולה'));
   h+=sec('kids','ילדים',`<span class="n">${esc(fmt(kidsTotal(b)))}</span>`,`<p class="muted">הסכום של כל ילד מחושב לבד: כל השורות בקופות הילדים שהשם שלו מופיע בהן.</p>`+b.kids.map((k,i)=>`<div class="erow">${inp(`B:kids.${i}.name`,k.name,{ph:'שם',al:'שם הילד/ה'})}<span class="n" style="align-self:center">${esc(fmt(kidAmt(b,k.name)))}</span>${delB(`B:kids.${i}`)}</div>`).join('')+addB('B:kids',{name:''},'ילד/ה'));
   const grp=(no)=>b.buckets.map((x,i)=>[x,i]).filter(([x])=>x.group.includes('לא')===no).map(([x,i])=>`<div class="erow">${inp(`B:buckets.${i}.label`,x.label,{ph:'שם המגירה',al:'שם המגירה'})}${inp(`B:buckets.${i}.amt`,x.amt,{t:'n',cls:'amt',al:'סכום'})}${delB(`B:buckets.${i}`)}</div>`).join('');
-  h+=sec('split','חדר החלוקה',`<span class="n">${esc(fmt(c.inHand))}</span> ביד`,`<b>כספים לא שלנו</b>${grp(true)}${addB('B:buckets',{group:'כספים לא שלנו',label:'',amt:0},'מגירה')}<b>כספים שלנו</b>${grp(false)}${addB('B:buckets',{group:'כספים שלנו',label:'',amt:0},'מגירה')}<p class="muted">${Math.abs(c.gap)<1?'המגירות מסונכרנות עם החדר הנזיל.':c.gap>0?`יש במגירות ${esc(fmt(c.gap))} יותר ממה שבחדר הנזיל.`:`בחדר הנזיל יש ${esc(fmt(-c.gap))} שלא שובצו במגירות.`}</p>`);
+  h+=sec('split','מה הייעוד של הכספים',`<span class="n">${esc(fmt(c.inHand))}</span> ביד`,`<b>כספים לא שלנו</b>${grp(true)}${addB('B:buckets',{group:'כספים לא שלנו',label:'',amt:0},'מגירה')}<b>כספים שלנו</b>${grp(false)}${addB('B:buckets',{group:'כספים שלנו',label:'',amt:0},'מגירה')}<p class="muted">${Math.abs(c.gap)<1?'המגירות מסונכרנות עם החדר הנזיל.':c.gap>0?`יש במגירות ${esc(fmt(c.gap))} יותר ממה שבחדר הנזיל.`:`בחדר הנזיל יש ${esc(fmt(-c.gap))} שלא שובצו במגירות.`}</p>`);
   h+=sec('maaser','מעשרות',`תוספת <span class="n">${esc(fmt(c.adj))}</span>`,`<b>כבר משולם כל חודש (אדום)</b>${rowsEd('B','maaser.red',b.maaser.red,'label','amt',{label:'',amt:null},'תשלום קבוע',false)}<b>להוסיף החודש · 10% (ירוק)</b>${rowsEd('B','maaser.green',b.maaser.green,'label','amt',{label:'להוסיף ',amt:null},'הכנסה למעשר',false)}<label class="chk"><input type="checkbox" data-k="B:maaser.done" data-t="yn"${b.maaser.done==='כן'?' checked':''}> כבר עדכנתי את מגירת המעשרות החודש</label><p class="muted">ירוק × 2 פחות אדום = <span class="n">${esc(fmt(c.adj))}</span> · במגירה אחרי העדכון: <span class="n">${esc(fmt(c.mAfter))}</span></p>`);
   h+=sec('hist','היסטוריה (חדר המגמה)',`${D.history.length} חודשים`,`<p class="muted">חודשים שמנוהלים כאן נכנסים לגרף לבד. כאן אפשר להוסיף חודשים קודמים או לתקן אותם.</p><div class="erow h4"><b>חודש</b><b>כל ההון</b><b class="liqh">נזיל שלנו</b><span></span></div>`+(STATE.history||[]).map((x,i)=>`<div class="erow h4">${inp(`H:${i}.month`,x.month,{ph:'חודש',al:'חודש'})}${inp(`H:${i}.total`,x.total,{t:'n',cls:'amt',al:'כל ההון'})}${inp(`H:${i}.liquid`,x.liquid,{t:'n',cls:'amt',al:'נזיל שלנו'})}${delB(`H:${i}`)}${inp(`H:${i}.note`,x.note,{cls:'note',ph:'הערה (לא חובה)',al:'הערה'})}</div>`).join('')+addB('H:',{month:'',total:0,liquid:0,note:''},'חודש להיסטוריה'));
   h+=sec('data','ייבוא, גיבוי ופרטיות','',`<p class="muted">${privacyText()}</p>${importForm()}${backupForm()}<button class="sbtn danger" type="button" data-act="wipe">מחיקת כל הנתונים שלי</button>`);
@@ -726,7 +743,7 @@ document.addEventListener('change',async e=>{if(e.target.id!=='jsonFile')return;
 function renderDock(){
   if(!D.cur){$('dock').innerHTML='';return}
   const c=calc(D.cur),L=D.history[D.history.length-1];
-  $('dock').innerHTML=[['all','מרכז הבית',c.total],['liquid','נזילים',c.liqTotal],['split','חלוקה · ביד',c.inHand],['locked','נעולים',c.lockTotal],['kids','פינת ילדים',kidsTotal(D.cur)],['trend','מגמה',L?L.liquid:c.oursT]].map(([k,l,v])=>`<button class="chipb${k===lastWhere?' here':''}" type="button" data-go="${k}"><b>${esc(l)}</b><span class="n">${esc(short(v))}</span></button>`).join('');
+  $('dock').innerHTML=[['all','מרכז הבית',c.total],['liquid','נזילים',c.liqTotal],['split','ייעוד הכספים',c.inHand],['locked','נעולים',c.lockTotal],['kids','פינת ילדים',kidsTotal(D.cur)],['trend','מגמה',L?L.liquid:c.oursT]].map(([k,l,v])=>`<button class="chipb${k===lastWhere?' here':''}" type="button" data-go="${k}"><b>${esc(l)}</b><span class="n">${esc(short(v))}</span></button>`).join('');
   status(MODE==='live'?'הנתונים שלך · '+D.cur.month:MODE==='local'?'מקומי · '+D.cur.month:'הדגמה · נתונים לדוגמה',MODE==='demo'?'warn':'ok');
 }
 $('dock').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){const pose=camPose();const t=navTop();if(t&&t.t==='panel'&&panelObj){closePanelUI();NAV[NAV.length-1]={t:'room',pose}}else navPush({t:'room',pose});goRoom(b.dataset.go)}});
