@@ -566,7 +566,7 @@ function build3D(){
   // locked room
   rug3(R,[1420,420,1800,800],'#efe2cf','#c9a27a');floorText(R,[['כספים נעולים',1],[fmt(c.lockTotal),1.3]],1462,480,296,240,'#6b4426');armchair3(R,1890,820);lamp3(R,2140,120);bx(R,1030,860,0,60,120,200,'#9b6b45',{edges:true});
   rug3(R,[1960,KGATE[0]+10,2440,KGATE[1]-10],'#fde3ec','#e98fb0');
-  rug3(R,[2420,250,2810,650],'#fde3ec','#e98fb0');floorText(R,[['פינת הילדים',1],[fmt(kidsT),1.3]],2460,320,310,260,'#b0456c');
+  rug3(R,[2420,250,2810,650],'#fde3ec','#e98fb0');floorText(R,['פינת הילדים'],2460,390,310,120,'#b0456c');
   bx(R,2174,KGATE[0]-30,0,26,30,360,'#e98fb0',{edges:true});bx(R,2174,KGATE[1],0,26,30,360,'#6fb6e0',{edges:true});bx(R,2166,KGATE[0]-40,360,42,KGATE[1]-KGATE[0]+80,26,'#f6d55c',{edges:true});
   bx(R,2840,330,0,150,280,60,'#f3a7bd',{edges:true});bx(R,2850,340,60,130,260,20,'#fffaf3');bx(R,2855,350,80,120,60,18,'#ffffff');bx(R,2850,470,80,130,130,10,'#7fb4e6');plant3(R,2950,840,.8);
   // hall
