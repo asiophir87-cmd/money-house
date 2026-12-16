@@ -131,7 +131,7 @@ const ZR={bank:[60,1040,480,1380],cash:[510,1040,730,1380],apps:[740,1040,980,13
 const ZN=[['bank','בנקים','#e3effa','#5b93cc'],['inv','השקעות','#e6f4e0','#5aa86a'],['cash','מזומנים','#fff4d2','#e0b53a'],['apps','אפליקציות תשלומים','#f1e6fa','#9a6fcf']];
 const ZC={bank:'#5b93cc',inv:'#5aa86a',cash:'#e0b53a',apps:'#9a6fcf'};
 const LSLOT={bank:[{f:'v',at:165,wall:1000},{f:'v',at:375,wall:1000}],cash:[{f:'v',at:620,wall:1000}],apps:[{f:'v',at:858,wall:1000}],inv:[{f:'u',at:1495,wall:0},{f:'u',at:1685,wall:0},{f:'u',at:1875,wall:0}]};
-function liqGeo(g,i){const sl=LSLOT[g][i];const w=170,d=105,h=150;if(sl)return place(sl,w,d,h);
+function liqGeo(g,i,dr){const sl=LSLOT[g][i];const w=dr?190:170,d=dr?110:105,h=150;if(sl)return place(sl,w,d,h);
   const z=ZR[g],k=i-LSLOT[g].length;return g==='inv'?{u:z[0]+170+(k%2)*200,v:z[1]+30+Math.floor(k/2)*170,wu:w,wv:d,h,f:'v'}:{u:z[0]+15+(k%2)*(w+15),v:z[1]+200+Math.floor(k/2)*150,wu:w,wv:d,h,f:'v'}}
 const LKSLOTS=[{f:'v',at:1230,wall:0},{f:'v',at:1490,wall:0},{f:'v',at:1740,wall:0},{f:'v',at:1990,wall:0},{f:'u',at:420,wall:1000},{f:'u',at:680,wall:1000}];
 let LKFREE=[];
@@ -152,7 +152,7 @@ const DH=44; // height of one drawer
 function drawersOf(o,c,p){
   const pb=D.prev,prevB=l=>pb?pb.buckets.find(x=>key(x.label)===key(l))?.amt:null;
   if(o.kind==='safe')return [{ref:o.row,label:o.title,amt:o.total,delta:o.delta}];
-  if(o.kind==='drawers'||o.kind==='lbox')return o.drawers||o.cat.rows.map(r=>({ref:r,label:r.loc,amt:r.amt,delta:o.pc?dlt(r.amt,findRow(o.pc,r.loc)?.amt):null}));
+  if(o.kind==='drawers'||o.kind==='lbox'||o.kind==='lzone')return o.drawers||o.cat.rows.map(r=>({ref:r,label:r.loc,amt:r.amt,delta:o.pc?dlt(r.amt,findRow(o.pc,r.loc)?.amt):null}));
   if(o.kind==='notours')return c.notOurs.map(x=>{const m=x.label.includes('מעשר');return {label:m?'מעשרות · לשלם\nהחישוב המלא של המעשרות נמצא ב"פרטים נוספים"':x.label,amt:m?c.mAfter:x.amt,delta:dlt(m?c.mAfter:x.amt,m?p?.mAfter:prevB(x.label)),ref:m?null:x}});
   if(o.kind==='ours')return c.ours.map(x=>({ref:x,label:x.label,amt:x.amt,delta:dlt(x.amt,prevB(x.label))}));
   return [];
@@ -167,8 +167,13 @@ function buildObjects(){
    const boxes=Object.entries(PREFS.lbox).map(([bk,bx_])=>{const rs=rows.filter(x=>boxOf(x.row)===bk);
      return {id:'lb'+bk,kind:'lbox',bk,title:bx_.name,short:bx_.name,grp:ZR[bx_.zone]?bx_.zone:'inv',total:sum(rs.map(x=>x.total)),delta:rs.some(x=>x.delta==null)?null:sum(rs.map(x=>x.delta)),
        drawers:rs.map(x=>({ref:x.row,label:x.row.loc,amt:x.total,delta:x.delta}))}}).filter(x=>x.drawers.length);
-   for(const g of ['bank','cash','apps','inv'])[...rows.filter(x=>x.grp===g&&!boxOf(x.row)),...boxes.filter(x=>x.grp===g)].forEach((it,i)=>{const geo=liqGeo(g,i);
-     o.push({...it,room:'liquid',...geo,type:it.kind==='lbox'?'dresser':'cabinet',color:mix(ZC[g],i%2?.12:0),short:it.short||shortName(it.title)})})}
+   const ZD={bank:'בנקים',inv:'השקעות'},solo=x=>!!PREFS.lsolo[key(x.row.loc)];
+   for(const g of ['bank','cash','apps','inv']){let free=rows.filter(x=>x.grp===g&&!boxOf(x.row));const zd=[];
+    // banks and investments: their rows are drawers of one dresser named after the zone (rows added as a separate cabinet stay cabinets)
+    if(ZD[g]){const rs=free.filter(x=>!solo(x));free=free.filter(solo);if(rs.length)zd.push({id:'lz'+g,kind:'lzone',title:ZD[g],short:ZD[g],grp:g,total:sum(rs.map(x=>x.total)),delta:rs.some(x=>x.delta==null)?null:sum(rs.map(x=>x.delta)),
+      drawers:rs.map(x=>({ref:x.row,label:x.row.loc,amt:x.total,delta:x.delta}))})}
+    [...zd,...free,...boxes.filter(x=>x.grp===g)].forEach((it,i)=>{const dr=it.kind==='lbox'||it.kind==='lzone',geo=liqGeo(g,i,dr);
+     o.push({...it,room:'liquid',...geo,type:dr?'dresser':'cabinet',color:mix(ZC[g],i%2?.12:0),short:it.short||shortName(it.title)})})}}
   o.push({id:'no',room:'split',kind:'notours',title:'כספים לא שלנו',short:'כספים לא שלנו',total:c.notOursT,delta:p&&dlt(c.notOursT,p.notOursT),color:'#d9708e',u:155,v:2190,wu:190,wv:110,h:175,f:'v',type:'dresser'});
   o.push({id:'ours',room:'split',kind:'ours',title:'כספים שלנו',short:'כספים שלנו',total:c.oursT,delta:p&&dlt(c.oursT,p.oursT),color:'#f0cd4a',u:655,v:2190,wu:190,wv:110,h:175,f:'v',type:'dresser'});
   const lcol=[['קופת גמל','#d9708e'],['חיסכון','#e8873a'],['קופות גמל','#5fae6b'],['קופות השתלמות','#9b6b45'],['קופות פנסיה','#8a3f2c']];
@@ -279,7 +284,7 @@ function faceText(par,text,ca,cz,w,hh,f,faceAt,ink,id){
   par.add(m);if(id)tag(m,id);return m}
 let MOVERS=[],OPEN=null,CARD=null,PLACE=null,GHOSTS=[],GHOST_M=null;
 const PLACETXT={cab:'בחר/י מקום לארונית החדשה',dresser:'בחר/י מקום לשידה החדשה',drawer:'בחר/י שידה למגירה החדשה'};
-const addTargets=()=>OBJ.filter(o=>(/^(lk|kg)/.test(o.id)&&o.type!=='cabinet')||o.kind==='notours'||o.kind==='ours'||o.kind==='lbox');
+const addTargets=()=>OBJ.filter(o=>(/^(lk|kg)/.test(o.id)&&o.type!=='cabinet')||o.kind==='notours'||o.kind==='ours'||o.kind==='lbox'||o.kind==='lzone');
 function ghosts3(R){
   GHOSTS=[];if(!PLACE)return;GHOST_M=GHOST_M||new THREE.MeshBasicMaterial({color:0x2e9b4f,transparent:true,opacity:.35,depthWrite:false});
   const gh=(geo,k,txt,z0=16)=>{const m=bx(R,geo.u,geo.v,z0,geo.wu,geo.wv,geo.h,'#2e9b4f',{mats:GHOST_M,edges:true,cast:false});m.userData.ghost=k;GHOSTS.push(m);
@@ -376,7 +381,7 @@ function closeCardNow(){const t=navTop();setOpen(null);if(t&&t.t==='drawer')hist
 function removeItem(o,i){const d=o.dl[i],ref=d&&d.ref;if(!ref)return;const b=B(),sm=snapMonths();closeCardNow();
   if(o.kind==='lbox'&&o.drawers.length<=1)delete PREFS.lbox[o.bk];
   if(fldOf(ref)==='loc'){const c=catOf(ref);if(!c)return;const fk='h|'+key(c.cat)+'|'+key(ref.loc);dropChanges(b.month,k=>k==='T|'+fk||k==='NR|'+fk.slice(2));
-    c.rows.splice(c.rows.indexOf(ref),1);delete PREFS.zones[key(ref.loc)];delete PREFS.lrow[key(ref.loc)];
+    c.rows.splice(c.rows.indexOf(ref),1);delete PREFS.zones[key(ref.loc)];delete PREFS.lrow[key(ref.loc)];delete PREFS.lsolo[key(ref.loc)];
     if(!c.rows.length&&!isLiq(c)){b.holdings.splice(b.holdings.indexOf(c),1);delete PREFS.slots[key(c.cat)];delete PREFS.ctype[key(c.cat)]}}
   else{const fk='b|'+key(ref.group)+'|'+key(ref.label);dropChanges(b.month,k=>k==='T|'+fk||k==='NB|'+fk.slice(2));b.buckets.splice(b.buckets.indexOf(ref),1)}
   afterRemove(sm,o.type==='cabinet'?'הארונית הוסרה':'המגירה הוסרה')}
@@ -402,7 +407,7 @@ function addRename(pre,month,where,from,to){
 function afterTextEdit(){saveCur();rebuildAll();const n=CARD&&CARD.el.querySelector('.dcard');if(n){n.classList.add('saved');setTimeout(()=>n.classList.remove('saved'),1300)}if(MODE==='demo')setSave('מצב הדגמה · השינויים לא נשמרים','warn')}
 function renameItem(o,i,v){const d=o.dl[i],ref=d&&d.ref;if(!ref)return;const f=fldOf(ref),old=first(ref[f]),nt=rest(ref[f]);if(!v||v===old)return;
   const b=B();let pre,ctx;if(f==='loc'){const c=catOf(ref);pre='NR|'+key(c.cat)+'|';ctx=isLiq(c)?'כספים נזילים':shortName(c.cat)}else{pre='NB|'+key(ref.group)+'|';ctx=ref.group}
-  for(const m of [PREFS.zones,PREFS.lrow])if(m[key(old)]){m[key(v)]=m[key(old)];delete m[key(old)]}
+  for(const m of [PREFS.zones,PREFS.lrow,PREFS.lsolo])if(m[key(old)]){m[key(v)]=m[key(old)];delete m[key(old)]}
   ref[f]=v+(nt?'\n'+nt:'');addRename(pre,b.month,'שינוי שם · '+ctx,old,v);afterTextEdit()}
 function noteItem(o,i,v){const d=o.dl[i],ref=d&&d.ref;if(!ref)return;const f=fldOf(ref),old=rest(ref[f]);if(v===old)return;
   const b=B();ref[f]=first(ref[f])+(v?'\n'+v:'');
@@ -414,7 +419,7 @@ function closeAddUI(){const el=$('addDlg');if(el)el.remove()}
 function closeAdd(){const t=navTop();if($('addDlg')&&t&&t.t==='dlg')history.back();else closeAddUI()}
 function openAdd(pre={}){
   if(!canEdit()){toast('אי אפשר לערוך כרגע');return}
-  closeAddUI();const targets=OBJ.filter(o=>(/^(lk|kg)/.test(o.id)&&o.type!=='cabinet')||o.kind==='notours'||o.kind==='ours'||o.kind==='lbox');
+  closeAddUI();const targets=OBJ.filter(o=>(/^(lk|kg)/.test(o.id)&&o.type!=='cabinet')||o.kind==='notours'||o.kind==='ours'||o.kind==='lbox'||o.kind==='lzone');
   const nm=o=>o.kind==='ours'||o.kind==='notours'?o.title:/^lk/.test(o.id)?roofName(o):first(o.title);
   const el=document.createElement('div');el.id='addDlg';el.className='addwrap';
   const zt=pre.zone?(ZN.find(z=>z[0]===pre.zone)||[])[1]:'',po=pre.obj&&objById(pre.obj);
@@ -447,9 +452,9 @@ function openAdd(pre={}){
 function doAdd({at,obj,name,drawer,amt,note,zone,locked,slot}){
   const b=B();if(!b)return;const sm=snapMonths(),loc=n=>n+(note?'\n'+note:''),liqH=b.holdings.find(isLiq);let ref;
   if(locked){ref={loc:loc(at==='liq'?name:drawer),amt};b.holdings.push({cat:name,kidFund:false,rows:[ref]});if(at==='liq')PREFS.ctype[key(name)]='cabinet';if(slot!=null)PREFS.slots[key(name)]=slot;saveMeta()}
-  else if(at==='liq'){ref={loc:loc(name),amt};liqH.rows.push(ref);if(zone){PREFS.zones[key(name)]=zone;saveMeta()}}
+  else if(at==='liq'){ref={loc:loc(name),amt};liqH.rows.push(ref);if(zone){PREFS.zones[key(name)]=zone;if(zone==='bank'||zone==='inv')PREFS.lsolo[key(name)]=1;saveMeta()}}
   else if(at==='lock'){const bk=Date.now().toString(36);PREFS.lbox[bk]={name,zone:zone||'inv'};ref={loc:loc(drawer),amt};liqH.rows.push(ref);PREFS.lrow[key(drawer)]=bk;saveMeta()}
-  else{const o=objById(obj);if(!o)return;if(o.kind==='lbox'){ref={loc:loc(name),amt};liqH.rows.push(ref);PREFS.lrow[key(name)]=o.bk;saveMeta()}
+  else{const o=objById(obj);if(!o)return;if(o.kind==='lbox'){ref={loc:loc(name),amt};liqH.rows.push(ref);PREFS.lrow[key(name)]=o.bk;saveMeta()}else if(o.kind==='lzone'){ref={loc:loc(name),amt};liqH.rows.push(ref);PREFS.zones[key(name)]=o.grp;saveMeta()}
     else if(o.cat){ref={loc:loc(name),amt};o.cat.rows.push(ref)}
     else{const c=calc(b),nb=o.kind==='notours';const g=((nb?c.notOurs:c.ours)[0]||{}).group||(nb?'כספים לא שלנו':'כספים שלנו');ref={group:g,label:loc(name),amt};let ix=-1;b.buckets.forEach((x,j)=>{if(x.group===g)ix=j});b.buckets.splice(ix<0?b.buckets.length:ix+1,0,ref)}}
   recordDiff(sm,STATE.months);saveCur();rebuildAll();
@@ -555,9 +560,6 @@ function build3D(){
   {const f=bx(R,40,1000,250,100,4,100,'#b98d5f');const p=bx(R,48,1004,258,84,2,84,'#e7c9a9');wPic[0].attach.push(f,p)}
   {const w=wWin[0];const a=bx(R,1000,90,190,4,210,160,'#b98d5f'),b=bx(R,1004,100,200,2,190,140,'#cfe8f3');w.attach.push(a,b)}
   // liquid room + split corner
-  for(const [g,,c1,c2] of ZN)rug3(R,ZR[g],c1,c2);
-  floorText(R,['בנקים'],100,1170,340,130,'#3f74ab');floorText(R,['מזומנים'],530,1180,180,110,'#a8821c');floorText(R,['אפליקציות','תשלומים'],760,1160,200,160,'#7a4fb0');
-  floorText(R,['השקעות'],170,1560,240,300,'#3f8a50');
   rug3(R,[490,1440,950,1930],'#fff6dc','#c9a27a');floorText(R,[['היכן נמצאים',.75],['הכספים הנזילים שלי',.75],[fmt(c.liqTotal),1.3]],525,1500,390,370,'#6b4426');plant3(R,960,1960,.8);
   rug3(R,[40,2060,470,2710],'#fde3ec','#d9708e');rug3(R,[530,2060,960,2710],'#fff3c4','#e0b53a');
   floorText(R,['כספים','לא שלנו'],90,2350,330,250,'#c2476b');floorText(R,['כספים','שלנו'],580,2350,330,250,'#b38a12');plant3(R,60,2700,.8);plant3(R,940,2700,.8);
@@ -777,7 +779,7 @@ function queueSave(id,data){
 }
 const saveCur=()=>{const b=STATE.months[viewIdx];if(b)queueSave(b.id,monthDoc(b))};
 let CHANGES=[],SHEETAT=0,SHEETDOC=null;
-let PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{}};
+let PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{}};
 const saveMeta=()=>queueSave('meta',{type:'meta',v:1,history:clone(STATE.history||[]),changes:clone(CHANGES),sheetAt:SHEETAT,prefs:clone(PREFS)});
 /* called by the updater in index.html before reloading into a new version: commit whatever is being typed and wait for saves */
 window.__beforeUpdate=async()=>{
@@ -805,7 +807,7 @@ function applySnapshot(qs){
   for(const d of qs.docs){const x=d.data()||{};if(x.type==='meta')meta=x;else if(x.type==='month')months.push(normBlock({...x,id:d.id}));else if(x.type==='sheet')SHEETDOC=x}
   STATE={months,history:meta&&Array.isArray(meta.history)?clone(meta.history):[]};
   CHANGES=meta&&Array.isArray(meta.changes)?clone(meta.changes):[];SHEETAT=meta&&+meta.sheetAt||0;
-  PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},...(meta&&meta.prefs?clone(meta.prefs):{})};
+  PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{},...(meta&&meta.prefs?clone(meta.prefs):{})};
 }
 
 /* ---------- editor ---------- */
@@ -1095,7 +1097,7 @@ function listen(col){
   };
   unsub=col.onSnapshot(qs=>onQs(qs),err=>{clearTimeout(slow);showWelcome('error','אין גישה לנתונים ('+(err&&err.code||'שגיאה')+'). נסו להתנתק ולהתחבר שוב.')});
 }
-function stopListening(){if(unsub)unsub();unsub=null;COL=null;pending.clear();CHANGES=[];SHEETAT=0;PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{}};todoOpen=false;renderTodo();STATE={months:[],history:[]};viewIdx=-1;closePanelUI();if(edOpen)closeEditorUI();NAV.length=0;rebuildAll()}
+function stopListening(){if(unsub)unsub();unsub=null;COL=null;pending.clear();CHANGES=[];SHEETAT=0;PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{}};todoOpen=false;renderTodo();STATE={months:[],history:[]};viewIdx=-1;closePanelUI();if(edOpen)closeEditorUI();NAV.length=0;rebuildAll()}
 async function signIn(){
   const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
   try{await firebase.auth().signInWithPopup(p)}
