@@ -170,6 +170,14 @@ function buildObjects(){
   const GP=[[KGATE[0]-150,'#e98fb0'],[KGATE[1]+30,'#6fb6e0'],[60,'#9fdc9a'],[820,'#f6d55c']];
   c.locked.filter(isKidFund).forEach((cat,i)=>{const g=GP[i];const base=lockObj(cat,'kg'+i,g?g[1]:COLS[i%COLS.length]);
     o.push({...base,room:'locked',gate:true,...(g?{u:2010,v:g[0]}:spare(CELLS.locked,i)),wu:170,wv:120,h:175,f:'v',type:'dresser',short:shortName(cat.cat)})});
+  // the general (non-kids) money of the Harel kids' fund is shown as a drawer in the provident-funds dresser
+  {const kf=c.locked.find(x=>isKidFund(x)&&x.cat.includes('הראל')),gr=kf&&kf.rows.find(r=>/^כללי/.test(first(r.loc)));
+   const kgO=kf&&o.find(x=>x.cat===kf),gm=o.find(x=>/^lk/.test(x.id)&&x.cat&&x.cat.cat.includes('גמל')&&!x.cat.cat.includes('פנסיה'));
+   if(gr&&kgO&&gm){const pk=findCat(D.prev,kf.cat),pgr=pk&&pk.rows.find(r=>/^כללי/.test(first(r.loc)));
+     const rowsD=(cat,pc)=>cat.rows.map(r=>({ref:r,label:r.loc,amt:r.amt,delta:pc?dlt(r.amt,findRow(pc,r.loc)?.amt):null}));
+     kgO.drawers=rowsD(kf,pk).filter(d=>d.ref!==gr);kgO.total-=gr.amt;kgO.delta=pk?dlt(kgO.total,catSum(pk)-(pgr?pgr.amt:0)):null;
+     gm.drawers=[...rowsD(gm.cat,gm.pc),{ref:gr,label:'"הראל" - אסף\nזו הקופה המשותפת עם כספי הילדים מקצבת הילדים'+(rest(gr.loc)?'\n'+rest(gr.loc):''),amt:gr.amt,delta:pgr?dlt(gr.amt,pgr.amt):null}];
+     gm.total+=gr.amt;gm.delta=gm.pc?dlt(gm.total,catSum(gm.pc)+(pgr?pgr.amt:0)):null}}
   const kc=['#f3a7bd','#9fd0ec','#f6d55c','#c6a8e8','#9fdc9a','#f6b27a'];
   put('kids',b.kids.filter(k=>k.name.trim()).map((k,i)=>{const t=tok(k.name);const amt=kidAmt(b,k.name);const hadPrev=D.prev&&D.prev.kids.some(x=>tok(x.name)===t);
     return {id:'kid'+i,kind:'drawers',title:k.name,total:amt,delta:hadPrev?dlt(amt,kidAmt(D.prev,k.name)):null,color:kc[i%kc.length],
@@ -549,7 +557,7 @@ function panelBody(o){
   const c=calc(D.cur),p=calc(D.prev),b=D.cur;
   if(o.kind==='safe')return `<div class="box"><div class="coins">${'<i></i>'.repeat(12)}</div><b class="n big${canEdit()?' ed':''}" style="font-size:28px"${edAttr(o.row)}>${esc(fmt(o.total))}</b>\n${chip(o.delta,'מהחודש הקודם')}${rest(o.title)?'\n\n'+esc(rest(o.title)):''}</div>`;
   if(o.kind==='drawers'){const dr=o.drawers||o.cat.rows.map(r=>({ref:r,label:r.loc,amt:r.amt,delta:o.pc?dlt(r.amt,findRow(o.pc,r.loc)?.amt):null}));
-    const note=o.cat&&o.cat.cat.includes('הראל')&&o.cat.cat.includes('ילדים')?`<div class="box">קצבת הילדים נכנסת לעו"ש, ומשם יוצאת הוראת קבע של 400 ש"ח בחודש לקופה. ה-400 מתחלקים בין המגירות של הילדים לפי הקצבה של כל אחד. מה שנשאר (הפרש בין ההפקדה לקצבאות, ורווחים והפסדים של הקופה) יושב במגירת "כללי".</div>`:'';
+    const note=o.cat&&o.cat.cat.includes('הראל')&&o.cat.cat.includes('ילדים')?`<div class="box">קצבת הילדים נכנסת לעו"ש, ומשם יוצאת הוראת קבע של 400 ש"ח בחודש לקופה. ה-400 מתחלקים בין המגירות של הילדים לפי הקצבה של כל אחד. מה שנשאר (הפרש בין ההפקדה לקצבאות, ורווחים והפסדים של הקופה) נמצא בשידת קופות הגמל, במגירה "הראל" - אסף.</div>`:'';
     return dr.map((d,i)=>drawerHTML(o.id+':'+i,d,o.total)).join('')+note}
   const pb=D.prev;const prevB=l=>pb?pb.buckets.find(x=>key(x.label)===key(l))?.amt:null;
   if(o.kind==='notours'){
