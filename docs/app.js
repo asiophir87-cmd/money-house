@@ -175,8 +175,8 @@ function buildObjects(){
       drawers:rs.map(x=>({ref:x.row,label:x.row.loc,amt:x.total,delta:x.delta}))})}
     [...zd,...free,...boxes.filter(x=>x.grp===g)].forEach((it,i)=>{const dr=it.kind==='lbox'||it.kind==='lzone',geo=liqGeo(li++,dr);
      o.push({...it,room:'liquid',...geo,type:dr?'dresser':'cabinet',color:mix(ZC[g],i%2?.12:0),short:it.short||shortName(it.title)})})}}
-  o.push({id:'no',room:'split',kind:'notours',title:'כספים לא שלנו',short:'כספים לא שלנו',total:c.notOursT,delta:p&&dlt(c.notOursT,p.notOursT),color:'#d9708e',u:155,v:2190,wu:190,wv:110,h:175,f:'v',type:'dresser'});
-  o.push({id:'ours',room:'split',kind:'ours',title:'כספים שלנו',short:'כספים שלנו',total:c.oursT,delta:p&&dlt(c.oursT,p.oursT),color:'#f0cd4a',u:655,v:2190,wu:190,wv:110,h:175,f:'v',type:'dresser'});
+  o.push({id:'no',room:'split',kind:'notours',title:'כספים לא שלנו',short:'כספים לא שלנו',total:c.notOursT,delta:p&&dlt(c.notOursT,p.notOursT),color:'#d9708e',u:30,v:2025,wu:190,wv:110,h:175,f:'v',type:'dresser'});
+  o.push({id:'ours',room:'split',kind:'ours',title:'כספים שלנו',short:'כספים שלנו',total:c.oursT,delta:p&&dlt(c.oursT,p.oursT),color:'#f0cd4a',u:780,v:2025,wu:190,wv:110,h:175,f:'v',type:'dresser'});
   const lcol=[['קופת גמל','#d9708e'],['חיסכון','#e8873a'],['קופות גמל','#5fae6b'],['קופות השתלמות','#9b6b45'],['קופות פנסיה','#8a3f2c']];
   const lockObj=(cat,id,color)=>{const pc=findCat(D.prev,cat.cat);const t=catSum(cat);return {id,kind:'drawers',title:cat.cat,total:t,delta:pc?dlt(t,catSum(pc)):null,color:color||(lcol.find(([k])=>cat.cat.startsWith(k))||[0,'#8b6cc6'])[1],cat,pc}};
   const pens=x=>x.cat.startsWith('קופות פנסיה')||x.cat.includes('פנסיה')?1:0;
@@ -556,14 +556,15 @@ function build3D(){
   wall3(R,'v',1000,1000,2000,INT,[[1380,1620]],'#efe5d6',-20,false);wall3(R,'u',1000,1000,2000,INT,[[1380,1620]],'#efe5d6',-20,false);
   wall3(R,'v',2000,1000,2000,INT,[[1640,1860]],'#efe5d6',20,false);wall3(R,'u',1000,2000,3000,INT,[],'#efe5d6',-20,false);
   wall3(R,'v',2200,0,1000,110,[KGATE],'#f6d6e0',-20,false);
-  wall3(R,'u',2000,0,1000,INT,[[420,580]],'#efe5d6',20,false);wall3(R,'v',500,2160,2750,95,[],'#f6d6e0',-10,false);
+  wall3(R,'u',2000,0,1000,INT,[[420,580]],'#efe5d6',20,false);
   // wall decor that hides with its wall
   {const f=bx(R,40,1000,250,100,4,100,'#b98d5f');const p=bx(R,48,1004,258,84,2,84,'#e7c9a9');wPic[0].attach.push(f,p)}
   {const w=wWin[0];const a=bx(R,1000,90,190,4,210,160,'#b98d5f'),b=bx(R,1004,100,200,2,190,140,'#cfe8f3');w.attach.push(a,b)}
   // liquid room + split corner
   rug3(R,[270,1270,730,1730],'#fff6dc','#c9a27a');floorText(R,[['היכן נמצאים',.75],['הכספים הנזילים שלי',.75],[fmt(c.liqTotal),1.3]],305,1315,390,370,'#6b4426');plant3(R,960,1960,.8);
-  rug3(R,[40,2060,470,2710],'#fde3ec','#d9708e');rug3(R,[530,2060,960,2710],'#fff3c4','#e0b53a');
-  floorText(R,['כספים','לא שלנו'],90,2350,330,250,'#c2476b');floorText(R,['כספים','שלנו'],580,2350,330,250,'#b38a12');plant3(R,60,2700,.8);plant3(R,940,2700,.8);
+  {const L=c.liqTotal,S=c.notOursT+c.oursT,ok=Math.abs(L-S)<1;
+   rug3(R,[220,2200,780,2690],ok?'#e6f4e2':'#fbe3e1',ok?'#4f9a55':'#c9483f');
+   floorText(R,[[ok?'✓ יש הלימה בין החדרים':'✗ אין הלימה בין החדרים',1],['נזילים '+fmt(L),.7],['ייעוד '+fmt(S),.7],...(ok?[]:[['פער '+fmt(Math.abs(L-S)),.8]])],265,2250,470,390,ok?'#2f7a3a':'#b3261e')}plant3(R,60,2700,.8);plant3(R,940,2700,.8);
   // locked room
   rug3(R,[1420,420,1800,800],'#efe2cf','#c9a27a');floorText(R,[['כספים נעולים',1],[fmt(c.lockTotal),1.3]],1462,480,296,240,'#6b4426');armchair3(R,1890,820);lamp3(R,2140,120);bx(R,1030,860,0,60,120,200,'#9b6b45',{edges:true});
   rug3(R,[1960,KGATE[0]+10,2440,KGATE[1]-10],'#fde3ec','#e98fb0');
@@ -589,8 +590,6 @@ function build3D(){
   if(OPEN){const k=OPEN.id+':'+OPEN.i;if(MOVERS.some(m=>m.key===k))setOpen(OPEN.id,OPEN.i,true);else OPEN=null}
   ghosts3(R);
   // signs and plates
-  {const L=c.liqTotal,S=c.notOursT+c.oursT,ok=Math.abs(L-S)<1;
-   label(`${ok?'✓ יש הלימה בין החדרים':'✗ אין הלימה בין החדרים'}<small>נזילים <span class="n">${esc(fmt(L))}</span> · ייעוד <span class="n">${esc(fmt(S))}</span>${ok?'':` · פער <span class="n">${esc(fmt(Math.abs(L-S)))}</span>`}</small>`,'sign match '+(ok?'good':'bad'),470,2000,160)}
   label('מה הייעוד של הכספים','sign split',500,2715,30);
 
   label('חדר המגמה','sign trend',2300,1900,40);
