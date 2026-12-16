@@ -257,8 +257,10 @@ function bush3(par,u,v,r){ball(par,u,v,r*.7,r,'#4f9a4c');ball(par,u-r*.4,v+r*.2,
 function floorText(par,lines,u,v,w,h,col){
   const S=4,c=document.createElement('canvas');c.width=Math.round(w*S);c.height=Math.round(h*S);const g=c.getContext('2d');
   g.direction='rtl';g.textAlign='center';g.textBaseline='middle';g.fillStyle=col;
-  let fs=c.height/lines.length*.78;g.font=`800 ${fs}px Rubik, Arial`;const mw=Math.max(...lines.map(t=>g.measureText(t).width));if(mw>c.width*.94){fs*=c.width*.94/mw;g.font=`800 ${fs}px Rubik, Arial`}
-  lines.forEach((t,i)=>g.fillText(t,c.width/2,c.height*(i+.5)/lines.length));
+  // a line is text or [text,relative size]; each line gets height in proportion to its size
+  const L=lines.map(t=>Array.isArray(t)?t:[t,1]),tot=L.reduce((a,x)=>a+x[1],0);let fs=c.height/tot*.78;
+  g.font=`800 ${fs}px Rubik, Arial`;const mw=Math.max(...L.map(([t,z])=>g.measureText(t).width*z));if(mw>c.width*.94)fs*=c.width*.94/mw;
+  let y=0;for(const [t,z] of L){const lh=c.height*z/tot;g.font=`800 ${fs*z}px Rubik, Arial`;g.fillText(t,c.width/2,y+lh/2);y+=lh}
   const tx=new THREE.CanvasTexture(c);tx.anisotropy=4;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w*K,h*K),new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false}));
   m.rotation.x=-Math.PI/2;m.position.set((u+w/2)*K,6*K,(v+h/2)*K);m.renderOrder=2;par.add(m);return m}
@@ -567,7 +569,7 @@ function build3D(){
   bx(R,2500,330,0,55,55,55,'#5f9be0',{edges:true});bx(R,2620,420,0,50,50,50,'#e8607a',{edges:true});bx(R,2560,520,0,45,45,45,'#f0cd4a',{edges:true});
   bx(R,2840,330,0,150,280,60,'#f3a7bd',{edges:true});bx(R,2850,340,60,130,260,20,'#fffaf3');bx(R,2855,350,80,120,60,18,'#ffffff');bx(R,2850,470,80,130,130,10,'#7fb4e6');plant3(R,2950,840,.8);
   // hall
-  rug3(R,[1250,1250,1750,1750],'#e9d8bf','#b98d5f');bx(R,1040,1700,0,80,220,90,'#9b6b45',{edges:true});plant3(R,1080,1660,.8);plant3(R,1880,1080,.8);
+  rug3(R,[1250,1250,1750,1750],'#e9d8bf','#b98d5f');floorText(R,[['מרכז הבית',1],[fmt(c.total),1.25],['סך הכל בבית',.6]],1295,1320,410,360,'#6b4426');bx(R,1040,1700,0,80,220,90,'#9b6b45',{edges:true});plant3(R,1080,1660,.8);plant3(R,1880,1080,.8);
   // trend room
   rug3(R,[2420,1350,2900,1760],'#efe2cf','#c9a27a');bx(R,2560,1430,0,220,130,45,'#9b6b45',{edges:true});
   bx(R,2460,1790,16,400,120,55,'#e9e2d6',{edges:true});bx(R,2460,1880,16,400,30,120,'#e9e2d6',{edges:true});bx(R,2460,1790,16,40,120,95,'#e9e2d6',{edges:true});bx(R,2820,1790,16,40,120,95,'#e9e2d6',{edges:true});bx(R,2540,1820,71,90,50,30,'#f2c45a');
@@ -593,7 +595,6 @@ function build3D(){
 
   label(`כספים נעולים · <span class="n">${esc(fmt(c.lockTotal))}</span>`,'sign',1600,60,390);
   label(`פינת הילדים · <span class="n">${esc(fmt(kidsT))}</span>`,'sign kids',2190,(KGATE[0]+KGATE[1])/2,400);
-  label(`מרכז הבית<strong class="n">${esc(fmt(c.total))}</strong>סך הכל בבית`,'sign big',1500,1500,260);
   label('חדר המגמה','sign trend',2300,1900,40);
   for(const o of OBJ)if(o.kind!=='tv'&&!o.roof)label(plateHTML(o),o.kind==='safe'?'plate safe':'plate',o.u+o.wu/2,o.v+o.wv/2,16+o.h+26,o.id);
   label(plateHTML(objById('tv')),'plate',2710,1045,330,'tv');
