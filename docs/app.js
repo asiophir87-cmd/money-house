@@ -206,6 +206,7 @@ function buildObjects(){
     ob.h=ob.type==='dresser'?Math.max(100,need):Math.max(ob.h,need);
     if(ob.type==='dresser'||ob.room==='kids')ob.roof=true;
     if(cols===2){const al=ob.f==='v'?'wu':'wv';const w=Math.max(ob[al],240),dx=(w-ob[al])/2;if(ob.f==='v')ob.u-=dx;else ob.v-=dx;ob[al]=w}}
+  for(const ob of o){const L=layOf('obj',layKey(ob));if(!L)continue;if(L.f&&L.f!==ob.f){const t=ob.wu;ob.wu=ob.wv;ob.wv=t;ob.f=L.f}ob.u=L.u;ob.v=L.v}
   o.push({id:'tv',room:'trend',kind:'tv',title:'מגמת ההון',short:'מגמת ההון',total:L?L.total:c.total,delta:L?L.delta:null,color:'#7fb4e6'});
   OBJ=o;
 }
@@ -254,6 +255,15 @@ function wall3(par,axis,at,a,b,h,doors=[],col='#f5ede0',th=-20,ext=true){
   }
   return out;
 }
+// a rug the person can move, turn and resize (and its text), saved in PREFS.layout.rug[id]
+function rugG(par,id,r,c1,c2,text,tb){const L=layOf('rug',id)||{};
+  const w0=r[2]-r[0],h0=r[3]-r[1],cx=r[0]+w0/2,cv=r[1]+h0/2,s=L.s||1,ts=L.ts||1,u=L.u??cx,v=L.v??cv;
+  const g=new THREE.Group();g.position.set(u*K,0,v*K);g.rotation.y=L.r||0;g.userData.lay={t:'rug',id,u,v,text:!!text};par.add(g);
+  const w=w0*s,h=h0*s;rug3(g,[-w/2,-h/2,w/2,h/2],c1,c2);
+  if(text){const [tu,tv,tw,th]=tb,ox=(tu+tw/2-cx)*s,oy=(tv+th/2-cv)*s,W=tw*s*ts,H=th*s*ts;floorText(g,text[0],ox-W/2,oy-H/2,W,H,text[1])}
+  return g}
+const layOf=(t,id)=>{const m=PREFS.layout&&PREFS.layout[t];return m&&m[id]};
+const layKey=ob=>ob.kind==='safe'&&ob.row?'r:'+key(first(ob.row.loc)):ob.cat&&/^(lk|kg)/.test(ob.id)?'c:'+key(ob.cat.cat):/^kid/.test(ob.id)?'k:'+key(ob.title):ob.id;
 function rug3(par,r,col,col2){bx(par,r[0],r[1],0,r[2]-r[0],r[3]-r[1],2,col,{cast:false});bx(par,r[0]+22,r[1]+22,0,r[2]-r[0]-44,r[3]-r[1]-44,3,col2,{cast:false});bx(par,r[0]+32,r[1]+32,0,r[2]-r[0]-64,r[3]-r[1]-64,4,col,{cast:false})}
 function plant3(par,u,v,s=1){cyl(par,u,v,0,24*s,55*s,'#c98a5a',{r2:30*s*K});ball(par,u,v,95*s,42*s,'#4f9a4c');ball(par,u-20*s,v+10*s,125*s,28*s,'#6cb862');ball(par,u+18*s,v-12*s,130*s,24*s,'#5aa957')}
 function lamp3(par,u,v){cyl(par,u,v,0,26,4,'#6b4a2a');cyl(par,u,v,4,4,240,'#6b4a2a');cyl(par,u,v,226,38,44,'#fff1cc',{r2:20*K,em:0x6b5a2a,cast:false})}
@@ -261,7 +271,7 @@ function armchair3(par,u,v,col='#efe4d2'){bx(par,u,v,16,120,120,50,col,{edges:tr
 function bush3(par,u,v,r){ball(par,u,v,r*.7,r,'#4f9a4c');ball(par,u-r*.4,v+r*.2,r*1.15,r*.62,'#6cb862')}
 
 function floorText(par,lines,u,v,w,h,col){
-  const S=4,c=document.createElement('canvas');c.width=Math.round(w*S);c.height=Math.round(h*S);const g=c.getContext('2d');
+  const S=Math.min(4,2048/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*S);c.height=Math.round(h*S);const g=c.getContext('2d');
   g.direction='rtl';g.textAlign='center';g.textBaseline='middle';g.fillStyle=col;
   // a line is text or [text,relative size]; each line gets height in proportion to its size
   const L=lines.map(t=>Array.isArray(t)?t:[t,1]),tot=L.reduce((a,x)=>a+x[1],0);let fs=c.height/tot*.78;
@@ -321,7 +331,7 @@ function roofText(par,o,f,along,depth,zTop){
   m.position.set((o.u+o.wu/2)*K,(zTop+.6)*K,(o.v+o.wv/2)*K);if(f==='v')m.rotation.x=-Math.PI/2;else m.rotation.set(-Math.PI/2,0,Math.PI/2);
   par.add(m);tag(m,o.id);return m}
 function dresser3(par,o){
-  const {u,v,wu,wv,h,color,type,id}=o;const f=o.f==='v'?'v':'u';const z=16;const g=new THREE.Group();par.add(g);
+  const {u,v,wu,wv,h,color,type,id}=o;const f=o.f==='v'?'v':'u';const z=16;const g=new THREE.Group();g.userData.lay={t:'obj',id};par.add(g);
   for(const [a,b] of [[u+12,v+12],[u+wu-12,v+12],[u+12,v+wv-12],[u+wu-12,v+wv-12]])tag(cyl(g,a,b,0,4,z,'#4a3322'),id);
   const along=f==='v'?wu:wv,depth=f==='v'?wv:wu,a0=f==='v'?u:v,faceAt=f==='v'?v+wv:u+wu;
   const N=f==='v'?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0);
@@ -561,18 +571,18 @@ function build3D(){
   {const f=bx(R,40,1000,250,100,4,100,'#b98d5f');const p=bx(R,48,1004,258,84,2,84,'#e7c9a9');wPic[0].attach.push(f,p)}
   {const w=wWin[0];const a=bx(R,1000,90,190,4,210,160,'#b98d5f'),b=bx(R,1004,100,200,2,190,140,'#cfe8f3');w.attach.push(a,b)}
   // liquid room + split corner
-  rug3(R,[270,1270,730,1730],'#fff6dc','#c9a27a');floorText(R,[['היכן נמצאים',.75],['הכספים הנזילים שלי',.75],[fmt(c.liqTotal),1.3]],305,1315,390,370,'#6b4426');plant3(R,960,1960,.8);
-  rug3(R,[220,2200,780,2690],'#fde3ec','#d9708e');floorText(R,[['חדר ייעוד הכספים',.85],['לאן הכספים מנותבים',.7],[fmt(c.notOursT+c.oursT),1.3]],265,2250,470,390,'#b0456c');plant3(R,60,2700,.8);plant3(R,940,2700,.8);
+  rugG(R,'liquid',[270,1270,730,1730],'#fff6dc','#c9a27a',[[['היכן נמצאים',.75],['הכספים הנזילים שלי',.75],[fmt(c.liqTotal),1.3]],'#6b4426'],[305,1315,390,370]);plant3(R,960,1960,.8);
+  rugG(R,'split',[220,2200,780,2690],'#fde3ec','#d9708e',[[['חדר ייעוד הכספים',.85],['לאן הכספים מנותבים',.7],[fmt(c.notOursT+c.oursT),1.3]],'#b0456c'],[265,2250,470,390]);plant3(R,60,2700,.8);plant3(R,940,2700,.8);
   // locked room
-  rug3(R,[1230,230,1960,800],'#efe2cf','#c9a27a');floorText(R,[['חדר הכספים הנעולים',1],[fmt(c.lockTotal),1.5]],1275,280,640,470,'#6b4426');armchair3(R,1890,820);lamp3(R,2140,120);bx(R,1030,860,0,60,120,200,'#9b6b45',{edges:true});
-  rug3(R,[1960,KGATE[0]+10,2440,KGATE[1]-10],'#fde3ec','#e98fb0');
-  rug3(R,[2420,250,2810,650],'#fde3ec','#e98fb0');floorText(R,['פינת הילדים'],2460,390,310,120,'#b0456c');
+  rugG(R,'locked',[1230,230,1960,800],'#efe2cf','#c9a27a',[[['חדר הכספים הנעולים',1],[fmt(c.lockTotal),1.5]],'#6b4426'],[1275,280,640,470]);armchair3(R,1890,820);lamp3(R,2140,120);bx(R,1030,860,0,60,120,200,'#9b6b45',{edges:true});
+  rugG(R,'gate',[1960,KGATE[0]+10,2440,KGATE[1]-10],'#fde3ec','#e98fb0');
+  rugG(R,'kids',[2420,250,2810,650],'#fde3ec','#e98fb0',[['פינת הילדים'],'#b0456c'],[2460,390,310,120]);
   bx(R,2174,KGATE[0]-30,0,26,30,360,'#e98fb0',{edges:true});bx(R,2174,KGATE[1],0,26,30,360,'#6fb6e0',{edges:true});bx(R,2166,KGATE[0]-40,360,42,KGATE[1]-KGATE[0]+80,26,'#f6d55c',{edges:true});
   bx(R,2840,330,0,150,280,60,'#f3a7bd',{edges:true});bx(R,2850,340,60,130,260,20,'#fffaf3');bx(R,2855,350,80,120,60,18,'#ffffff');bx(R,2850,470,80,130,130,10,'#7fb4e6');plant3(R,2950,840,.8);
   // hall
-  rug3(R,[1250,1250,1750,1750],'#e9d8bf','#b98d5f');floorText(R,[['מרכז הבית',1],[fmt(c.total),1.25],['סך הכל בבית',.6]],1295,1320,410,360,'#6b4426');bx(R,1040,1700,0,80,220,90,'#9b6b45',{edges:true});plant3(R,1080,1660,.8);plant3(R,1880,1080,.8);
+  rugG(R,'hall',[1250,1250,1750,1750],'#e9d8bf','#b98d5f',[[['מרכז הבית',1],[fmt(c.total),1.25],['סך הכל בבית',.6]],'#6b4426'],[1295,1320,410,360]);bx(R,1040,1700,0,80,220,90,'#9b6b45',{edges:true});plant3(R,1080,1660,.8);plant3(R,1880,1080,.8);
   // trend room
-  rug3(R,[2420,1350,2900,1760],'#efe2cf','#c9a27a');bx(R,2560,1430,0,220,130,45,'#9b6b45',{edges:true});
+  rugG(R,'trend',[2420,1350,2900,1760],'#efe2cf','#c9a27a');bx(R,2560,1430,0,220,130,45,'#9b6b45',{edges:true});
   bx(R,2460,1790,16,400,120,55,'#e9e2d6',{edges:true});bx(R,2460,1880,16,400,30,120,'#e9e2d6',{edges:true});bx(R,2460,1790,16,40,120,95,'#e9e2d6',{edges:true});bx(R,2820,1790,16,40,120,95,'#e9e2d6',{edges:true});bx(R,2540,1820,71,90,50,30,'#f2c45a');
   plant3(R,2940,1090,.9);lamp3(R,2070,1090);bx(R,2060,1300,0,90,180,110,'#9b6b45',{edges:true});bx(R,2075,1360,110,40,60,50,'#2a2a2e');
   bx(R,2530,1020,0,360,70,60,'#9b6b45',{edges:true,id:'tv'});bx(R,2700,1050,60,20,20,30,'#2a2a2e',{id:'tv'});
@@ -587,6 +597,7 @@ function build3D(){
   for(const o of OBJ)if(o.kind!=='tv')dresser3(R,o);
   if(OPEN){const k=OPEN.id+':'+OPEN.i;if(MOVERS.some(m=>m.key===k))setOpen(OPEN.id,OPEN.i,true);else OPEN=null}
   ghosts3(R);
+  if(LAY){LAYHL=null;layHilite()}
   // signs and plates
   {const L=c.liqTotal,S=c.notOursT+c.oursT,ok=Math.abs(L-S)<1;
    label(`${ok?'✓ יש הלימה בין החדרים':'✗ אין הלימה בין החדרים'}<small>נזילים <span class="n">${esc(fmt(L))}</span> · ייעוד <span class="n">${esc(fmt(S))}</span>${ok?'':` · פער <span class="n">${esc(fmt(Math.abs(L-S)))}</span>`}</small>`,'sign match '+(ok?'good':'bad'),470,2000,160)}
@@ -614,8 +625,46 @@ function goRoom(k){if(!R3)return;
 function orbitBy(dTheta,dMul=1){const {camera,controls}=R3;const s=new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));s.theta+=dTheta;s.radius=Math.max(controls.minDistance,Math.min(controls.maxDistance,s.radius*dMul));flyTo(controls.target.clone(),controls.target.clone().add(new THREE.Vector3().setFromSpherical(s)),600)}
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
 function pick(e){const r=R3.renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,R3.camera);return ray.intersectObjects(R3.root.children,true).filter(h=>!h.object.isLine)}
+// ---- arranging the house: move, turn and resize rugs; move and turn furniture ----
+let LAY=null,LAYHL=null;
+function layGroup(sel){let g=null;if(sel&&R3)R3.root.traverse(o=>{const l=o.userData.lay;if(l&&l.t===sel.t&&l.id===sel.id)g=o});return g}
+function layHilite(){if(LAYHL){LAYHL.parent&&LAYHL.parent.remove(LAYHL);LAYHL=null}const g=LAY&&LAY.sel&&layGroup(LAY.sel);if(g){const bb=new THREE.Box3().setFromObject(g),sz=bb.getSize(new THREE.Vector3()),c=bb.getCenter(new THREE.Vector3());sz.y=Math.max(sz.y,.15);
+    const geo=new THREE.BoxGeometry(sz.x+.12,sz.y+.08,sz.z+.12);LAYHL=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x22c55e,transparent:true,opacity:.28,depthWrite:false}));
+    LAYHL.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x15803d})));LAYHL.position.copy(c);LAYHL.userData.c0=c.clone();LAYHL.renderOrder=9;R3.root.add(LAYHL)}dirty=true}
+function layBar(){const s=LAY&&LAY.sel;let t,btn='';
+  if(!s)t='מצב סידור · לחץ/י על שטיח או רהיט כדי לבחור אותו';
+  else if(s.t==='rug'){const g=layGroup(s);t='גרירה מזיזה את השטיח';btn=`<button data-ly="rl">↺ סיבוב</button><button data-ly="rr">↻ סיבוב</button><button data-ly="s-">שטיח −</button><button data-ly="s+">שטיח +</button>${g&&g.userData.lay.text?'<button data-ly="t-">כיתוב −</button><button data-ly="t+">כיתוב +</button>':''}<button data-ly="reset">איפוס</button>`}
+  else{const o=objById(s.id);t=(o?first(o.title)+' · ':'')+'גרירה מזיזה את הרהיט';btn='<button data-ly="turn">↻ סיבוב</button><button data-ly="reset">איפוס</button>'}
+  $('layTxt').textContent=t;$('layBtns').innerHTML=btn+'<button data-ly="done" class="ldone">סיום</button>'}
+function enterLay(){if(!canEdit()){toast('אי אפשר לערוך כרגע');return}if(LAY)return;closeCardNow();LAY={sel:null};navPush({t:'lay'});$('layBar').hidden=false;$('addFab').classList.add('lay');layBar();$('hint').style.opacity=0}
+function exitLayUI(){LAY=null;layHilite();$('layBar').hidden=true;$('addFab').classList.remove('lay')}
+function exitLay(){const t=navTop();if(t&&t.t==='lay')history.back();else exitLayUI()}
+function laySave(rebuildObjs){saveMeta();if(rebuildObjs)rebuildAll();else build3D();layHilite();layBar()}
+function layAct(a){if(!LAY)return;if(a==='done'){exitLay();return}const s=LAY.sel;if(!s)return;const P=PREFS.layout||(PREFS.layout={rug:{},obj:{}});P.rug=P.rug||{};P.obj=P.obj||{};
+  if(s.t==='rug'){const g=layGroup(s);if(!g)return;const L=P.rug[s.id]||(P.rug[s.id]={});const st=Math.PI/12;
+    if(a==='reset')delete P.rug[s.id];else if(a==='rl')L.r=(L.r||0)+st;else if(a==='rr')L.r=(L.r||0)-st;
+    else if(a==='s+'||a==='s-')L.s=Math.min(3,Math.max(.4,(L.s||1)*(a==='s+'?1.1:1/1.1)));else if(a==='t+'||a==='t-')L.ts=Math.min(2.5,Math.max(.3,(L.ts||1)*(a==='t+'?1.12:1/1.12)));
+    laySave(false)}
+  else{const ob=objById(s.id);if(!ob)return;const k=layKey(ob);
+    if(a==='reset')delete P.obj[k];else if(a==='turn'){const nf=ob.f==='v'?'u':'v';const cu=ob.u+ob.wu/2,cv=ob.v+ob.wv/2;P.obj[k]={u:Math.round(cu-ob.wv/2),v:Math.round(cv-ob.wu/2),f:nf}}
+    laySave(true)}}
+function layHit(e){const r=R3.renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,R3.camera);
+  for(const h of ray.intersectObjects(R3.root.children,true)){if(h.object.isLine)continue;if(LAYHL&&(h.object===LAYHL||h.object.parent===LAYHL))continue;let o=h.object;while(o&&!o.userData.lay)o=o.parent;if(o&&!(o.userData.lay.t==='obj'&&o.userData.lay.id==='tv'))return o}return null}
+const FLOOR=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+function floorAt(e){const r=R3.renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,R3.camera);const p=new THREE.Vector3();return ray.ray.intersectPlane(FLOOR,p)?p:null}
+function bindLay(el){let drag=null;
+  el.parentElement.addEventListener('pointerdown',e=>{if(!LAY||e.target!==el||!e.isPrimary)return;const g=layHit(e);if(!g)return;
+    e.stopPropagation();e.preventDefault();const l=g.userData.lay;LAY.sel={t:l.t,id:l.id};layHilite();layBar();
+    const p=floorAt(e);if(!p)return;drag={g,p0:p,g0:g.position.clone(),id:e.pointerId,moved:false,x:e.clientX,y:e.clientY};R3.controls.enabled=false},true);
+  addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4)return;drag.moved=true;const p=floorAt(e);if(!p)return;
+    drag.g.position.set(drag.g0.x+p.x-drag.p0.x,drag.g0.y,drag.g0.z+p.z-drag.p0.z);if(LAYHL)LAYHL.position.set(LAYHL.userData.c0.x+p.x-drag.p0.x,LAYHL.userData.c0.y,LAYHL.userData.c0.z+p.z-drag.p0.z);dirty=true});
+  const end=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;R3.controls.enabled=true;if(!d.moved)return;
+    const du=Math.round((d.g.position.x-d.g0.x)/K),dv=Math.round((d.g.position.z-d.g0.z)/K);const l=d.g.userData.lay,P=PREFS.layout;P.rug=P.rug||{};P.obj=P.obj||{};
+    if(l.t==='rug'){const L=P.rug[l.id]||(P.rug[l.id]={});L.u=l.u+du;L.v=l.v+dv;laySave(false)}
+    else{const ob=objById(l.id);if(!ob)return;P.obj[layKey(ob)]={u:ob.u+du,v:ob.v+dv,f:ob.f};laySave(true)}};
+  addEventListener('pointerup',end);addEventListener('pointercancel',end)}
 function bindInput(){
-  const el=R3.renderer.domElement,{controls}=R3;let down=null;
+  const el=R3.renderer.domElement,{controls}=R3;let down=null;bindLay(el);
   controls.addEventListener('start',()=>{fly=null;$('hint').style.opacity=0});controls.addEventListener('change',()=>dirty=true);
   // two-finger twist turns the house around its centre (pinch zoom and two-finger move stay with OrbitControls)
   const tp=new Map();let twA=null,twAcc=0,twOn=false;const Y=new THREE.Vector3(0,1,0);
@@ -632,7 +681,7 @@ function bindInput(){
   if(matchMedia('(pointer:coarse)').matches)$('hint').textContent='אצבע אחת מזיזה · צביטה לזום · סיבוב בשתי אצבעות מסובב את הבית · לחיצה על מגירה פותחת אותה';
   else $('hint').textContent='גרירה מזיזה · גרירה בכפתור ימני מסובבת · גלגלת לזום · לחיצה על מגירה פותחת אותה';
   el.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now(),n:(down&&down.n)||0}});
-  el.addEventListener('pointerup',e=>{if(!down)return;const mv=Math.hypot(e.clientX-down.x,e.clientY-down.y),dt=performance.now()-down.t;down=null;if(mv>7||dt>600)return;
+  el.addEventListener('pointerup',e=>{if(!down||LAY)return;const mv=Math.hypot(e.clientX-down.x,e.clientY-down.y),dt=performance.now()-down.t;down=null;if(mv>7||dt>600)return;
     const hits=pick(e);
     if(PLACE){const g=hits.find(x=>x.object.userData.ghost);if(g){chooseGhost(g.object.userData.ghost);return}
       if(PLACE.kind==='drawer'){const hh=hits.find(x=>{let o=x.object;while(o&&!o.userData.obj)o=o.parent;return !!o});if(hh){let o=hh.object;while(!o.userData.obj)o=o.parent;if(addTargets().some(t=>t.id===o.userData.obj)){chooseGhost('drw:'+o.userData.obj);return}}}
@@ -722,7 +771,7 @@ function openPanel(o,anim=true){
 const NAV=[];const navTop=()=>NAV[NAV.length-1];
 function navPush(e){NAV.push(e);try{history.pushState({n:NAV.length},'')}catch(_){}}
 function camPose(){if(!R3)return null;return {t:R3.controls.target.clone(),p:R3.camera.position.clone()}}
-function navUndo(e){if(e.t==='place')exitPlaceUI();else if(e.t==='dlg')closeAddUI();else if(e.t==='drawer')setOpen(null);else if(e.t==='panel')closePanelUI();else if(e.t==='editor')closeEditorUI();else if(e.t==='room'&&e.pose)flyTo(e.pose.t,e.pose.p)}
+function navUndo(e){if(e.t==='lay')exitLayUI();else if(e.t==='place')exitPlaceUI();else if(e.t==='dlg')closeAddUI();else if(e.t==='drawer')setOpen(null);else if(e.t==='panel')closePanelUI();else if(e.t==='editor')closeEditorUI();else if(e.t==='room'&&e.pose)flyTo(e.pose.t,e.pose.p)}
 addEventListener('popstate',ev=>{const n=(ev.state&&ev.state.n)||0;while(NAV.length>n)navUndo(NAV.pop())});
 function closePanel(){const t=navTop();if(t&&t.t==='panel'&&panelObj)history.back();else closePanelUI()}
 function closeEditor(){const t=navTop();if(t&&t.t==='editor'&&edOpen)history.back();else closeEditorUI()}
@@ -778,7 +827,7 @@ function queueSave(id,data){
 }
 const saveCur=()=>{const b=STATE.months[viewIdx];if(b)queueSave(b.id,monthDoc(b))};
 let CHANGES=[],SHEETAT=0,SHEETDOC=null;
-let PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{}};
+let PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{},layout:{rug:{},obj:{}}};
 const saveMeta=()=>queueSave('meta',{type:'meta',v:1,history:clone(STATE.history||[]),changes:clone(CHANGES),sheetAt:SHEETAT,prefs:clone(PREFS)});
 /* called by the updater in index.html before reloading into a new version: commit whatever is being typed and wait for saves */
 window.__beforeUpdate=async()=>{
@@ -806,7 +855,7 @@ function applySnapshot(qs){
   for(const d of qs.docs){const x=d.data()||{};if(x.type==='meta')meta=x;else if(x.type==='month')months.push(normBlock({...x,id:d.id}));else if(x.type==='sheet')SHEETDOC=x}
   STATE={months,history:meta&&Array.isArray(meta.history)?clone(meta.history):[]};
   CHANGES=meta&&Array.isArray(meta.changes)?clone(meta.changes):[];SHEETAT=meta&&+meta.sheetAt||0;
-  PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{},...(meta&&meta.prefs?clone(meta.prefs):{})};
+  PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{},layout:{rug:{},obj:{}},...(meta&&meta.prefs?clone(meta.prefs):{})};
 }
 
 /* ---------- editor ---------- */
@@ -1036,7 +1085,8 @@ function renderDock(){
   status(MODE==='live'?'הנתונים שלך · '+D.cur.month:MODE==='local'?'מקומי · '+D.cur.month:'הדגמה · נתונים לדוגמה',MODE==='demo'?'warn':'ok');
 }
 $('addBtn').addEventListener('click',()=>{const m=$('addMenu');m.hidden=!m.hidden;$('addBtn').setAttribute('aria-expanded',String(!m.hidden))});
-$('addMenu').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(b)setPlace(b.dataset.add)});
+$('addMenu').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;if(b.dataset.add==='layout'){closeAddMenu();enterLay()}else setPlace(b.dataset.add)});
+$('layBar').addEventListener('click',e=>{const b=e.target.closest('[data-ly]');if(b)layAct(b.dataset.ly)});
 $('placeBar').addEventListener('click',e=>{if(e.target.closest('[data-pb=cancel]'))cancelPlace()});
 document.addEventListener('pointerdown',e=>{if(!$('addMenu').hidden&&!e.target.closest('#addFab'))closeAddMenu()});
 $('dock').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){const pose=camPose();const t=navTop();if(t&&t.t==='panel'&&panelObj){closePanelUI();NAV[NAV.length-1]={t:'room',pose}}else navPush({t:'room',pose});goRoom(b.dataset.go)}});
@@ -1096,7 +1146,7 @@ function listen(col){
   };
   unsub=col.onSnapshot(qs=>onQs(qs),err=>{clearTimeout(slow);showWelcome('error','אין גישה לנתונים ('+(err&&err.code||'שגיאה')+'). נסו להתנתק ולהתחבר שוב.')});
 }
-function stopListening(){if(unsub)unsub();unsub=null;COL=null;pending.clear();CHANGES=[];SHEETAT=0;PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{}};todoOpen=false;renderTodo();STATE={months:[],history:[]};viewIdx=-1;closePanelUI();if(edOpen)closeEditorUI();NAV.length=0;rebuildAll()}
+function stopListening(){if(unsub)unsub();unsub=null;COL=null;pending.clear();CHANGES=[];SHEETAT=0;PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{},layout:{rug:{},obj:{}}};todoOpen=false;renderTodo();STATE={months:[],history:[]};viewIdx=-1;closePanelUI();if(edOpen)closeEditorUI();NAV.length=0;rebuildAll()}
 async function signIn(){
   const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
   try{await firebase.auth().signInWithPopup(p)}
