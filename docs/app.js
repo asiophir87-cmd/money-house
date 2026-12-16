@@ -130,9 +130,10 @@ const SPLITR=[0,2000,1000,2750],KGATE=[400,620];
 const ZR={bank:[60,1040,480,1380],cash:[510,1040,730,1380],apps:[740,1040,980,1380],inv:[40,1400,440,1980]};
 const ZN=[['bank','בנקים','#e3effa','#5b93cc'],['inv','השקעות','#e6f4e0','#5aa86a'],['cash','מזומנים','#fff4d2','#e0b53a'],['apps','אפליקציות תשלומים','#f1e6fa','#9a6fcf']];
 const ZC={bank:'#5b93cc',inv:'#5aa86a',cash:'#e0b53a',apps:'#9a6fcf'};
-const LSLOT={bank:[{f:'v',at:165,wall:1000},{f:'v',at:375,wall:1000}],cash:[{f:'v',at:620,wall:1000}],apps:[{f:'v',at:858,wall:1000}],inv:[{f:'u',at:1495,wall:0},{f:'u',at:1685,wall:0},{f:'u',at:1875,wall:0}]};
-function liqGeo(g,i,dr){const sl=LSLOT[g][i];const w=dr?190:170,d=dr?110:105,h=150;if(sl)return place(sl,w,d,h);
-  const z=ZR[g],k=i-LSLOT[g].length;return g==='inv'?{u:z[0]+170+(k%2)*200,v:z[1]+30+Math.floor(k/2)*170,wu:w,wv:d,h,f:'v'}:{u:z[0]+15+(k%2)*(w+15),v:z[1]+200+Math.floor(k/2)*150,wu:w,wv:d,h,f:'v'}}
+// liquid room: one row along the back wall, then the left wall, then a row at the front
+const LSLOT=[{f:'v',at:125,wall:1000},{f:'v',at:330,wall:1000},{f:'v',at:535,wall:1000},{f:'v',at:740,wall:1000},{f:'u',at:1330,wall:0},{f:'u',at:1540,wall:0},{f:'u',at:1750,wall:0}];
+function liqGeo(i,dr){const w=dr?190:170,d=dr?110:105,h=150,sl=LSLOT[i];if(sl)return place(sl,w,d,h);
+  const k=i-LSLOT.length;return {u:300+(k%3)*210-w/2,v:1790+Math.floor(k/3)*0,wu:w,wv:d,h,f:'v'}}
 const LKSLOTS=[{f:'v',at:1230,wall:0},{f:'v',at:1490,wall:0},{f:'v',at:1740,wall:0},{f:'v',at:1990,wall:0},{f:'u',at:420,wall:1000},{f:'u',at:680,wall:1000}];
 let LKFREE=[];
 function lockSlots(cats){const taken=LKSLOTS.map(()=>false),res=new Array(cats.length);
@@ -168,11 +169,11 @@ function buildObjects(){
      return {id:'lb'+bk,kind:'lbox',bk,title:bx_.name,short:bx_.name,grp:ZR[bx_.zone]?bx_.zone:'inv',total:sum(rs.map(x=>x.total)),delta:rs.some(x=>x.delta==null)?null:sum(rs.map(x=>x.delta)),
        drawers:rs.map(x=>({ref:x.row,label:x.row.loc,amt:x.total,delta:x.delta}))}}).filter(x=>x.drawers.length);
    const ZD={bank:'בנקים',inv:'השקעות'},solo=x=>!!PREFS.lsolo[key(x.row.loc)];
-   for(const g of ['bank','cash','apps','inv']){let free=rows.filter(x=>x.grp===g&&!boxOf(x.row));const zd=[];
+   let li=0;for(const g of ['inv','bank','cash','apps']){let free=rows.filter(x=>x.grp===g&&!boxOf(x.row));const zd=[];
     // banks and investments: their rows are drawers of one dresser named after the zone (rows added as a separate cabinet stay cabinets)
     if(ZD[g]){const rs=free.filter(x=>!solo(x));free=free.filter(solo);if(rs.length)zd.push({id:'lz'+g,kind:'lzone',title:ZD[g],short:ZD[g],grp:g,total:sum(rs.map(x=>x.total)),delta:rs.some(x=>x.delta==null)?null:sum(rs.map(x=>x.delta)),
       drawers:rs.map(x=>({ref:x.row,label:x.row.loc,amt:x.total,delta:x.delta}))})}
-    [...zd,...free,...boxes.filter(x=>x.grp===g)].forEach((it,i)=>{const dr=it.kind==='lbox'||it.kind==='lzone',geo=liqGeo(g,i,dr);
+    [...zd,...free,...boxes.filter(x=>x.grp===g)].forEach((it,i)=>{const dr=it.kind==='lbox'||it.kind==='lzone',geo=liqGeo(li++,dr);
      o.push({...it,room:'liquid',...geo,type:dr?'dresser':'cabinet',color:mix(ZC[g],i%2?.12:0),short:it.short||shortName(it.title)})})}}
   o.push({id:'no',room:'split',kind:'notours',title:'כספים לא שלנו',short:'כספים לא שלנו',total:c.notOursT,delta:p&&dlt(c.notOursT,p.notOursT),color:'#d9708e',u:155,v:2190,wu:190,wv:110,h:175,f:'v',type:'dresser'});
   o.push({id:'ours',room:'split',kind:'ours',title:'כספים שלנו',short:'כספים שלנו',total:c.oursT,delta:p&&dlt(c.oursT,p.oursT),color:'#f0cd4a',u:655,v:2190,wu:190,wv:110,h:175,f:'v',type:'dresser'});
@@ -290,7 +291,7 @@ function ghosts3(R){
   const gh=(geo,k,txt,z0=16)=>{const m=bx(R,geo.u,geo.v,z0,geo.wu,geo.wv,geo.h,'#2e9b4f',{mats:GHOST_M,edges:true,cast:false});m.userData.ghost=k;GHOSTS.push(m);
     const el=label(txt,'ghostlbl',geo.u+geo.wu/2,geo.v+geo.wv/2,z0+geo.h+30);el.firstChild.dataset.ghost=k;el.firstChild.setAttribute('role','button');el.firstChild.tabIndex=0};
   if(PLACE.kind!=='drawer'){const cab=PLACE.kind==='cab';
-    for(const [g,t] of ZN){const n=OBJ.filter(o=>o.room==='liquid'&&o.grp===g).length;gh(liqGeo(g,n),'z:'+g,'➕ '+t)}
+    {let n=OBJ.filter(o=>o.room==='liquid').length;for(const [g,t] of ZN)gh(liqGeo(n++),'z:'+g,'➕ '+t)}
     const fr=LKFREE.map(i=>[place(LKSLOTS[i],cab?170:180,cab?105:110,cab?150:160),'l:'+i]);if(!fr.length)fr.push([{...spare(CELLS.locked,0),wu:180,wv:110,h:160},'l:x']);for(const [g,k] of fr)gh(g,k,'➕ חדר הנעולים')}
   else for(const o of addTargets())gh({u:o.u-10,v:o.v-10,wu:o.wu+20,wv:o.wv+20,h:o.h+24},'drw:'+o.id,'➕ הוספת מגירה',4);
 }
@@ -560,7 +561,7 @@ function build3D(){
   {const f=bx(R,40,1000,250,100,4,100,'#b98d5f');const p=bx(R,48,1004,258,84,2,84,'#e7c9a9');wPic[0].attach.push(f,p)}
   {const w=wWin[0];const a=bx(R,1000,90,190,4,210,160,'#b98d5f'),b=bx(R,1004,100,200,2,190,140,'#cfe8f3');w.attach.push(a,b)}
   // liquid room + split corner
-  rug3(R,[490,1440,950,1930],'#fff6dc','#c9a27a');floorText(R,[['היכן נמצאים',.75],['הכספים הנזילים שלי',.75],[fmt(c.liqTotal),1.3]],525,1500,390,370,'#6b4426');plant3(R,960,1960,.8);
+  rug3(R,[270,1270,730,1730],'#fff6dc','#c9a27a');floorText(R,[['היכן נמצאים',.75],['הכספים הנזילים שלי',.75],[fmt(c.liqTotal),1.3]],305,1315,390,370,'#6b4426');plant3(R,960,1960,.8);
   rug3(R,[40,2060,470,2710],'#fde3ec','#d9708e');rug3(R,[530,2060,960,2710],'#fff3c4','#e0b53a');
   floorText(R,['כספים','לא שלנו'],90,2350,330,250,'#c2476b');floorText(R,['כספים','שלנו'],580,2350,330,250,'#b38a12');plant3(R,60,2700,.8);plant3(R,940,2700,.8);
   // locked room
