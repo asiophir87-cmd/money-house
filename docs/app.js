@@ -179,7 +179,7 @@ function buildObjects(){
   for(const ob of o){ob.dl=drawersOf(ob,c,p);const n=ob.dl.length;if(!n||ob.type==='cabinet')continue;
     const cols=ob.type==='dresser'&&n>4?2:1,rows=Math.ceil(n/cols),need=rows*DH+16;ob.cols=cols;ob.rows=rows;
     ob.h=ob.type==='dresser'?Math.max(100,need):Math.max(ob.h,need);
-    if(ob.type==='dresser')ob.roof=true;
+    if(ob.type==='dresser'||ob.room==='kids')ob.roof=true;
     if(cols===2){const al=ob.f==='v'?'wu':'wv';const w=Math.max(ob[al],240),dx=(w-ob[al])/2;if(ob.f==='v')ob.u-=dx;else ob.v-=dx;ob[al]=w}}
   o.push({id:'tv',room:'trend',kind:'tv',title:'מגמת ההון',short:'מגמת ההון',total:L?L.total:c.total,delta:L?L.delta:null,color:'#7fb4e6'});
   OBJ=o;
