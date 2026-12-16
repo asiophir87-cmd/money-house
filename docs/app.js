@@ -635,12 +635,12 @@ function layBar(){const s=LAY&&LAY.sel;let t,btn='';
   if(!s)t='מצב סידור · לחץ/י על שטיח או רהיט כדי לבחור אותו';
   else if(s.t==='rug'){const g=layGroup(s);t='גרירה מזיזה את השטיח';btn=`<button data-ly="rl">↺ סיבוב</button><button data-ly="rr">↻ סיבוב</button><button data-ly="s-">שטיח −</button><button data-ly="s+">שטיח +</button>${g&&g.userData.lay.text?'<button data-ly="t-">כיתוב −</button><button data-ly="t+">כיתוב +</button>':''}<button data-ly="reset">איפוס</button>`}
   else{const o=objById(s.id);t=(o?first(o.title)+' · ':'')+'גרירה מזיזה את הרהיט';btn='<button data-ly="turn">↻ סיבוב</button><button data-ly="reset">איפוס</button>'}
-  $('layTxt').textContent=t;$('layBtns').innerHTML=btn+'<button data-ly="done" class="ldone">סיום</button>'}
+  $('layTxt').textContent=t;$('layBtns').innerHTML=btn+(s?'<button data-ly="desel" class="ldesel">✓ בטל סימון</button>':'')+'<button data-ly="done" class="ldone">יציאה מסידור</button>'}
 function enterLay(){if(!canEdit()){toast('אי אפשר לערוך כרגע');return}if(LAY)return;closeCardNow();LAY={sel:null};navPush({t:'lay'});$('layBar').hidden=false;$('addFab').classList.add('lay');layBar();$('hint').style.opacity=0}
 function exitLayUI(){LAY=null;layHilite();$('layBar').hidden=true;$('addFab').classList.remove('lay')}
 function exitLay(){const t=navTop();if(t&&t.t==='lay')history.back();else exitLayUI()}
 function laySave(rebuildObjs){saveMeta();if(rebuildObjs)rebuildAll();else build3D();layHilite();layBar()}
-function layAct(a){if(!LAY)return;if(a==='done'){exitLay();return}const s=LAY.sel;if(!s)return;const P=PREFS.layout||(PREFS.layout={rug:{},obj:{}});P.rug=P.rug||{};P.obj=P.obj||{};
+function layAct(a){if(!LAY)return;if(a==='done'){exitLay();return}if(a==='desel'){LAY.sel=null;layHilite();layBar();return}const s=LAY.sel;if(!s)return;const P=PREFS.layout||(PREFS.layout={rug:{},obj:{}});P.rug=P.rug||{};P.obj=P.obj||{};
   if(s.t==='rug'){const g=layGroup(s);if(!g)return;const L=P.rug[s.id]||(P.rug[s.id]={});const st=Math.PI/12;
     if(a==='reset')delete P.rug[s.id];else if(a==='rl')L.r=(L.r||0)+st;else if(a==='rr')L.r=(L.r||0)-st;
     else if(a==='s+'||a==='s-')L.s=Math.min(3,Math.max(.4,(L.s||1)*(a==='s+'?1.1:1/1.1)));else if(a==='t+'||a==='t-')L.ts=Math.min(2.5,Math.max(.3,(L.ts||1)*(a==='t+'?1.12:1/1.12)));
@@ -681,7 +681,7 @@ function bindInput(){
   if(matchMedia('(pointer:coarse)').matches)$('hint').textContent='אצבע אחת מזיזה · צביטה לזום · סיבוב בשתי אצבעות מסובב את הבית · לחיצה על מגירה פותחת אותה';
   else $('hint').textContent='גרירה מזיזה · גרירה בכפתור ימני מסובבת · גלגלת לזום · לחיצה על מגירה פותחת אותה';
   el.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now(),n:(down&&down.n)||0}});
-  el.addEventListener('pointerup',e=>{if(!down||LAY)return;const mv=Math.hypot(e.clientX-down.x,e.clientY-down.y),dt=performance.now()-down.t;down=null;if(mv>7||dt>600)return;
+  el.addEventListener('pointerup',e=>{if(!down)return;const mv=Math.hypot(e.clientX-down.x,e.clientY-down.y),dt=performance.now()-down.t;down=null;if(LAY){if(mv<=7&&dt<=600&&LAY.sel){LAY.sel=null;layHilite();layBar()}return}if(mv>7||dt>600)return;
     const hits=pick(e);
     if(PLACE){const g=hits.find(x=>x.object.userData.ghost);if(g){chooseGhost(g.object.userData.ghost);return}
       if(PLACE.kind==='drawer'){const hh=hits.find(x=>{let o=x.object;while(o&&!o.userData.obj)o=o.parent;return !!o});if(hh){let o=hh.object;while(!o.userData.obj)o=o.parent;if(addTargets().some(t=>t.id===o.userData.obj)){chooseGhost('drw:'+o.userData.obj);return}}}
