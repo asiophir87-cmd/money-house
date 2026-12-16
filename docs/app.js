@@ -206,7 +206,7 @@ function buildObjects(){
     ob.h=ob.type==='dresser'?Math.max(100,need):Math.max(ob.h,need);
     if(ob.type==='dresser'||ob.room==='kids')ob.roof=true;
     if(cols===2){const al=ob.f==='v'?'wu':'wv';const w=Math.max(ob[al],240),dx=(w-ob[al])/2;if(ob.f==='v')ob.u-=dx;else ob.v-=dx;ob[al]=w}}
-  for(const ob of o){const L=layOf('obj',layKey(ob));if(!L)continue;if(L.f&&L.f!==ob.f){const t=ob.wu;ob.wu=ob.wv;ob.wv=t;ob.f=L.f}ob.u=L.u;ob.v=L.v}
+  for(const ob of o){const L=layOf('obj',layKey(ob));if(!L)continue;if(L.f&&L.f!==ob.f){const t=ob.wu;ob.wu=ob.wv;ob.wv=t;ob.f=L.f}ob.u=L.u;ob.v=L.v;ob.rot=L.r||0}
   o.push({id:'tv',room:'trend',kind:'tv',title:'מגמת ההון',short:'מגמת ההון',total:L?L.total:c.total,delta:L?L.delta:null,color:'#7fb4e6'});
   OBJ=o;
 }
@@ -262,6 +262,11 @@ function rugG(par,id,r,c1,c2,text,tb){const L=layOf('rug',id)||{};
   const w=w0*s,h=h0*s;rug3(g,[-w/2,-h/2,w/2,h/2],c1,c2);
   if(text){const [tu,tv,tw,th]=tb,ox=(tu+tw/2-cx)*s,oy=(tv+th/2-cv)*s,W=tw*s*ts,H=th*s*ts;floorText(g,text[0],ox-W/2,oy-H/2,W,H,text[1])}
   return g}
+// any other piece of the house: built at its usual place, then moved and turned as a whole (PREFS.layout.deco[id]={u,v,r})
+function decoG(par,id,cu,cv,fn){const L=layOf('deco',id)||{},u=L.u??cu,v=L.v??cv;
+  const g=new THREE.Group();g.position.set(u*K,0,v*K);g.rotation.y=L.r||0;g.userData.lay={t:'deco',id,u,v};par.add(g);
+  const inner=new THREE.Group();inner.position.set(-cu*K,0,-cv*K);g.add(inner);fn(inner);return g}
+const decoAt=(id,cu,cv)=>{const L=layOf('deco',id)||{};return [L.u??cu,L.v??cv]};
 const layOf=(t,id)=>{const m=PREFS.layout&&PREFS.layout[t];return m&&m[id]};
 const layKey=ob=>ob.kind==='safe'&&ob.row?'r:'+key(first(ob.row.loc)):ob.cat&&/^(lk|kg)/.test(ob.id)?'c:'+key(ob.cat.cat):/^kid/.test(ob.id)?'k:'+key(ob.title):ob.id;
 function rug3(par,r,col,col2){bx(par,r[0],r[1],0,r[2]-r[0],r[3]-r[1],2,col,{cast:false});bx(par,r[0]+22,r[1]+22,0,r[2]-r[0]-44,r[3]-r[1]-44,3,col2,{cast:false});bx(par,r[0]+32,r[1]+32,0,r[2]-r[0]-64,r[3]-r[1]-64,4,col,{cast:false})}
@@ -331,7 +336,7 @@ function roofText(par,o,f,along,depth,zTop){
   m.position.set((o.u+o.wu/2)*K,(zTop+.6)*K,(o.v+o.wv/2)*K);if(f==='v')m.rotation.x=-Math.PI/2;else m.rotation.set(-Math.PI/2,0,Math.PI/2);
   par.add(m);tag(m,o.id);return m}
 function dresser3(par,o){
-  const {u,v,wu,wv,h,color,type,id}=o;const f=o.f==='v'?'v':'u';const z=16;const g=new THREE.Group();g.userData.lay={t:'obj',id};par.add(g);
+  const {u,v,wu,wv,h,color,type,id}=o;const f=o.f==='v'?'v':'u';const z=16;const g=new THREE.Group();par.add(g);
   for(const [a,b] of [[u+12,v+12],[u+wu-12,v+12],[u+12,v+wv-12],[u+wu-12,v+wv-12]])tag(cyl(g,a,b,0,4,z,'#4a3322'),id);
   const along=f==='v'?wu:wv,depth=f==='v'?wv:wu,a0=f==='v'?u:v,faceAt=f==='v'?v+wv:u+wu;
   const N=f==='v'?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0);
@@ -478,7 +483,8 @@ function setOpen(id,i,instant){
   OPEN=k?{id,i}:null;if(CARD){CARD.el.remove();CARD=null}
   if(k){const M=MOVERS.find(x=>x.key===k),o=objById(id);if(M&&o){const el=document.createElement('div');el.className='lbl dlbl';el.innerHTML=cardHTML(o,i);$('labels').appendChild(el);CARD={el,p:M.anchor,id,i}}}
   dirty=true}
-function objFront(ob){const f=ob.f==='v';return {c:f?new THREE.Vector3((ob.u+ob.wu/2)*K,.5,(ob.v+ob.wv)*K):new THREE.Vector3((ob.u+ob.wu)*K,.5,(ob.v+ob.wv/2)*K),N:f?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0)}}
+function objFront0(ob){const f=ob.f==='v';return {c:f?new THREE.Vector3((ob.u+ob.wu/2)*K,.5,(ob.v+ob.wv)*K):new THREE.Vector3((ob.u+ob.wu)*K,.5,(ob.v+ob.wv/2)*K),N:f?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0)}}
+function objFront(ob){const r=objFront0(ob);if(!ob.rot)return r;const Y=new THREE.Vector3(0,1,0),cc=new THREE.Vector3((ob.u+ob.wu/2)*K,.5,(ob.v+ob.wv/2)*K);r.c.sub(cc).applyAxisAngle(Y,ob.rot).add(cc);r.N.applyAxisAngle(Y,ob.rot);return r}
 function focusObj(ob,noPush){const {c,N}=objFront(ob);
   // aim through the middle of the furniture; the orbit target stays on the floor plane (y=.5), a bit behind it
   const mid=c.clone();mid.y=(16+ob.h*.55)*K;
@@ -571,30 +577,33 @@ function build3D(){
   {const f=bx(R,40,1000,250,100,4,100,'#b98d5f');const p=bx(R,48,1004,258,84,2,84,'#e7c9a9');wPic[0].attach.push(f,p)}
   {const w=wWin[0];const a=bx(R,1000,90,190,4,210,160,'#b98d5f'),b=bx(R,1004,100,200,2,190,140,'#cfe8f3');w.attach.push(a,b)}
   // liquid room + split corner
-  rugG(R,'liquid',[270,1270,730,1730],'#fff6dc','#c9a27a',[[['היכן נמצאים',.75],['הכספים הנזילים שלי',.75],[fmt(c.liqTotal),1.3]],'#6b4426'],[305,1315,390,370]);plant3(R,960,1960,.8);
-  rugG(R,'split',[220,2200,780,2690],'#fde3ec','#d9708e',[[['חדר ייעוד הכספים',.85],['לאן הכספים מנותבים',.7],[fmt(c.notOursT+c.oursT),1.3]],'#b0456c'],[265,2250,470,390]);plant3(R,60,2700,.8);plant3(R,940,2700,.8);
+  rugG(R,'liquid',[270,1270,730,1730],'#fff6dc','#c9a27a',[[['היכן נמצאים',.75],['הכספים הנזילים שלי',.75],[fmt(c.liqTotal),1.3]],'#6b4426'],[305,1315,390,370]);decoG(R,'p-liq',960,1960,g=>plant3(g,960,1960,.8));
+  rugG(R,'split',[220,2200,780,2690],'#fde3ec','#d9708e',[[['חדר ייעוד הכספים',.85],['לאן הכספים מנותבים',.7],[fmt(c.notOursT+c.oursT),1.3]],'#b0456c'],[265,2250,470,390]);decoG(R,'p-s1',60,2700,g=>plant3(g,60,2700,.8));decoG(R,'p-s2',940,2700,g=>plant3(g,940,2700,.8));
   // locked room
-  rugG(R,'locked',[1230,230,1960,800],'#efe2cf','#c9a27a',[[['חדר הכספים הנעולים',1],[fmt(c.lockTotal),1.5]],'#6b4426'],[1275,280,640,470]);armchair3(R,1890,820);lamp3(R,2140,120);bx(R,1030,860,0,60,120,200,'#9b6b45',{edges:true});
+  rugG(R,'locked',[1230,230,1960,800],'#efe2cf','#c9a27a',[[['חדר הכספים הנעולים',1],[fmt(c.lockTotal),1.5]],'#6b4426'],[1275,280,640,470]);decoG(R,'chair',1950,880,g=>armchair3(g,1890,820));decoG(R,'lamp-l',2140,120,g=>lamp3(g,2140,120));decoG(R,'cab-l',1060,920,g=>bx(g,1030,860,0,60,120,200,'#9b6b45',{edges:true}));
   rugG(R,'gate',[1960,KGATE[0]+10,2440,KGATE[1]-10],'#fde3ec','#e98fb0');
   rugG(R,'kids',[2420,250,2810,650],'#fde3ec','#e98fb0',[['פינת הילדים'],'#b0456c'],[2460,390,310,120]);
-  bx(R,2174,KGATE[0]-30,0,26,30,360,'#e98fb0',{edges:true});bx(R,2174,KGATE[1],0,26,30,360,'#6fb6e0',{edges:true});bx(R,2166,KGATE[0]-40,360,42,KGATE[1]-KGATE[0]+80,26,'#f6d55c',{edges:true});
-  bx(R,2840,330,0,150,280,60,'#f3a7bd',{edges:true});bx(R,2850,340,60,130,260,20,'#fffaf3');bx(R,2855,350,80,120,60,18,'#ffffff');bx(R,2850,470,80,130,130,10,'#7fb4e6');plant3(R,2950,840,.8);
+  decoG(R,'arch',2187,(KGATE[0]+KGATE[1])/2,g=>{bx(g,2174,KGATE[0]-30,0,26,30,360,'#e98fb0',{edges:true});bx(g,2174,KGATE[1],0,26,30,360,'#6fb6e0',{edges:true});bx(g,2166,KGATE[0]-40,360,42,KGATE[1]-KGATE[0]+80,26,'#f6d55c',{edges:true})});
+  decoG(R,'bed',2915,470,g=>{bx(g,2840,330,0,150,280,60,'#f3a7bd',{edges:true});bx(g,2850,340,60,130,260,20,'#fffaf3');bx(g,2855,350,80,120,60,18,'#ffffff');bx(g,2850,470,80,130,130,10,'#7fb4e6')});decoG(R,'p-k',2950,840,g=>plant3(g,2950,840,.8));
   // hall
-  rugG(R,'hall',[1250,1250,1750,1750],'#e9d8bf','#b98d5f',[[['מרכז הבית',1],[fmt(c.total),1.25],['סך הכל בבית',.6]],'#6b4426'],[1295,1320,410,360]);bx(R,1040,1700,0,80,220,90,'#9b6b45',{edges:true});plant3(R,1080,1660,.8);plant3(R,1880,1080,.8);
+  rugG(R,'hall',[1250,1250,1750,1750],'#e9d8bf','#b98d5f',[[['מרכז הבית',1],[fmt(c.total),1.25],['סך הכל בבית',.6]],'#6b4426'],[1295,1320,410,360]);decoG(R,'bench-h',1080,1810,g=>bx(g,1040,1700,0,80,220,90,'#9b6b45',{edges:true}));decoG(R,'p-h1',1080,1660,g=>plant3(g,1080,1660,.8));decoG(R,'p-h2',1880,1080,g=>plant3(g,1880,1080,.8));
   // trend room
-  rugG(R,'trend',[2420,1350,2900,1760],'#efe2cf','#c9a27a');bx(R,2560,1430,0,220,130,45,'#9b6b45',{edges:true});
-  bx(R,2460,1790,16,400,120,55,'#e9e2d6',{edges:true});bx(R,2460,1880,16,400,30,120,'#e9e2d6',{edges:true});bx(R,2460,1790,16,40,120,95,'#e9e2d6',{edges:true});bx(R,2820,1790,16,40,120,95,'#e9e2d6',{edges:true});bx(R,2540,1820,71,90,50,30,'#f2c45a');
-  plant3(R,2940,1090,.9);lamp3(R,2070,1090);bx(R,2060,1300,0,90,180,110,'#9b6b45',{edges:true});bx(R,2075,1360,110,40,60,50,'#2a2a2e');
-  bx(R,2530,1020,0,360,70,60,'#9b6b45',{edges:true,id:'tv'});bx(R,2700,1050,60,20,20,30,'#2a2a2e',{id:'tv'});
-  {const fr=bx(R,2520,1040,62,380,10,215,'#2a2a2e',{id:'tv'});const scr=new THREE.Mesh(new THREE.PlaneGeometry(3.6,1.98),new THREE.MeshBasicMaterial({map:tvTexture()}));scr.position.set(27.1,1.695,10.51);R.add(scr);tag(scr,'tv');void fr}
+  rugG(R,'trend',[2420,1350,2900,1760],'#efe2cf','#c9a27a');decoG(R,'table-t',2670,1495,g=>bx(g,2560,1430,0,220,130,45,'#9b6b45',{edges:true}));
+  decoG(R,'sofa',2660,1850,g=>{bx(g,2460,1790,16,400,120,55,'#e9e2d6',{edges:true});bx(g,2460,1880,16,400,30,120,'#e9e2d6',{edges:true});bx(g,2460,1790,16,40,120,95,'#e9e2d6',{edges:true});bx(g,2820,1790,16,40,120,95,'#e9e2d6',{edges:true});bx(g,2540,1820,71,90,50,30,'#f2c45a')});
+  decoG(R,'p-t',2940,1090,g=>plant3(g,2940,1090,.9));decoG(R,'lamp-t',2070,1090,g=>lamp3(g,2070,1090));decoG(R,'desk',2105,1390,g=>{bx(g,2060,1300,0,90,180,110,'#9b6b45',{edges:true});bx(g,2075,1360,110,40,60,50,'#2a2a2e')});
+  decoG(R,'tv',2710,1055,g=>{bx(g,2530,1020,0,360,70,60,'#9b6b45',{edges:true,id:'tv'});bx(g,2700,1050,60,20,20,30,'#2a2a2e',{id:'tv'});
+   const fr=bx(g,2520,1040,62,380,10,215,'#2a2a2e',{id:'tv'});const scr=new THREE.Mesh(new THREE.PlaneGeometry(3.6,1.98),new THREE.MeshBasicMaterial({map:tvTexture()}));scr.position.set(27.1,1.695,10.51);g.add(scr);tag(scr,'tv');void fr});
   // garden
   bx(R,1690,2120,-10,120,630,2,'#d7cfc2',{cast:false});bx(R,1650,2005,-10,200,110,20,'#bfb6a8',{edges:true});bx(R,1680,2005,10,140,55,20,'#cfc7ba',{edges:true});
-  bx(R,1180,2200,-10,280,220,30,'#c98a5a',{edges:true});bx(R,1200,2220,-10,240,180,32,'#f1d79a',{cast:false});bx(R,1260,2270,22,40,40,40,'#e8607a',{edges:true});bx(R,1360,2320,22,36,36,36,'#5f9be0',{edges:true});
-  for(const [u,v,r] of [[2250,2080,46],[2600,2090,52],[2690,2420,44],[2080,2620,40],[1100,2620,48],[1520,2660,40],[1580,2090,34]])bush3(R,u,v,r);
-  bx(R,2300,2380,26,300,150,78,'#d9433b',{edges:true});bx(R,2370,2392,104,160,126,56,'#a9d6ec',{edges:true});bx(R,2366,2388,160,168,134,12,'#c83a33',{edges:true});
-  for(const [u,v] of [[2350,2372],[2550,2372],[2350,2538],[2550,2538]]){const w=cyl(R,u,v,0,30,16,'#2a2a2e',{seg:20});w.rotation.x=Math.PI/2;w.position.y=.3}
+  decoG(R,'sand',1320,2310,g=>{bx(g,1180,2200,-10,280,220,30,'#c98a5a',{edges:true});bx(g,1200,2220,-10,240,180,32,'#f1d79a',{cast:false});bx(g,1260,2270,22,40,40,40,'#e8607a',{edges:true});bx(g,1360,2320,22,36,36,36,'#5f9be0',{edges:true})});
+  [[2250,2080,46],[2600,2090,52],[2690,2420,44],[2080,2620,40],[1100,2620,48],[1520,2660,40],[1580,2090,34]].forEach(([u,v,r],i)=>decoG(R,'bush'+i,u,v,g=>bush3(g,u,v,r)));
+  decoG(R,'car',2450,2455,g=>{bx(g,2300,2380,26,300,150,78,'#d9433b',{edges:true});bx(g,2370,2392,104,160,126,56,'#a9d6ec',{edges:true});bx(g,2366,2388,160,168,134,12,'#c83a33',{edges:true});
+   for(const [u,v] of [[2350,2372],[2550,2372],[2350,2538],[2550,2538]]){const w=cyl(g,u,v,0,30,16,'#2a2a2e',{seg:20});w.rotation.x=Math.PI/2;w.position.y=.3}});
   // furniture
-  for(const o of OBJ)if(o.kind!=='tv')dresser3(R,o);
+  for(const o of OBJ)if(o.kind!=='tv'){const cu=o.u+o.wu/2,cv=o.v+o.wv/2,n0=MOVERS.length;
+    const g=new THREE.Group();g.position.set(cu*K,0,cv*K);g.rotation.y=o.rot||0;g.userData.lay={t:'obj',id:o.id};R.add(g);
+    const inner=new THREE.Group();inner.position.set(-cu*K,0,-cv*K);g.add(inner);dresser3(inner,o);
+    if(o.rot){g.updateMatrixWorld(true);for(const M of MOVERS.slice(n0))M.anchor.applyMatrix4(inner.matrixWorld)}}
   if(OPEN){const k=OPEN.id+':'+OPEN.i;if(MOVERS.some(m=>m.key===k))setOpen(OPEN.id,OPEN.i,true);else OPEN=null}
   ghosts3(R);
   if(LAY){LAYHL=null;layHilite()}
@@ -604,7 +613,7 @@ function build3D(){
 
   label('חדר המגמה','sign trend',2300,1900,40);
   for(const o of OBJ)if(o.kind!=='tv'&&!o.roof)label(plateHTML(o),o.kind==='safe'?'plate safe':'plate',o.u+o.wu/2,o.v+o.wv/2,16+o.h+26,o.id);
-  label(plateHTML(objById('tv')),'plate',2710,1045,330,'tv');
+  {const [tu,tv]=decoAt('tv',2710,1055);label(plateHTML(objById('tv')),'plate',tu,tv-10,330,'tv')}
   dirty=true;
 }
 
@@ -634,7 +643,7 @@ function layHilite(){if(LAYHL){LAYHL.parent&&LAYHL.parent.remove(LAYHL);LAYHL=nu
 function layBar(){const s=LAY&&LAY.sel;let t,btn='';
   if(!s)t='מצב סידור · לחץ/י על שטיח או רהיט כדי לבחור אותו';
   else if(s.t==='rug'){const g=layGroup(s);t='גרירה מזיזה את השטיח';btn=`<button data-ly="rl">↺ סיבוב</button><button data-ly="rr">↻ סיבוב</button><button data-ly="s-">שטיח −</button><button data-ly="s+">שטיח +</button>${g&&g.userData.lay.text?'<button data-ly="t-">כיתוב −</button><button data-ly="t+">כיתוב +</button>':''}<button data-ly="reset">איפוס</button>`}
-  else{const o=objById(s.id);t=(o?first(o.title)+' · ':'')+'גרירה מזיזה את הרהיט';btn='<button data-ly="turn">↻ סיבוב</button><button data-ly="reset">איפוס</button>'}
+  else{const o=s.t==='obj'&&objById(s.id);t=(o?first(o.title)+' · ':'')+(s.t==='obj'?'גרירה מזיזה את הרהיט':'גרירה מזיזה את הפריט');btn='<button data-ly="r90l">↺ 90°</button><button data-ly="r90r">↻ 90°</button><button data-ly="rl">↺ 15°</button><button data-ly="rr">↻ 15°</button><button data-ly="reset">איפוס</button>'}
   $('layTxt').textContent=t;$('layBtns').innerHTML=btn+(s?'<button data-ly="desel" class="ldesel">✓ בטל סימון</button>':'')+'<button data-ly="done" class="ldone">יציאה מסידור</button>'}
 function enterLay(){if(!canEdit()){toast('אי אפשר לערוך כרגע');return}if(LAY)return;closeCardNow();LAY={sel:null};navPush({t:'lay'});$('layBar').hidden=false;$('addFab').classList.add('lay');layBar();$('hint').style.opacity=0}
 function exitLayUI(){LAY=null;layHilite();$('layBar').hidden=true;$('addFab').classList.remove('lay')}
@@ -645,11 +654,13 @@ function layAct(a){if(!LAY)return;if(a==='done'){exitLay();return}if(a==='desel'
     if(a==='reset')delete P.rug[s.id];else if(a==='rl')L.r=(L.r||0)+st;else if(a==='rr')L.r=(L.r||0)-st;
     else if(a==='s+'||a==='s-')L.s=Math.min(3,Math.max(.4,(L.s||1)*(a==='s+'?1.1:1/1.1)));else if(a==='t+'||a==='t-')L.ts=Math.min(2.5,Math.max(.3,(L.ts||1)*(a==='t+'?1.12:1/1.12)));
     laySave(false)}
-  else{const ob=objById(s.id);if(!ob)return;const k=layKey(ob);
-    if(a==='reset')delete P.obj[k];else if(a==='turn'){const nf=ob.f==='v'?'u':'v';const cu=ob.u+ob.wu/2,cv=ob.v+ob.wv/2;P.obj[k]={u:Math.round(cu-ob.wv/2),v:Math.round(cv-ob.wu/2),f:nf}}
+  else{const st={rl:Math.PI/12,rr:-Math.PI/12,r90l:Math.PI/2,r90r:-Math.PI/2}[a];
+    if(s.t==='deco'){P.deco=P.deco||{};if(a==='reset')delete P.deco[s.id];else if(st){const g=layGroup(s);if(!g)return;const L=P.deco[s.id]||(P.deco[s.id]={u:g.userData.lay.u,v:g.userData.lay.v});L.r=((L.r||0)+st)%(2*Math.PI)}laySave(false);return}
+    const ob=objById(s.id);if(!ob)return;const k=layKey(ob);
+    if(a==='reset')delete P.obj[k];else if(st){const L=P.obj[k]||(P.obj[k]={u:ob.u,v:ob.v,f:ob.f});L.r=((L.r||0)+st)%(2*Math.PI)}
     laySave(true)}}
 function layHit(e){const r=R3.renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,R3.camera);
-  for(const h of ray.intersectObjects(R3.root.children,true)){if(h.object.isLine)continue;if(LAYHL&&(h.object===LAYHL||h.object.parent===LAYHL))continue;let o=h.object;while(o&&!o.userData.lay)o=o.parent;if(o&&!(o.userData.lay.t==='obj'&&o.userData.lay.id==='tv'))return o}return null}
+  for(const h of ray.intersectObjects(R3.root.children,true)){if(h.object.isLine)continue;if(LAYHL&&(h.object===LAYHL||h.object.parent===LAYHL))continue;let o=h.object;while(o&&!o.userData.lay)o=o.parent;if(o)return o}return null}
 const FLOOR=new THREE.Plane(new THREE.Vector3(0,1,0),0);
 function floorAt(e){const r=R3.renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,R3.camera);const p=new THREE.Vector3();return ray.ray.intersectPlane(FLOOR,p)?p:null}
 function bindLay(el){let drag=null;
@@ -661,7 +672,8 @@ function bindLay(el){let drag=null;
   const end=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;R3.controls.enabled=true;if(!d.moved)return;
     const du=Math.round((d.g.position.x-d.g0.x)/K),dv=Math.round((d.g.position.z-d.g0.z)/K);const l=d.g.userData.lay,P=PREFS.layout;P.rug=P.rug||{};P.obj=P.obj||{};
     if(l.t==='rug'){const L=P.rug[l.id]||(P.rug[l.id]={});L.u=l.u+du;L.v=l.v+dv;laySave(false)}
-    else{const ob=objById(l.id);if(!ob)return;P.obj[layKey(ob)]={u:ob.u+du,v:ob.v+dv,f:ob.f};laySave(true)}};
+    else if(l.t==='deco'){P.deco=P.deco||{};const L=P.deco[l.id]||(P.deco[l.id]={});L.u=l.u+du;L.v=l.v+dv;laySave(false)}
+    else{const ob=objById(l.id);if(!ob)return;const L=P.obj[layKey(ob)]||{};P.obj[layKey(ob)]={...L,u:ob.u+du,v:ob.v+dv,f:ob.f,r:ob.rot||0};laySave(true)}};
   addEventListener('pointerup',end);addEventListener('pointercancel',end)}
 function bindInput(){
   const el=R3.renderer.domElement,{controls}=R3;let down=null;bindLay(el);
@@ -827,7 +839,7 @@ function queueSave(id,data){
 }
 const saveCur=()=>{const b=STATE.months[viewIdx];if(b)queueSave(b.id,monthDoc(b))};
 let CHANGES=[],SHEETAT=0,SHEETDOC=null;
-let PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{},layout:{rug:{},obj:{}}};
+let PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{},layout:{rug:{},obj:{},deco:{}}};
 const saveMeta=()=>queueSave('meta',{type:'meta',v:1,history:clone(STATE.history||[]),changes:clone(CHANGES),sheetAt:SHEETAT,prefs:clone(PREFS)});
 /* called by the updater in index.html before reloading into a new version: commit whatever is being typed and wait for saves */
 window.__beforeUpdate=async()=>{
@@ -855,7 +867,7 @@ function applySnapshot(qs){
   for(const d of qs.docs){const x=d.data()||{};if(x.type==='meta')meta=x;else if(x.type==='month')months.push(normBlock({...x,id:d.id}));else if(x.type==='sheet')SHEETDOC=x}
   STATE={months,history:meta&&Array.isArray(meta.history)?clone(meta.history):[]};
   CHANGES=meta&&Array.isArray(meta.changes)?clone(meta.changes):[];SHEETAT=meta&&+meta.sheetAt||0;
-  PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{},layout:{rug:{},obj:{}},...(meta&&meta.prefs?clone(meta.prefs):{})};
+  PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{},layout:{rug:{},obj:{},deco:{}},...(meta&&meta.prefs?clone(meta.prefs):{})};
 }
 
 /* ---------- editor ---------- */
@@ -1146,7 +1158,7 @@ function listen(col){
   };
   unsub=col.onSnapshot(qs=>onQs(qs),err=>{clearTimeout(slow);showWelcome('error','אין גישה לנתונים ('+(err&&err.code||'שגיאה')+'). נסו להתנתק ולהתחבר שוב.')});
 }
-function stopListening(){if(unsub)unsub();unsub=null;COL=null;pending.clear();CHANGES=[];SHEETAT=0;PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{},layout:{rug:{},obj:{}}};todoOpen=false;renderTodo();STATE={months:[],history:[]};viewIdx=-1;closePanelUI();if(edOpen)closeEditorUI();NAV.length=0;rebuildAll()}
+function stopListening(){if(unsub)unsub();unsub=null;COL=null;pending.clear();CHANGES=[];SHEETAT=0;PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{},layout:{rug:{},obj:{},deco:{}}};todoOpen=false;renderTodo();STATE={months:[],history:[]};viewIdx=-1;closePanelUI();if(edOpen)closeEditorUI();NAV.length=0;rebuildAll()}
 async function signIn(){
   const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
   try{await firebase.auth().signInWithPopup(p)}
