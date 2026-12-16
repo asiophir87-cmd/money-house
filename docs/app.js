@@ -664,8 +664,10 @@ function layHit(e){const r=R3.renderer.domElement.getBoundingClientRect();ndc.se
 const FLOOR=new THREE.Plane(new THREE.Vector3(0,1,0),0);
 function floorAt(e){const r=R3.renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,R3.camera);const p=new THREE.Vector3();return ray.ray.intersectPlane(FLOOR,p)?p:null}
 function bindLay(el){let drag=null;
-  el.parentElement.addEventListener('pointerdown',e=>{if(!LAY||e.target!==el||!e.isPrimary)return;const g=layHit(e);if(!g)return;
-    e.stopPropagation();e.preventDefault();const l=g.userData.lay;LAY.sel={t:l.t,id:l.id};layHilite();layBar();
+  el.parentElement.addEventListener('pointerdown',e=>{if(!LAY||e.target!==el||!e.isPrimary)return;const g=layHit(e);if(!g)return;const l=g.userData.lay;
+    // only the selected item can be dragged; any other touch moves the view (a tap selects, see the tap handler)
+    if(!LAY.sel||LAY.sel.t!==l.t||LAY.sel.id!==l.id)return;
+    e.stopPropagation();e.preventDefault();
     const p=floorAt(e);if(!p)return;drag={g,p0:p,g0:g.position.clone(),id:e.pointerId,moved:false,x:e.clientX,y:e.clientY};R3.controls.enabled=false},true);
   addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4)return;drag.moved=true;const p=floorAt(e);if(!p)return;
     drag.g.position.set(drag.g0.x+p.x-drag.p0.x,drag.g0.y,drag.g0.z+p.z-drag.p0.z);if(LAYHL)LAYHL.position.set(LAYHL.userData.c0.x+p.x-drag.p0.x,LAYHL.userData.c0.y,LAYHL.userData.c0.z+p.z-drag.p0.z);dirty=true});
@@ -693,7 +695,7 @@ function bindInput(){
   if(matchMedia('(pointer:coarse)').matches)$('hint').textContent='אצבע אחת מזיזה · צביטה לזום · סיבוב בשתי אצבעות מסובב את הבית · לחיצה על מגירה פותחת אותה';
   else $('hint').textContent='גרירה מזיזה · גרירה בכפתור ימני מסובבת · גלגלת לזום · לחיצה על מגירה פותחת אותה';
   el.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now(),n:(down&&down.n)||0}});
-  el.addEventListener('pointerup',e=>{if(!down)return;const mv=Math.hypot(e.clientX-down.x,e.clientY-down.y),dt=performance.now()-down.t;down=null;if(LAY){if(mv<=7&&dt<=600&&LAY.sel){LAY.sel=null;layHilite();layBar()}return}if(mv>7||dt>600)return;
+  el.addEventListener('pointerup',e=>{if(!down)return;const mv=Math.hypot(e.clientX-down.x,e.clientY-down.y),dt=performance.now()-down.t;down=null;if(LAY){if(mv<=7&&dt<=600){const g=layHit(e),l=g&&g.userData.lay;LAY.sel=l?{t:l.t,id:l.id}:null;layHilite();layBar()}return}if(mv>7||dt>600)return;
     const hits=pick(e);
     if(PLACE){const g=hits.find(x=>x.object.userData.ghost);if(g){chooseGhost(g.object.userData.ghost);return}
       if(PLACE.kind==='drawer'){const hh=hits.find(x=>{let o=x.object;while(o&&!o.userData.obj)o=o.parent;return !!o});if(hh){let o=hh.object;while(!o.userData.obj)o=o.parent;if(addTargets().some(t=>t.id===o.userData.obj)){chooseGhost('drw:'+o.userData.obj);return}}}
