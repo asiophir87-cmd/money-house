@@ -168,7 +168,7 @@ function buildObjects(){
    const boxes=Object.entries(PREFS.lbox).map(([bk,bx_])=>{const rs=rows.filter(x=>boxOf(x.row)===bk);
      return {id:'lb'+bk,kind:'lbox',bk,title:bx_.name,short:bx_.name,grp:ZR[bx_.zone]?bx_.zone:'inv',total:sum(rs.map(x=>x.total)),delta:rs.some(x=>x.delta==null)?null:sum(rs.map(x=>x.delta)),
        drawers:rs.map(x=>({ref:x.row,label:x.row.loc,amt:x.total,delta:x.delta}))}}).filter(x=>x.drawers.length);
-   const ZD={bank:'בנקים',inv:'השקעות'},solo=x=>!!PREFS.lsolo[key(x.row.loc)];
+   const ZD={bank:'בנקים',inv:'השקעות',cash:'מזומן',apps:'פייבוקס / ביט'},solo=x=>!!PREFS.lsolo[key(x.row.loc)];
    let li=0;for(const g of ['inv','bank','cash','apps']){let free=rows.filter(x=>x.grp===g&&!boxOf(x.row));const zd=[];
     // banks and investments: their rows are drawers of one dresser named after the zone (rows added as a separate cabinet stay cabinets)
     if(ZD[g]){const rs=free.filter(x=>!solo(x));free=free.filter(solo);if(rs.length)zd.push({id:'lz'+g,kind:'lzone',title:ZD[g],short:ZD[g],grp:g,total:sum(rs.map(x=>x.total)),delta:rs.some(x=>x.delta==null)?null:sum(rs.map(x=>x.delta)),
@@ -453,7 +453,7 @@ function openAdd(pre={}){
 function doAdd({at,obj,name,drawer,amt,note,zone,locked,slot}){
   const b=B();if(!b)return;const sm=snapMonths(),loc=n=>n+(note?'\n'+note:''),liqH=b.holdings.find(isLiq);let ref;
   if(locked){ref={loc:loc(at==='liq'?name:drawer),amt};b.holdings.push({cat:name,kidFund:false,rows:[ref]});if(at==='liq')PREFS.ctype[key(name)]='cabinet';if(slot!=null)PREFS.slots[key(name)]=slot;saveMeta()}
-  else if(at==='liq'){ref={loc:loc(name),amt};liqH.rows.push(ref);if(zone){PREFS.zones[key(name)]=zone;if(zone==='bank'||zone==='inv')PREFS.lsolo[key(name)]=1;saveMeta()}}
+  else if(at==='liq'){ref={loc:loc(name),amt};liqH.rows.push(ref);if(zone){PREFS.zones[key(name)]=zone;PREFS.lsolo[key(name)]=1;saveMeta()}}
   else if(at==='lock'){const bk=Date.now().toString(36);PREFS.lbox[bk]={name,zone:zone||'inv'};ref={loc:loc(drawer),amt};liqH.rows.push(ref);PREFS.lrow[key(drawer)]=bk;saveMeta()}
   else{const o=objById(obj);if(!o)return;if(o.kind==='lbox'){ref={loc:loc(name),amt};liqH.rows.push(ref);PREFS.lrow[key(name)]=o.bk;saveMeta()}else if(o.kind==='lzone'){ref={loc:loc(name),amt};liqH.rows.push(ref);PREFS.zones[key(name)]=o.grp;saveMeta()}
     else if(o.cat){ref={loc:loc(name),amt};o.cat.rows.push(ref)}
