@@ -176,7 +176,7 @@ function buildObjects(){
    if(gr&&kgO&&gm){const pk=findCat(D.prev,kf.cat),pgr=pk&&pk.rows.find(r=>/^כללי/.test(first(r.loc)));
      const rowsD=(cat,pc)=>cat.rows.map(r=>({ref:r,label:r.loc,amt:r.amt,delta:pc?dlt(r.amt,findRow(pc,r.loc)?.amt):null}));
      kgO.drawers=rowsD(kf,pk).filter(d=>d.ref!==gr);kgO.total-=gr.amt;kgO.delta=pk?dlt(kgO.total,catSum(pk)-(pgr?pgr.amt:0)):null;
-     gm.drawers=[...rowsD(gm.cat,gm.pc),{ref:gr,label:'"הראל" - אסף\nזו הקופה המשותפת עם כספי הילדים מקצבת הילדים'+(rest(gr.loc)?'\n'+rest(gr.loc):''),amt:gr.amt,delta:pgr?dlt(gr.amt,pgr.amt):null}];
+     gm.drawers=[...rowsD(gm.cat,gm.pc),{ref:gr,label:'"הראל" - אסף',extra:'זו הקופה המשותפת עם כספי הילדים מקצבת הילדים',amt:gr.amt,delta:pgr?dlt(gr.amt,pgr.amt):null}];
      gm.total+=gr.amt;gm.delta=gm.pc?dlt(gm.total,catSum(gm.pc)+(pgr?pgr.amt:0)):null}}
   const kc=['#f3a7bd','#9fd0ec','#f6d55c','#c6a8e8','#9fdc9a','#f6b27a'];
   put('kids',b.kids.filter(k=>k.name.trim()).map((k,i)=>{const t=tok(k.name);const amt=kidAmt(b,k.name);const hadPrev=D.prev&&D.prev.kids.some(x=>tok(x.name)===t);
@@ -265,7 +265,7 @@ function faceText(par,text,ca,cz,w,hh,f,faceAt,ink,id){
   if(f==='v')m.position.set(ca*K,cz*K,(faceAt+.6)*K);else{m.position.set((faceAt+.6)*K,cz*K,ca*K);m.rotation.y=Math.PI/2}
   par.add(m);if(id)tag(m,id);return m}
 let MOVERS=[],OPEN=null,CARD=null;
-function roofName(o){const t=first(o.title);if(/^lk/.test(o.id)){if(t.includes('השתלמות'))return 'קופות השתלמות';if(t.includes('פנסיה'))return 'קופות פנסיה';if(t.includes('גמל'))return 'קופות גמל'}return o.short||shortName(t)}
+function roofName(o){const t=first(o.title);if(/^lk/.test(o.id))return t.replace(/^קופות גמל נוספות$/,'קופות גמל');return o.short||shortName(t)}
 function roofText(par,o,f,along,depth,zTop){
   const w=along-10,hh=depth-10,S=6,cw=Math.round(w*S),ch=Math.round(hh*S);const c=document.createElement('canvas');c.width=cw;c.height=ch;const g=c.getContext('2d');
   const rr=ch*.14;g.fillStyle='#fff8ec';g.strokeStyle='#8a5a32';g.lineWidth=ch*.035;g.beginPath();g.moveTo(rr,4);g.arcTo(cw-4,4,cw-4,ch-4,rr);g.arcTo(cw-4,ch-4,4,ch-4,rr);g.arcTo(4,ch-4,4,4,rr);g.arcTo(4,4,cw-4,4,rr);g.closePath();g.fill();g.stroke();
@@ -325,8 +325,79 @@ function dresser3(par,o){
   });
 }
 function applyMover(M){const k=M.k,e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;if(M.door)M.g.rotation.y=M.ang*e;else M.g.position.copy(M.n).multiplyScalar(M.dist*e)}
-function cardHTML(o,i){const d=o.dl[i];if(!d)return '';const ed=d.ref&&canEdit();const notes=rest(d.label);
-  return `<div class="dcard" style="--c:${esc(mix(o.color,-.15))}"><button class="dx" type="button" data-dc="close" aria-label="סגירת המגירה">✕</button>${o.kind==='safe'?'':`<span class="dk">${esc(first(o.title))}</span>`}<b class="dn">${esc(first(d.label))}</b><strong class="n dam${ed?' ed':''}"${ed?' data-dc="edit" role="button" tabindex="0" title="לחיצה לשינוי הסכום"':''}>${esc(fmt(d.amt??0))}</strong>${d.delta!=null?`<div class="dd">${chip(d.delta,'מהחודש הקודם')}</div>`:''}<p class="dnote">${notes?esc(notes):'אין הערות'}</p><button class="dmore" type="button" data-dc="more">פרטים נוספים</button></div>`}
+const fldOf=ref=>ref&&('loc' in ref?'loc':'label');
+const catOf=ref=>{const b=B();return b&&b.holdings.find(h=>h.rows.includes(ref))};
+const nameEd=d=>{if(!d.ref||!canEdit())return false;if(fldOf(d.ref)==='label')return true;const c=catOf(d.ref);return !!c&&!(c.kidFund&&!isLiq(c))};
+const objEd=o=>canEdit()&&!!o.cat&&/^(lk|kg)/.test(o.id);
+const canAdd=o=>canEdit()&&(/^(lk|kg)/.test(o.id)||o.kind==='notours'||o.kind==='ours'||o.kind==='safe');
+function cardHTML(o,i){const d=o.dl[i];if(!d)return '';const ed=d.ref&&canEdit(),ne=nameEd(d),te=!!(d.ref&&canEdit());const notes=d.ref?rest(d.ref[fldOf(d.ref)]):rest(d.label);
+  const ttl=o.kind==='safe'?'':`<span class="dk${objEd(o)?' ren':''}"${objEd(o)?' data-dc="renobj" role="button" tabindex="0" title="שינוי שם השידה"':''}>${esc(/^lk/.test(o.id)?roofName(o):first(o.title))}</span>`;
+  return `<div class="dcard" style="--c:${esc(mix(o.color,-.15))}"><button class="dx" type="button" data-dc="close" aria-label="סגירה">✕</button>${ttl}<b class="dn${ne?' ren':''}"${ne?' data-dc="ren" role="button" tabindex="0" title="שינוי השם"':''}>${esc(first(d.label))}</b><strong class="n dam${ed?' ed':''}"${ed?' data-dc="edit" role="button" tabindex="0" title="לחיצה לשינוי הסכום"':''}>${esc(fmt(d.amt??0))}</strong>${d.delta!=null?`<div class="dd">${chip(d.delta,'מהחודש הקודם')}</div>`:''}<p class="dnote${te?' ren':''}"${te?' data-dc="note" role="button" tabindex="0" title="שינוי ההערה"':''}>${notes?esc(notes):te?'הוספת הערה':'אין הערות'}</p>${d.extra?`<p class="dextra">${esc(d.extra)}</p>`:''}<div class="dbtns"><button class="dmore" type="button" data-dc="more">פרטים נוספים</button>${canAdd(o)?`<button class="dmore" type="button" data-dc="add">${o.kind==='safe'?'➕ ארונית נוספת':'➕ מגירה נוספת'}</button>`:''}</div></div>`}
+function textEdit(el,val,multi,save){
+  if(el.querySelector('input,textarea'))return;el.classList.add('editing');
+  el.innerHTML=multi?'<textarea class="edin edt" rows="3" aria-label="הערה"></textarea>':'<input class="edin edt" type="text" aria-label="שם חדש">';
+  const inp=el.firstChild;inp.value=val;inp.focus();inp.select();let done=false;
+  const fin=ok=>{if(done)return;done=true;const v=inp.value.replace(/\r/g,'').trim();if(ok&&v!==String(val).trim()&&(multi||v))save(v);else if(OPEN)setOpen(OPEN.id,OPEN.i,true)};
+  inp.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter'&&!(multi&&ev.shiftKey)){ev.preventDefault();fin(true)}else if(ev.key==='Escape'){ev.preventDefault();fin(false)}});
+  inp.addEventListener('blur',()=>fin(true));
+  ['pointerdown','pointerup','click'].forEach(t=>inp.addEventListener(t,ev=>ev.stopPropagation()));
+}
+function addRename(pre,month,where,from,to){
+  const e=CHANGES.find(x=>x.month===month&&x.k.startsWith(pre)&&x.to===from);
+  if(e){e.to=to;e.k=pre+key(to);e.id=month+'¦'+e.k;if(key(e.from)===key(to))CHANGES.splice(CHANGES.indexOf(e),1)}
+  else CHANGES.push({id:month+'¦'+pre+key(to),k:pre+key(to),month,where,from,to,at:Date.now()});
+  saveMeta();renderTodo()}
+function afterTextEdit(){saveCur();rebuildAll();const n=CARD&&CARD.el.querySelector('.dcard');if(n){n.classList.add('saved');setTimeout(()=>n.classList.remove('saved'),1300)}if(MODE==='demo')setSave('מצב הדגמה · השינויים לא נשמרים','warn')}
+function renameItem(o,i,v){const d=o.dl[i],ref=d&&d.ref;if(!ref)return;const f=fldOf(ref),old=first(ref[f]),nt=rest(ref[f]);if(!v||v===old)return;
+  const b=B();let pre,ctx;if(f==='loc'){const c=catOf(ref);pre='NR|'+key(c.cat)+'|';ctx=isLiq(c)?'כספים נזילים':shortName(c.cat)}else{pre='NB|'+key(ref.group)+'|';ctx=ref.group}
+  ref[f]=v+(nt?'\n'+nt:'');addRename(pre,b.month,'שינוי שם · '+ctx,old,v);afterTextEdit()}
+function noteItem(o,i,v){const d=o.dl[i],ref=d&&d.ref;if(!ref)return;const f=fldOf(ref),old=rest(ref[f]);if(v===old)return;
+  const b=B();ref[f]=first(ref[f])+(v?'\n'+v:'');
+  const fk=f==='loc'?'h|'+key(catOf(ref).cat)+'|'+key(ref.loc):'b|'+key(ref.group)+'|'+key(ref.label);
+  addChange('T|'+fk,b.month,'הערה · '+first(ref[f]),old||null,v||null);saveMeta();renderTodo();afterTextEdit()}
+function renameObj(o,v){if(!o.cat||!v||v===o.cat.cat)return;const old=o.cat.cat;o.cat.cat=v;addRename('NC|',B().month,'שינוי שם שידה',old,v);afterTextEdit()}
+/* ---------- adding a cabinet, a dresser or a drawer ---------- */
+function closeAddUI(){const el=$('addDlg');if(el)el.remove()}
+function closeAdd(){const t=navTop();if($('addDlg')&&t&&t.t==='dlg')history.back();else closeAddUI()}
+function openAdd(pre={}){
+  if(!canEdit()){toast('אי אפשר לערוך כרגע');return}
+  closeAddUI();const targets=OBJ.filter(o=>/^(lk|kg)/.test(o.id)||o.kind==='notours'||o.kind==='ours');
+  const nm=o=>o.kind==='ours'||o.kind==='notours'?o.title:/^lk/.test(o.id)?roofName(o):first(o.title);
+  const el=document.createElement('div');el.id='addDlg';el.className='addwrap';
+  el.innerHTML=`<form class="adlg" role="dialog" aria-modal="true" aria-label="הוספה" novalidate><h3>הוספה</h3>
+   <div class="aopts">${[['liq','ארונית חדשה','בחדר הכספים הנזילים'],['lock','שידה חדשה','בחדר הכספים הנעולים'],['drawer','מגירה חדשה','בשידה קיימת']].filter(x=>x[0]!=='drawer'||targets.length).map(([v,t,sm])=>`<label><input type="radio" name="at" value="${v}"${(pre.at||'liq')===v?' checked':''}><b>${t}</b><small>${sm}</small></label>`).join('')}</div>
+   <label class="af" data-f="obj"><span>באיזו שידה</span><select name="obj">${targets.map(o=>`<option value="${esc(o.id)}"${o.id===pre.obj?' selected':''}>${esc(nm(o))}</option>`).join('')}</select></label>
+   <label class="af" data-f="name"><span>שם</span><input name="name" type="text" autocomplete="off"></label>
+   <label class="af" data-f="drawer"><span>שם המגירה הראשונה בשידה</span><input name="drawer" type="text" autocomplete="off"></label>
+   <label class="af" data-f="amt"><span>סכום</span><input name="amt" type="text" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="0"></label>
+   <label class="af" data-f="note"><span>הערה (לא חובה)</span><textarea name="note" rows="2"></textarea></label>
+   <p class="aerr" hidden></p>
+   <div class="abtn"><button type="submit" class="main">הוספה</button><button type="button" data-a="cancel">ביטול</button></div></form>`;
+  document.body.appendChild(el);const f=el.querySelector('form');
+  const sync=()=>{const at=f.elements.at.value;el.querySelector('[data-f=obj]').hidden=at!=='drawer';el.querySelector('[data-f=drawer]').hidden=at!=='lock';el.querySelector('[data-f=name] span').textContent=at==='liq'?'שם הארונית':at==='lock'?'שם השידה':'שם המגירה'};
+  f.addEventListener('change',sync);sync();
+  const t=navTop();if(!(t&&t.t==='dlg'))navPush({t:'dlg'});
+  el.addEventListener('click',e=>{if(e.target===el||e.target.closest('[data-a=cancel]'))closeAdd()});
+  f.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeAdd()}});
+  f.addEventListener('submit',e=>{e.preventDefault();const at=f.elements.at.value,name=f.elements.name.value.trim(),drawer=f.elements.drawer.value.trim(),note=f.elements.note.value.replace(/\r/g,'').trim();
+    const amt=f.elements.amt.value.trim()===''?0:num(f.elements.amt.value);const err=m=>{const p=el.querySelector('.aerr');p.textContent=m;p.hidden=false};
+    if(!name)return err(at==='liq'?'צריך לכתוב שם לארונית':at==='lock'?'צריך לכתוב שם לשידה':'צריך לכתוב שם למגירה');
+    if(at==='lock'&&!drawer)return err('צריך לכתוב שם למגירה הראשונה');
+    if(amt==null)return err('הסכום צריך להיות מספר');
+    closeAddUI();const tp=navTop();if(tp&&tp.t==='dlg')NAV[NAV.length-1]={t:'room',pose:camPose()};
+    doAdd({at,obj:f.elements.obj.value,name,drawer,amt,note})});
+  setTimeout(()=>f.elements.name.focus(),50);
+}
+function doAdd({at,obj,name,drawer,amt,note}){
+  const b=B();if(!b)return;const sm=snapMonths(),loc=n=>n+(note?'\n'+note:'');let ref;
+  if(at==='liq'){ref={loc:loc(name),amt};b.holdings.find(isLiq).rows.push(ref)}
+  else if(at==='lock'){ref={loc:loc(drawer),amt};b.holdings.push({cat:name,kidFund:false,rows:[ref]})}
+  else{const o=objById(obj);if(!o)return;if(o.cat){ref={loc:loc(name),amt};o.cat.rows.push(ref)}
+    else{const c=calc(b),nb=o.kind==='notours';const g=((nb?c.notOurs:c.ours)[0]||{}).group||(nb?'כספים לא שלנו':'כספים שלנו');ref={group:g,label:loc(name),amt};let ix=-1;b.buckets.forEach((x,j)=>{if(x.group===g)ix=j});b.buckets.splice(ix<0?b.buckets.length:ix+1,0,ref)}}
+  recordDiff(sm,STATE.months);saveCur();rebuildAll();
+  const no=OBJ.find(o=>o.dl&&o.dl.some(d=>d.ref===ref));
+  if(no){const i=no.dl.findIndex(d=>d.ref===ref);focusObj(no,true);openDrawer(no.id,i)}
+  toast(at==='liq'?'הארונית נוספה':at==='lock'?'השידה נוספה':'המגירה נוספה');if(MODE==='demo')setSave('מצב הדגמה · השינויים לא נשמרים','warn')}
 function setOpen(id,i,instant){
   const k=id==null?null:id+':'+i;
   for(const M of MOVERS){M.goal=M.key===k?1:0;if(instant){M.k=M.goal;applyMover(M)}}
@@ -334,14 +405,14 @@ function setOpen(id,i,instant){
   if(k){const M=MOVERS.find(x=>x.key===k),o=objById(id);if(M&&o){const el=document.createElement('div');el.className='lbl dlbl';el.innerHTML=cardHTML(o,i);$('labels').appendChild(el);CARD={el,p:M.anchor,id,i}}}
   dirty=true}
 function objFront(ob){const f=ob.f==='v';return {c:f?new THREE.Vector3((ob.u+ob.wu/2)*K,.5,(ob.v+ob.wv)*K):new THREE.Vector3((ob.u+ob.wu)*K,.5,(ob.v+ob.wv/2)*K),N:f?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0)}}
-function focusObj(ob){const {c,N}=objFront(ob);
+function focusObj(ob,noPush){const {c,N}=objFront(ob);
   // aim through the middle of the furniture; the orbit target stays on the floor plane (y=.5), a bit behind it
   const mid=c.clone();mid.y=(16+ob.h*.55)*K;
   let d=2.6+Math.max(ob.h*1.25,ob.f==='v'?ob.wu:ob.wv)*K*1.45;if(R3.camera.aspect<.8)d*=1.55;
   const dir=N.clone().add(new THREE.Vector3(0,ob.roof?.85:.6,0)).normalize();
   const back=(mid.y-.5)/dir.y,t=mid.clone().addScaledVector(dir,-back);t.y=.5;
   const pos=mid.clone().addScaledVector(dir,d);if(pos.distanceTo(t)<R3.controls.minDistance+.2)pos.copy(t).addScaledVector(dir,R3.controls.minDistance+.2);
-  const t0=navTop();if(!(t0&&t0.t==='drawer'))navPush({t:'room',pose:camPose()});flyTo(t,pos,750)}
+  const t0=navTop();if(!noPush&&!(t0&&t0.t==='drawer'))navPush({t:'room',pose:camPose()});flyTo(t,pos,750)}
 function openDrawer(id,i){const t=navTop();if(!(OPEN&&t&&t.t==='drawer'))navPush({t:'drawer'});setOpen(id,i)}
 function closeDrawer(){const t=navTop();if(OPEN&&t&&t.t==='drawer')history.back();else setOpen(null)}
 function activate(ob,drw){
@@ -516,8 +587,11 @@ function bindInput(){
   });
   el.addEventListener('dblclick',e=>{const h=pick(e)[0];if(!h)return;const {camera,controls}=R3;const t=h.point.clone();t.y=.5;const off=camera.position.clone().sub(controls.target).multiplyScalar(.55);if(off.length()<controls.minDistance)off.setLength(controls.minDistance);flyTo(t,t.clone().add(off),600)});
   $('labels').addEventListener('click',e=>{if(e.target.closest('.edin'))return;
-    {const dc=e.target.closest('[data-dc]');if(dc){const a=dc.dataset.dc;if(a==='close')closeDrawer();else if(a==='edit')cardEdit(dc);else if(a==='more'&&CARD){const o=objById(CARD.id);const t=navTop();setOpen(null);if(t&&t.t==='drawer')NAV[NAV.length-1]={t:'panel'};else navPush({t:'panel'});if(o)openPanel(o,false)}return}}{const st=e.target.closest('.plate.safe strong');if(st&&EDITMODE&&canEdit()){plateEdit(st);return}}const p=e.target.closest('[data-obj]');if(p){const o=objById(p.dataset.obj);if(o)activate(o,null)}});
-  $('labels').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const p=e.target.closest('[data-obj]');if(p){e.preventDefault();const o=objById(p.dataset.obj);if(o)activate(o,null)}else if(e.target.closest('[data-dc=edit]'))cardEdit(e.target.closest('[data-dc=edit]'))}});
+    {const dc=e.target.closest('[data-dc]');if(dc){const a=dc.dataset.dc;if(a==='close')closeDrawer();else if(a==='edit')cardEdit(dc);
+      else if(CARD&&(a==='ren'||a==='note'||a==='renobj')){const o=objById(CARD.id),i=CARD.i,d=o&&o.dl[i];if(!d)return;
+        if(a==='ren')textEdit(dc,first(d.label),false,v=>renameItem(o,i,v));else if(a==='note')textEdit(dc,rest(d.ref[fldOf(d.ref)]),true,v=>noteItem(o,i,v));else textEdit(dc,o.cat.cat,false,v=>renameObj(o,v))}
+      else if(a==='add'&&CARD){const o=objById(CARD.id);openAdd(o&&o.kind==='safe'?{at:'liq'}:{at:'drawer',obj:CARD.id})}else if(a==='more'&&CARD){const o=objById(CARD.id);const t=navTop();setOpen(null);if(t&&t.t==='drawer')NAV[NAV.length-1]={t:'panel'};else navPush({t:'panel'});if(o)openPanel(o,false)}return}}{const st=e.target.closest('.plate.safe strong');if(st&&EDITMODE&&canEdit()){plateEdit(st);return}}const p=e.target.closest('[data-obj]');if(p){const o=objById(p.dataset.obj);if(o)activate(o,null)}});
+  $('labels').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const p=e.target.closest('[data-obj]');if(p){e.preventDefault();const o=objById(p.dataset.obj);if(o)activate(o,null)}else{const dc=e.target.closest('[data-dc]');if(dc&&!e.target.closest('input,textarea')){e.preventDefault();dc.click()}}}});
   $('cam').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const z=b.dataset.c;if(z==='in')orbitBy(0,.7);else if(z==='out')orbitBy(0,1/.7);else if(z==='left')orbitBy(-Math.PI/4);else if(z==='right')orbitBy(Math.PI/4);else goRoom('all')});
   addEventListener('keydown',e=>{if(e.key==='Escape'){if(edOpen)closeEditor();else if(panelObj)closePanel();else if(OPEN)closeDrawer();return}
     if(panelObj||edOpen||e.target.closest('input,select,textarea,button,[data-obj]'))return;
@@ -585,14 +659,14 @@ function openPanel(o,anim=true){
 const NAV=[];const navTop=()=>NAV[NAV.length-1];
 function navPush(e){NAV.push(e);try{history.pushState({n:NAV.length},'')}catch(_){}}
 function camPose(){if(!R3)return null;return {t:R3.controls.target.clone(),p:R3.camera.position.clone()}}
-function navUndo(e){if(e.t==='drawer')setOpen(null);else if(e.t==='panel')closePanelUI();else if(e.t==='editor')closeEditorUI();else if(e.t==='room'&&e.pose)flyTo(e.pose.t,e.pose.p)}
+function navUndo(e){if(e.t==='dlg')closeAddUI();else if(e.t==='drawer')setOpen(null);else if(e.t==='panel')closePanelUI();else if(e.t==='editor')closeEditorUI();else if(e.t==='room'&&e.pose)flyTo(e.pose.t,e.pose.p)}
 addEventListener('popstate',ev=>{const n=(ev.state&&ev.state.n)||0;while(NAV.length>n)navUndo(NAV.pop())});
 function closePanel(){const t=navTop();if(t&&t.t==='panel'&&panelObj)history.back();else closePanelUI()}
 function closeEditor(){const t=navTop();if(t&&t.t==='editor'&&edOpen)history.back();else closeEditorUI()}
 function closePanelUI(){panelObj=null;outDrawers.clear();$('panel').classList.remove('on');$('panel').setAttribute('aria-hidden','true');R3&&R3.renderer.domElement.focus({preventScroll:true})}
 let EDITMODE=false;
 function setEditMode(on){EDITMODE=!!on;document.body.classList.toggle('editmode',EDITMODE);$('editBar').hidden=!EDITMODE;if(EDITMODE)$('hint').style.opacity=0;$('editBtn').setAttribute('aria-pressed',EDITMODE)}
-$('editBar').addEventListener('click',e=>{const b=e.target.closest('[data-eb]');if(!b)return;if(b.dataset.eb==='adv'){setEditMode(false);openEditor(panelObj?secFor(panelObj):null)}else setEditMode(false)});
+$('editBar').addEventListener('click',e=>{const b=e.target.closest('[data-eb]');if(!b)return;if(b.dataset.eb==='add'){openAdd();return}if(b.dataset.eb==='adv'){setEditMode(false);openEditor(panelObj?secFor(panelObj):null)}else setEditMode(false)});
 function plateEdit(st){
   const plate=st.closest('[data-obj]');const o=objById(plate.dataset.obj);if(!o||!o.row||st.querySelector('input'))return;
   const ref=o.row,old=ref.amt;st.classList.add('editing');st.innerHTML=`<input class="edin" type="text" inputmode="decimal" dir="ltr" value="${esc(String(Math.round(old*100)/100))}" aria-label="סכום חדש">`;
@@ -801,8 +875,8 @@ async function doImport(file,msgEl){
 }
 /* ---------- changes to copy back into the source sheet ---------- */
 function flatMonth(b){const m=new Map();if(!b)return m;
-  for(const c of b.holdings)for(const r of c.rows)m.set('h|'+key(c.cat)+'|'+key(r.loc),{where:shortName(c.cat)+' › '+first(r.loc),amt:r.amt});
-  for(const x of b.buckets)m.set('b|'+key(x.group)+'|'+key(x.label),{where:x.group+' › '+x.label,amt:x.amt});
+  for(const c of b.holdings)for(const r of c.rows)m.set('h|'+key(c.cat)+'|'+key(r.loc),{where:shortName(c.cat)+' › '+first(r.loc),amt:r.amt,note:rest(r.loc)});
+  for(const x of b.buckets)m.set('b|'+key(x.group)+'|'+key(x.label),{where:x.group+' › '+first(x.label),amt:x.amt,note:rest(x.label)});
   for(const [g,t] of [['red','מעשרות שכבר משולמים'],['green','מעשר להוסיף']])for(const x of b.maaser[g])m.set('m|'+g+'|'+key(x.label),{where:t+' › '+x.label,amt:x.amt});
   return m}
 function recordDiff(oldMonths,newMonths){
@@ -823,7 +897,12 @@ function autoDone(months){
   const before=CHANGES.length;
   CHANGES=CHANGES.filter(c=>{const b=months.find(m=>key(m.month)===key(c.month));
     if(c.k.startsWith('M|'))return !(c.to==='נוסף'?!!b:!b);
-    if(!b)return true;const v=flatMonth(b).get(c.k);
+    if(!b)return true;
+    if(c.k.startsWith('NC|'))return !b.holdings.some(h=>key(h.cat)===c.k.slice(3));
+    if(c.k.startsWith('NR|'))return !flatMonth(b).has('h|'+c.k.slice(3));
+    if(c.k.startsWith('NB|'))return !flatMonth(b).has('b|'+c.k.slice(3));
+    if(c.k.startsWith('T|')){const w=flatMonth(b).get(c.k.slice(2));const nz=x=>String(x||'').replace(/\s+/g,' ').trim();return !(w&&nz(w.note)===nz(c.to))}
+    const v=flatMonth(b).get(c.k);
     if(c.to==null)return !!v;return !(v&&Math.abs((v.amt||0)-c.to)<0.005)});
   return before-CHANGES.length}
 function applySheetDoc(doc){

@@ -6,7 +6,7 @@
 /* עדכון אוטומטי: האתר בודק כל דקה (וגם בכל חזרה אליו) אם עלתה גרסה חדשה.
    אם כן, הוא שומר קודם את כל מה שבאמצע (window.__beforeUpdate באפליקציה) ואז נטען מחדש בגרסה החדשה,
    גם אם הוא פתוח באמצע עבודה. בכל עדכון קוד מעלים את המספר כאן ואת docs/version.txt לאותו מספר. */
-(function(){var V='18';window.APP_V=V;var busy=false,going=false;
+(function(){var V='19';window.APP_V=V;var busy=false,going=false;
 function go(t){if(going)return;going=true;
   var d=document.createElement('div');d.textContent='מתעדכן לגרסה חדשה…';d.style.cssText='position:fixed;z-index:99;left:50%;top:14px;transform:translateX(-50%);background:#3a2a1c;color:#fff8ec;padding:8px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)';
   (document.body||document.documentElement).appendChild(d);
@@ -232,6 +232,29 @@ body.editmode #editBtn{background:#f2cf4a;color:#3a2a1c}
 .dcard .dmore{font:inherit;font-size:12px;font-weight:700;background:transparent;border:1.5px solid #8a5a32;color:#5a3d26;border-radius:999px;padding:3px 12px;cursor:pointer}
 .dcard .edin{width:7em;font-size:18px;padding:2px 6px}
 .dcard.saved{background:#e3f6e8}
+
+.dcard .ren{cursor:text}.dcard .dn.ren::after,.dcard .dk.ren::after{content:" ✎";font-size:.8em;opacity:.6}
+.dcard .dnote.ren{border:1.5px dashed rgba(138,90,50,.35);border-radius:8px;padding:3px 6px;cursor:text}
+.dcard .dnote.ren::after{content:" ✎";opacity:.6}
+.dcard .editing::after{content:none!important}
+.dcard .edt{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:4px 6px;border:2px solid #8a5a32;border-radius:8px;resize:vertical}
+.dcard .dextra{font-size:11.5px;margin:0 0 6px;opacity:.75}
+.dcard .dbtns{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.addwrap{position:fixed;inset:0;z-index:45;background:rgba(40,28,18,.38);display:grid;place-items:center;padding:12px}
+.adlg{background:#fffaf0;border:3px solid #8a5a32;border-radius:18px;padding:14px 16px;width:min(430px,100%);max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:10px;box-sizing:border-box}
+.adlg h3{margin:0;font-size:18px}
+.aopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px}
+.aopts label{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;border:2px solid #d9c6ad;border-radius:12px;padding:8px 4px;cursor:pointer;font-size:14px;background:#fff}
+.aopts label:has(input:checked){border-color:#8a5a32;background:#fff1c9}
+.aopts input{position:absolute;opacity:0;pointer-events:none}
+.aopts small{font-size:11px;opacity:.7}
+.af{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:600}
+.af[hidden]{display:none}
+.af input,.af select,.af textarea{font:inherit;font-size:16px;font-weight:400;padding:8px 10px;border:2px solid #d9c6ad;border-radius:10px;background:#fff}
+.aerr{color:#c0392b;margin:0;font-size:13px;font-weight:700}
+.abtn{display:flex;gap:8px}
+.abtn button{font:inherit;font-weight:700;font-size:15px;border-radius:999px;padding:8px 18px;border:2px solid #8a5a32;background:transparent;color:#5a3d26;cursor:pointer}
+.abtn .main{background:#8a5a32;color:#fff}
 </style>
 </head>
 <body>
@@ -244,7 +267,7 @@ body.editmode #editBtn{background:#f2cf4a;color:#3a2a1c}
 <div class="acctMenu" id="acctMenu" hidden></div>
 <div class="toprow" id="toprow"><span class="pill"><span class="dot" id="syncdot"></span><span id="synctxt">טוען…</span></span><span class="where" id="where">כל הבית</span></div>
 <div id="todo" hidden></div>
-<div id="editBar" hidden><span>✎ לחצו על סכום כדי לשנות</span><div><button type="button" data-eb="adv">עוד אפשרויות</button><button type="button" data-eb="done" class="main">סיום</button></div></div>
+<div id="editBar" hidden><span>✎ מצב עריכה</span><div><button type="button" data-eb="add">➕ הוספה</button><button type="button" data-eb="adv">עוד אפשרויות</button><button type="button" data-eb="done" class="main">סיום</button></div></div>
 <div class="hint" id="hint">אצבע אחת מזיזה · צביטה לזום · סיבוב בשתי אצבעות מסובב את הבית</div>
 <div class="cam" id="cam">
   <button type="button" data-c="in" aria-label="התקרבות">+</button>
@@ -267,6 +290,6 @@ body.editmode #editBtn{background:#f2cf4a;color:#3a2a1c}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>
