@@ -6,7 +6,7 @@
 /* עדכון אוטומטי: האתר בודק כל דקה (וגם בכל חזרה אליו) אם עלתה גרסה חדשה.
    אם כן, הוא שומר קודם את כל מה שבאמצע (window.__beforeUpdate באפליקציה) ואז נטען מחדש בגרסה החדשה,
    גם אם הוא פתוח באמצע עבודה. בכל עדכון קוד מעלים את המספר כאן ואת docs/version.txt לאותו מספר. */
-(function(){var V='39';window.APP_V=V;var busy=false,going=false;
+(function(){var V='40';window.APP_V=V;var busy=false,going=false;
 function go(t){if(going)return;going=true;
   var d=document.createElement('div');d.textContent='מתעדכן לגרסה חדשה…';d.style.cssText='position:fixed;z-index:99;left:50%;top:14px;transform:translateX(-50%);background:#3a2a1c;color:#fff8ec;padding:8px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)';
   (document.body||document.documentElement).appendChild(d);
@@ -265,6 +265,20 @@ body.editmode #editBtn{background:#f2cf4a;color:#3a2a1c}
 #addMenu button:hover{border-color:#8a5a32;background:#fff1c9}
 #placeBar{position:fixed;z-index:23;left:50%;transform:translateX(-50%);top:130px;width:max-content;max-width:calc(100% - 24px);background:#2e9b4f;color:#fff;border-radius:999px;padding:6px 8px 6px 16px;font-weight:700;font-size:14px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 12px rgba(0,0,0,.2)}
 #placeBar[hidden]{display:none}
+#guide{position:fixed;z-index:40;left:10px;right:10px;margin:0 auto;max-width:480px;display:flex;align-items:flex-end;gap:8px;pointer-events:none}
+#guide[hidden]{display:none}
+#guide .gface{flex:none;width:72px;height:72px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.25);object-fit:cover;animation:gnod 2.6s ease-in-out infinite;pointer-events:auto}
+#guide .gface.cheer{animation:gjump .9s ease-in-out infinite}
+@keyframes gnod{0%,100%{transform:rotate(0)}50%{transform:rotate(-5deg) translateY(-2px)}}
+@keyframes gjump{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px) rotate(4deg)}}
+#guide .gbub{flex:1;background:#fff;color:#3b2a1c;border-radius:18px 18px 4px 18px;padding:11px 13px 10px;box-shadow:0 6px 20px rgba(60,35,10,.25);font-size:14.5px;line-height:1.55;pointer-events:auto;animation:gin .25s ease-out;max-height:46vh;overflow:auto}
+@keyframes gin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#guide .gtx b{color:#2e6b3f}
+#guide .gnav{display:flex;gap:6px;align-items:center;margin-top:9px;flex-wrap:wrap}
+#guide .gcnt{font-size:12px;color:#9a8670;margin-left:auto}
+#guide button{font:inherit;font-size:13.5px;font-weight:700;border:0;border-radius:999px;padding:6px 14px;background:#2e9b4f;color:#fff;cursor:pointer}
+#guide button.sec{background:#efe7da;color:#6b4426}
+body.guiding #addFab,body.guiding #todo,body.guiding #cam{display:none!important}
 #layBar{position:fixed;z-index:23;left:50%;transform:translateX(-50%);top:122px;width:max-content;max-width:calc(100% - 20px);background:#2e9b4f;color:#fff;border-radius:16px;padding:8px 10px;font-weight:700;font-size:13.5px;display:flex;flex-direction:column;gap:6px;align-items:center;box-shadow:0 4px 12px rgba(0,0,0,.2);text-align:center}
 #layBar[hidden]{display:none}
 #layBtns{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
@@ -288,8 +302,8 @@ body.editmode #editBtn{background:#f2cf4a;color:#3a2a1c}
 </header>
 <div class="acctMenu" id="acctMenu" hidden></div>
 <div class="toprow" id="toprow"><span class="pill"><span class="dot" id="syncdot"></span><span id="synctxt">טוען…</span></span><span class="where" id="where">כל הבית</span></div>
-<div id="todo" hidden></div>
-<div id="addFab" hidden><div id="addMenu" hidden role="menu"><button type="button" role="menuitem" data-add="cab">🗄️ הוסף ארונית חדשה</button><button type="button" role="menuitem" data-add="dresser">🗃️ הוסף שידה חדשה</button><button type="button" role="menuitem" data-add="drawer">➕ הוסף מגירה בשידה קיימת</button><button type="button" role="menuitem" data-add="layout">🛋️ סידור הבית (הזזה, סיבוב וגודל)</button></div><button type="button" id="addBtn" aria-expanded="false" aria-controls="addMenu">➕ הוספת אלמנטים</button></div>
+<div id="todo" hidden></div><div id="guide" hidden></div>
+<div id="addFab" hidden><div id="addMenu" hidden role="menu"><button type="button" role="menuitem" data-add="cab">🗄️ הוסף ארונית חדשה</button><button type="button" role="menuitem" data-add="dresser">🗃️ הוסף שידה חדשה</button><button type="button" role="menuitem" data-add="drawer">➕ הוסף מגירה בשידה קיימת</button><button type="button" role="menuitem" data-add="layout">🛋️ סידור הבית (הזזה, סיבוב וגודל)</button><button type="button" role="menuitem" data-add="guide">🎓 הדרכה: מה יש בבית?</button></div><button type="button" id="addBtn" aria-expanded="false" aria-controls="addMenu">➕ הוספת אלמנטים</button></div>
 <div id="layBar" hidden><div id="layTxt"></div><div id="layBtns"></div></div><div id="placeBar" hidden><span id="placeTxt"></span><button type="button" data-pb="cancel">ביטול</button></div>
 <div id="editBar" hidden><span>✎ מצב עריכה</span><div><button type="button" data-eb="adv">עוד אפשרויות</button><button type="button" data-eb="done" class="main">סיום</button></div></div>
 <div class="hint" id="hint">אצבע אחת מזיזה · צביטה לזום · סיבוב בשתי אצבעות מסובב את הבית</div>
@@ -314,6 +328,6 @@ body.editmode #editBtn{background:#f2cf4a;color:#3a2a1c}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=39"></script>
+<script src="app.js?v=40"></script>
 </body>
 </html>

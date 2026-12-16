@@ -1090,15 +1090,39 @@ document.addEventListener('change',async e=>{if(e.target.id!=='jsonFile')return;
   catch(err){msg.textContent='הקובץ הזה לא נראה כמו גיבוי של האפליקציה.';msg.style.background=''}e.target.value=''});
 
 /* ---------- dock, welcome, account ---------- */
+// ---- the guide: a character that walks a new user through the house, room by room ----
+const GUIDE=[
+ {go:'all',t:'שלום! 👋 אני המדריך של <b>"הכסף שלנו"</b>.<br>כאן כל הכסף של המשפחה מוצג כמו <b>בית</b>: כל סוג של כסף גר בחדר משלו, וכל חשבון הוא <b>מגירה</b>. בוא/י נעבור יחד על החדרים.'},
+ {go:'all',t:'🏠 <b>מרכז הבית</b><br>על השטיח שבאמצע הבית רשום <b>כל הכסף של המשפחה</b>, מכל החדרים יחד. זה המספר הכי חשוב בבית.'},
+ {go:'liquid',t:'💧 <b>חדר הכספים הנזילים</b><br>כסף שאפשר להשתמש בו כמעט מיד. החדר עונה על השאלה <b>איפה הכסף נמצא</b>: בנקים, השקעות שאפשר למשוך, מזומן ואפליקציות תשלום.'},
+ {go:'liquid',t:'✍️ <b>צעד 1 בבניית הבית</b><br>לכל חשבון כזה יש מגירה. פותחים אותה ורושמים את הסכום שיש בו היום. כל השידות יחד = כל הכסף הנזיל, והסכום הכולל מופיע על השטיח.'},
+ {go:'split',t:'🎯 <b>חדר ייעוד הכספים</b><br>זה <b>אותו כסף נזיל</b>, אבל מסודר לפי השאלה <b>למה הוא מיועד</b>:<br>• <b>כספים לא שלנו</b>: כסף שאצלנו אבל לא שייך לנו (למשל מעשרות או כסף להחזיר).<br>• <b>כספים שלנו</b>: כל מגירה היא מטרה (רכב, טיולים, כרית ביטחון...).'},
+ {go:'split',t:'✍️ <b>צעד 2</b><br>מחלקים את כל הכסף הנזיל למגירות של ייעוד, עד שכל שקל קיבל תפקיד.<br>השלט שבין החדרים בודק את זה: <b style="color:#2e7d43">ירוק</b> = יש הלימה, <b style="color:#b3261e">אדום</b> = יש פער שצריך לסדר.'},
+ {go:'locked',t:'🔒 <b>חדר הכספים הנעולים</b><br>כסף לטווח ארוך שלא נוגעים בו עכשיו: <b>קופות פנסיה</b>, <b>קופות גמל</b> ו<b>קופות השתלמות</b>.<br>✍️ <b>צעד 3</b>: לכל קופה מגירה עם הסכום העדכני מהדוח או מאתר הקופה.'},
+ {go:'kids',t:'🧸 <b>פינת הילדים</b><br>לכל ילד ארונית משלו, עם כל מה שנחסך עבורו. לידן שידות של קופות החיסכון של הילדים, כמו גמל מקצבת הילדים או "חיסכון לכל ילד".<br>✍️ <b>צעד 4</b>: רושמים את החסכונות של כל ילד.'},
+ {go:'trend',t:'📈 <b>חדר המגמה</b><br>בטלוויזיה יש גרף של ההון שלכם לאורך זמן, ועל השטיח רשום כמה הוא השתנה מהחודש הקודם. לחיצה על הטלוויזיה פותחת את הגרף המלא.<br>✍️ <b>צעד 5</b>: מעדכנים את הסכומים פעם בחודש, והגרף מתמלא לבד.'},
+ {go:'locked',t:'🗃️ <b>איך עובדים עם הרהיטים</b><br>• על הגג של כל שידה: השם, הסכום, וכמה עלה (▲) או ירד (▼).<br>• לחיצה על מגירה פותחת אותה: סכום, שינוי והערות.<br>• לחיצה על הסכום או על ✎ מאפשרת לשנות אותו.'},
+ {go:'all',t:'🛠️ <b>כלים שיעזרו לך</b><br>• <b>➕ הוספת אלמנטים</b>: הוספת ארונית, שידה או מגירה במקום שבוחרים בבית.<br>• <b>🛋️ סידור הבית</b>: הזזה, סיבוב ושינוי גודל של רהיטים ושטיחים.<br>• הכפתורים למטה קופצים ישר לכל חדר.'},
+ {go:'all',t:'📄 <b>החיבור לגיליון</b><br>אם יש לכם גיליון Google, הבית מתעדכן ממנו לבד. כשמשנים משהו כאן, מופיעה רשימה "יש לעדכן את הנתונים הבאים בגיליון המקור" שמזכירה מה להעתיק לגיליון.'},
+ {go:'all',t:'🎉 <b>זהו, סיימנו!</b><br>עכשיו הבית שלך. אפשר לחזור להדרכה בכל זמן דרך <b>➕ הוספת אלמנטים ← 🎓 הדרכה</b>.',cheer:true}];
+let GIDX=-1;
+function guideShow(i){GIDX=i;const st=GUIDE[i];const el=$('guide');el.hidden=false;document.body.classList.add('guiding');
+  el.innerHTML=`<img class="gface${st.cheer?' cheer':''}" src="guide-face.jpg" alt=""><div class="gbub" role="dialog" aria-live="polite"><div class="gtx">${st.t}</div><div class="gnav"><span class="gcnt">${i+1}/${GUIDE.length}</span>${i>0?'<button type="button" class="sec" data-g="prev">הקודם</button>':''}<button type="button" data-g="next">${i===GUIDE.length-1?'סיום':i===0?'בואו נתחיל':'הבא'}</button>${i<GUIDE.length-1?'<button type="button" class="sec" data-g="skip">דילוג</button>':''}</div></div>`;
+  el.style.bottom=(($('dock').offsetHeight||70)+10)+'px';
+  if(st.go){closeCardNow();if(panelObj)closePanelUI();goRoom(st.go)}}
+function guideEnd(){GIDX=-1;$('guide').hidden=true;document.body.classList.remove('guiding');try{localStorage.setItem('guide.v1','1')}catch(e){}}
+function startGuide(){if(!D.cur||!R3)return;guideShow(0)}
+$('guide').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;const a=b.dataset.g;if(a==='skip')guideEnd();else if(a==='prev')guideShow(Math.max(0,GIDX-1));else if(GIDX>=GUIDE.length-1)guideEnd();else guideShow(GIDX+1)});
 function renderDock(){
   {const fb=$('addFab');fb.hidden=!(D.cur&&canEdit());fb.style.bottom=(($('dock').offsetHeight||70)+14)+'px'}
   if(!D.cur){$('dock').innerHTML='';return}
+  if(GIDX<0&&!renderDock.tried){renderDock.tried=true;let seen=null;try{seen=localStorage.getItem('guide.v1')}catch(e){}if(!seen)setTimeout(()=>{if(GIDX<0&&$('welcome').hidden!==false)startGuide()},1200)}
   const c=calc(D.cur),L=D.history[D.history.length-1];
   $('dock').innerHTML=[['all','מרכז הבית',c.total],['liquid','נזילים',c.liqTotal],['split','ייעוד הכספים',c.notOursT+c.oursT],['locked','נעולים',c.lockTotal],['kids','פינת ילדים',kidsTotal(D.cur)],['trend','מגמה',L?L.liquid:c.oursT]].map(([k,l,v])=>`<button class="chipb${k===lastWhere?' here':''}" type="button" data-go="${k}"><b>${esc(l)}</b><span class="n">${esc(short(v))}</span></button>`).join('');
   status(MODE==='live'?'הנתונים שלך · '+D.cur.month:MODE==='local'?'מקומי · '+D.cur.month:'הדגמה · נתונים לדוגמה',MODE==='demo'?'warn':'ok');
 }
 $('addBtn').addEventListener('click',()=>{const m=$('addMenu');m.hidden=!m.hidden;$('addBtn').setAttribute('aria-expanded',String(!m.hidden))});
-$('addMenu').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;if(b.dataset.add==='layout'){closeAddMenu();enterLay()}else setPlace(b.dataset.add)});
+$('addMenu').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;if(b.dataset.add==='guide'){closeAddMenu();startGuide();return}if(b.dataset.add==='layout'){closeAddMenu();enterLay()}else setPlace(b.dataset.add)});
 $('layBar').addEventListener('click',e=>{const b=e.target.closest('[data-ly]');if(b)layAct(b.dataset.ly)});
 $('placeBar').addEventListener('click',e=>{if(e.target.closest('[data-pb=cancel]'))cancelPlace()});
 document.addEventListener('pointerdown',e=>{if(!$('addMenu').hidden&&!e.target.closest('#addFab'))closeAddMenu()});
