@@ -6,7 +6,7 @@
 /* עדכון אוטומטי: האתר בודק כל דקה (וגם בכל חזרה אליו) אם עלתה גרסה חדשה.
    אם כן, הוא שומר קודם את כל מה שבאמצע (window.__beforeUpdate באפליקציה) ואז נטען מחדש בגרסה החדשה,
    גם אם הוא פתוח באמצע עבודה. בכל עדכון קוד מעלים את המספר כאן ואת docs/version.txt לאותו מספר. */
-(function(){var V='20';window.APP_V=V;var busy=false,going=false;
+(function(){var V='21';window.APP_V=V;var busy=false,going=false;
 function go(t){if(going)return;going=true;
   var d=document.createElement('div');d.textContent='מתעדכן לגרסה חדשה…';d.style.cssText='position:fixed;z-index:99;left:50%;top:14px;transform:translateX(-50%);background:#3a2a1c;color:#fff8ec;padding:8px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)';
   (document.body||document.documentElement).appendChild(d);
@@ -269,6 +269,7 @@ body.editmode #editBtn{background:#f2cf4a;color:#3a2a1c}
 .ghostlbl{pointer-events:auto;cursor:pointer;background:#2e9b4f;color:#fff;font-weight:800;font-size:13px;border:2.5px solid #fff;border-radius:999px;padding:4px 12px;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,.25);animation:gpulse 1.2s ease-in-out infinite}
 @keyframes gpulse{50%{transform:translateY(-4px)}}
 .adlg.fixed .aopts{display:none}
+.dcard .ddel{border-color:#c0392b;color:#c0392b;margin-top:6px}.dcard .ddel.armed{background:#c0392b;color:#fff}
 </style>
 </head>
 <body>
@@ -306,6 +307,6 @@ body.editmode #editBtn{background:#f2cf4a;color:#3a2a1c}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>
