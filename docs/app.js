@@ -562,9 +562,7 @@ function build3D(){
   {const w=wWin[0];const a=bx(R,1000,90,190,4,210,160,'#b98d5f'),b=bx(R,1004,100,200,2,190,140,'#cfe8f3');w.attach.push(a,b)}
   // liquid room + split corner
   rug3(R,[270,1270,730,1730],'#fff6dc','#c9a27a');floorText(R,[['היכן נמצאים',.75],['הכספים הנזילים שלי',.75],[fmt(c.liqTotal),1.3]],305,1315,390,370,'#6b4426');plant3(R,960,1960,.8);
-  {const L=c.liqTotal,S=c.notOursT+c.oursT,ok=Math.abs(L-S)<1;
-   rug3(R,[220,2200,780,2690],ok?'#e6f4e2':'#fbe3e1',ok?'#4f9a55':'#c9483f');
-   floorText(R,[[ok?'✓ יש הלימה בין החדרים':'✗ אין הלימה בין החדרים',1],['נזילים '+fmt(L),.7],['ייעוד '+fmt(S),.7],...(ok?[]:[['פער '+fmt(Math.abs(L-S)),.8]])],265,2250,470,390,ok?'#2f7a3a':'#b3261e')}plant3(R,60,2700,.8);plant3(R,940,2700,.8);
+  rug3(R,[220,2200,780,2690],'#fde3ec','#d9708e');floorText(R,[['מה הייעוד',1],['של הכספים',1]],265,2290,470,310,'#b0456c');plant3(R,60,2700,.8);plant3(R,940,2700,.8);
   // locked room
   rug3(R,[1420,420,1800,800],'#efe2cf','#c9a27a');floorText(R,[['כספים נעולים',1],[fmt(c.lockTotal),1.3]],1462,480,296,240,'#6b4426');armchair3(R,1890,820);lamp3(R,2140,120);bx(R,1030,860,0,60,120,200,'#9b6b45',{edges:true});
   rug3(R,[1960,KGATE[0]+10,2440,KGATE[1]-10],'#fde3ec','#e98fb0');
@@ -590,7 +588,8 @@ function build3D(){
   if(OPEN){const k=OPEN.id+':'+OPEN.i;if(MOVERS.some(m=>m.key===k))setOpen(OPEN.id,OPEN.i,true);else OPEN=null}
   ghosts3(R);
   // signs and plates
-  label('מה הייעוד של הכספים','sign split',500,2715,30);
+  {const L=c.liqTotal,S=c.notOursT+c.oursT,ok=Math.abs(L-S)<1;
+   label(`${ok?'✓ יש הלימה בין החדרים':'✗ אין הלימה בין החדרים'}<small>נזילים <span class="n">${esc(fmt(L))}</span> · ייעוד <span class="n">${esc(fmt(S))}</span>${ok?'':` · פער <span class="n">${esc(fmt(Math.abs(L-S)))}</span>`}</small>`,'sign match '+(ok?'good':'bad'),470,2000,160)}
 
   label('חדר המגמה','sign trend',2300,1900,40);
   for(const o of OBJ)if(o.kind!=='tv'&&!o.roof)label(plateHTML(o),o.kind==='safe'?'plate safe':'plate',o.u+o.wu/2,o.v+o.wv/2,16+o.h+26,o.id);
