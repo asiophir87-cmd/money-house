@@ -184,7 +184,7 @@ function buildObjects(){
      drawers:kidRows(b,k.name).map(({cat,row})=>{const pc=findCat(D.prev,cat.cat);const pr=pc&&pc.rows.find(r=>first(r.loc).includes(t));return {ref:row,label:shortName(cat.cat)+(rest(row.loc)?'\n'+rest(row.loc):'')+'\n'+first(row.loc),amt:row.amt,delta:dlt(row.amt,pr?.amt)}})}}),
     [2320,2505,2690,2875].map(x=>({f:'v',at:x,wall:0})),[170,110,210,'wardrobe']);
   const H=D.history,L=H[H.length-1];
-  for(const ob of o){ob.dl=drawersOf(ob,c,p);const n=ob.dl.length;if(!n||ob.type==='cabinet')continue;
+  for(const ob of o){ob.dl=drawersOf(ob,c,p);const n=ob.dl.length;if(ob.type==='cabinet')ob.roof=true;if(!n||ob.type==='cabinet')continue;
     const cols=ob.type==='dresser'&&n>4?2:1,rows=Math.ceil(n/cols),need=rows*DH+16;ob.cols=cols;ob.rows=rows;
     ob.h=ob.type==='dresser'?Math.max(100,need):Math.max(ob.h,need);
     if(ob.type==='dresser'||ob.room==='kids')ob.roof=true;
@@ -299,6 +299,7 @@ function dresser3(par,o){
     faceText(dg,first(o.title),a0+along/2,z+h*.68,along-26,46,f,faceAt+5,ink,id);
     const hinge=f==='v'?new THREE.Vector3(a0*K,0,(faceAt+5)*K):new THREE.Vector3((faceAt+5)*K,0,a0*K);
     dg.children.forEach(ch=>ch.position.sub(hinge));dg.position.copy(hinge);dg.userData.drw={id,i:0};
+    if(o.roof)roofText(g,o,f,along,depth,z+h+6);
     MOVERS.push({g:dg,key:id+':0',door:true,ang:f==='v'?-1.9:1.9,k:0,goal:0,anchor:pt(a0+along/2,depth*.2,z+h+12)});
     return}
   bx(g,u,v,z,wu,wv,h,color,{edges:true,id});bx(g,u-4,v-4,z+h,wu+8,wv+8,6,mix(color,-.18),{id,edges:true});
