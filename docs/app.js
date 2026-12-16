@@ -562,7 +562,7 @@ function build3D(){
   rug3(R,[40,2060,470,2710],'#fde3ec','#d9708e');rug3(R,[530,2060,960,2710],'#fff3c4','#e0b53a');
   floorText(R,['כספים','לא שלנו'],90,2350,330,250,'#c2476b');floorText(R,['כספים','שלנו'],580,2350,330,250,'#b38a12');plant3(R,60,2700,.8);plant3(R,940,2700,.8);
   // locked room
-  rug3(R,[1420,420,1800,800],'#efe2cf','#c9a27a');armchair3(R,1520,560);lamp3(R,2140,120);bx(R,1030,860,0,60,120,200,'#9b6b45',{edges:true});
+  rug3(R,[1420,420,1800,800],'#efe2cf','#c9a27a');floorText(R,[['כספים נעולים',1],[fmt(c.lockTotal),1.3]],1462,480,296,240,'#6b4426');armchair3(R,1890,820);lamp3(R,2140,120);bx(R,1030,860,0,60,120,200,'#9b6b45',{edges:true});
   rug3(R,[1960,KGATE[0]+10,2440,KGATE[1]-10],'#fde3ec','#e98fb0');
   const tiles=['#f7c8d4','#cfe9f5','#fbe7a4','#d8f0cf'];for(let i=0;i<4;i++)for(let j=0;j<4;j++)bx(R,2440+i*90,270+j*90,0,90,90,3,tiles[(i+j)%4],{cast:false});
   bx(R,2174,KGATE[0]-30,0,26,30,360,'#e98fb0',{edges:true});bx(R,2174,KGATE[1],0,26,30,360,'#6fb6e0',{edges:true});bx(R,2166,KGATE[0]-40,360,42,KGATE[1]-KGATE[0]+80,26,'#f6d55c',{edges:true});
@@ -593,7 +593,6 @@ function build3D(){
    label(`${ok?'✓ יש הלימה בין החדרים':'✗ אין הלימה בין החדרים'}<small>נזילים <span class="n">${esc(fmt(L))}</span> · ייעוד <span class="n">${esc(fmt(S))}</span>${ok?'':` · פער <span class="n">${esc(fmt(Math.abs(L-S)))}</span>`}</small>`,'sign match '+(ok?'good':'bad'),470,2000,160)}
   label('מה הייעוד של הכספים','sign split',500,2715,30);
 
-  label(`כספים נעולים · <span class="n">${esc(fmt(c.lockTotal))}</span>`,'sign',1600,60,390);
   label(`פינת הילדים · <span class="n">${esc(fmt(kidsT))}</span>`,'sign kids',2190,(KGATE[0]+KGATE[1])/2,400);
   label('חדר המגמה','sign trend',2300,1900,40);
   for(const o of OBJ)if(o.kind!=='tv'&&!o.roof)label(plateHTML(o),o.kind==='safe'?'plate safe':'plate',o.u+o.wu/2,o.v+o.wv/2,16+o.h+26,o.id);
