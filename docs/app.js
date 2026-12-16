@@ -588,7 +588,8 @@ function build3D(){
   // hall
   rugG(R,'hall',[1250,1250,1750,1750],'#e9d8bf','#b98d5f',[[['מרכז הבית',1],[fmt(c.total),1.25],['סך הכל בבית',.6]],'#6b4426'],[1295,1320,410,360]);decoG(R,'bench-h',1080,1810,g=>bx(g,1040,1700,0,80,220,90,'#9b6b45',{edges:true}));decoG(R,'p-h1',1080,1660,g=>plant3(g,1080,1660,.8));decoG(R,'p-h2',1880,1080,g=>plant3(g,1880,1080,.8));
   // trend room
-  rugG(R,'trend',[2420,1350,2900,1760],'#efe2cf','#c9a27a');decoG(R,'table-t',2670,1495,g=>bx(g,2560,1430,0,220,130,45,'#9b6b45',{edges:true}));
+  {const tv=objById('tv'),d=tv&&tv.delta;rugG(R,'trend',[2420,1350,2900,1760],'#efe2cf','#c9a27a',[[['חדר המגמה',.9],['מגמת ההון',.65],[fmt(tv?tv.total:c.total),1.2],...(d!=null&&Math.round(d)?[[(d>0?'▲ ':'▼ ')+fmt(Math.abs(d))+' מהחודש הקודם',.55]]:[])],'#6b4426'],[2455,1385,410,340])}
+  decoG(R,'table-t',2952,1540,g=>bx(g,2912,1450,0,80,180,45,'#9b6b45',{edges:true}));
   decoG(R,'sofa',2660,1850,g=>{bx(g,2460,1790,16,400,120,55,'#e9e2d6',{edges:true});bx(g,2460,1880,16,400,30,120,'#e9e2d6',{edges:true});bx(g,2460,1790,16,40,120,95,'#e9e2d6',{edges:true});bx(g,2820,1790,16,40,120,95,'#e9e2d6',{edges:true});bx(g,2540,1820,71,90,50,30,'#f2c45a')});
   decoG(R,'p-t',2940,1090,g=>plant3(g,2940,1090,.9));decoG(R,'lamp-t',2070,1090,g=>lamp3(g,2070,1090));decoG(R,'desk',2105,1390,g=>{bx(g,2060,1300,0,90,180,110,'#9b6b45',{edges:true});bx(g,2075,1360,110,40,60,50,'#2a2a2e')});
   decoG(R,'tv',2710,1055,g=>{bx(g,2530,1020,0,360,70,60,'#9b6b45',{edges:true,id:'tv'});bx(g,2700,1050,60,20,20,30,'#2a2a2e',{id:'tv'});
@@ -611,9 +612,7 @@ function build3D(){
   {const L=c.liqTotal,S=c.notOursT+c.oursT,ok=Math.abs(L-S)<1;
    label(`${ok?'✓ יש הלימה בין החדרים':'✗ אין הלימה בין החדרים'}<small>נזילים <span class="n">${esc(fmt(L))}</span> · ייעוד <span class="n">${esc(fmt(S))}</span>${ok?'':` · פער <span class="n">${esc(fmt(Math.abs(L-S)))}</span>`}</small>`,'sign match '+(ok?'good':'bad'),470,2000,160)}
 
-  label('חדר המגמה','sign trend',2300,1900,40);
   for(const o of OBJ)if(o.kind!=='tv'&&!o.roof)label(plateHTML(o),o.kind==='safe'?'plate safe':'plate',o.u+o.wu/2,o.v+o.wv/2,16+o.h+26,o.id);
-  {const [tu,tv]=decoAt('tv',2710,1055);label(plateHTML(objById('tv')),'plate',tu,tv-10,330,'tv')}
   dirty=true;
 }
 
