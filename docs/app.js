@@ -165,7 +165,7 @@ function buildObjects(){
   const pens=x=>x.cat.startsWith('קופות פנסיה')||x.cat.includes('פנסיה')?1:0;
   const locked=c.locked.filter(x=>!isKidFund(x)).sort((a,b)=>pens(b)-pens(a));
   put('locked',locked.map((cat,i)=>lockObj(cat,'lk'+i)),
-    [...[1230,1490,1740].map(x=>({f:'v',at:x,wall:0})),...[420,680].map(y=>({f:'u',at:y,wall:1000}))],(it,i)=>i===0&&pens(it.cat)?[210,120,300,'wardrobe']:[180,110,160,'dresser']);
+    [...[1230,1490,1740].map(x=>({f:'v',at:x,wall:0})),...[420,680].map(y=>({f:'u',at:y,wall:1000}))],(it,i)=>i===0&&pens(it.cat)?[210,120,160,'dresser']:[180,110,160,'dresser']);
   // the kids' funds stand like gateposts at the entrance of the kids corner
   const GP=[[KGATE[0]-150,'#e98fb0'],[KGATE[1]+30,'#6fb6e0'],[60,'#9fdc9a'],[820,'#f6d55c']];
   c.locked.filter(isKidFund).forEach((cat,i)=>{const g=GP[i];const base=lockObj(cat,'kg'+i,g?g[1]:COLS[i%COLS.length]);
@@ -179,6 +179,7 @@ function buildObjects(){
   for(const ob of o){ob.dl=drawersOf(ob,c,p);const n=ob.dl.length;if(!n||ob.type==='cabinet')continue;
     const cols=ob.type==='dresser'&&n>4?2:1,rows=Math.ceil(n/cols),need=rows*DH+16;ob.cols=cols;ob.rows=rows;
     ob.h=ob.type==='dresser'?Math.max(100,need):Math.max(ob.h,need);
+    if(ob.type==='dresser')ob.roof=true;
     if(cols===2){const al=ob.f==='v'?'wu':'wv';const w=Math.max(ob[al],240),dx=(w-ob[al])/2;if(ob.f==='v')ob.u-=dx;else ob.v-=dx;ob[al]=w}}
   o.push({id:'tv',room:'trend',kind:'tv',title:'מגמת ההון',short:'מגמת ההון',total:L?L.total:c.total,delta:L?L.delta:null,color:'#7fb4e6'});
   OBJ=o;
@@ -256,6 +257,19 @@ function faceText(par,text,ca,cz,w,hh,f,faceAt,ink,id){
   if(f==='v')m.position.set(ca*K,cz*K,(faceAt+.6)*K);else{m.position.set((faceAt+.6)*K,cz*K,ca*K);m.rotation.y=Math.PI/2}
   par.add(m);if(id)tag(m,id);return m}
 let MOVERS=[],OPEN=null,CARD=null;
+function roofName(o){const t=first(o.title);if(/^lk/.test(o.id)){if(t.includes('השתלמות'))return 'קופות השתלמות';if(t.includes('פנסיה'))return 'קופות פנסיה';if(t.includes('גמל'))return 'קופות גמל'}return o.short||shortName(t)}
+function roofText(par,o,f,along,depth,zTop){
+  const w=along-10,hh=depth-10,S=6,cw=Math.round(w*S),ch=Math.round(hh*S);const c=document.createElement('canvas');c.width=cw;c.height=ch;const g=c.getContext('2d');
+  const rr=ch*.14;g.fillStyle='#fff8ec';g.strokeStyle='#8a5a32';g.lineWidth=ch*.035;g.beginPath();g.moveTo(rr,4);g.arcTo(cw-4,4,cw-4,ch-4,rr);g.arcTo(cw-4,ch-4,4,ch-4,rr);g.arcTo(4,ch-4,4,4,rr);g.arcTo(4,4,cw-4,4,rr);g.closePath();g.fill();g.stroke();
+  g.textAlign='center';g.textBaseline='middle';g.direction='rtl';
+  const d=o.delta,ds=d==null?'':Math.abs(d)<1?'ללא שינוי':(d>0?'▲ ':'▼ ')+fmt(Math.abs(d)),dc=d==null||Math.abs(d)<1?'#8b7b6b':d>0?'#2e8b57':'#c0392b';
+  const line=(t,wt,fs,y,col,dir)=>{g.font=`${wt} ${fs}px Rubik, Arial`;const mw=g.measureText(t).width;if(mw>cw*.88){fs*=cw*.88/mw;g.font=`${wt} ${fs}px Rubik, Arial`}g.direction=dir||'rtl';g.fillStyle=col;g.fillText(t,cw/2,y)};
+  const lines=ds?[.27,.56,.82]:[.32,.68];
+  line(roofName(o),700,ch*.22,ch*lines[0],'#3a2a1c');line(fmt(o.total),800,ch*.3,ch*lines[1],'#3a2a1c','ltr');if(ds)line(ds,700,ch*.15,ch*lines[2],dc,'ltr');
+  const tx=new THREE.CanvasTexture(c);tx.minFilter=THREE.LinearFilter;tx.generateMipmaps=false;tx.anisotropy=4;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w*K,hh*K),new THREE.MeshBasicMaterial({map:tx,transparent:true}));
+  m.position.set((o.u+o.wu/2)*K,(zTop+.6)*K,(o.v+o.wv/2)*K);if(f==='v')m.rotation.x=-Math.PI/2;else m.rotation.set(-Math.PI/2,0,Math.PI/2);
+  par.add(m);tag(m,o.id);return m}
 function dresser3(par,o){
   const {u,v,wu,wv,h,color,type,id}=o;const f=o.f==='v'?'v':'u';const z=16;const g=new THREE.Group();par.add(g);
   for(const [a,b] of [[u+12,v+12],[u+wu-12,v+12],[u+12,v+wv-12],[u+wu-12,v+wv-12]])tag(cyl(g,a,b,0,4,z,'#4a3322'),id);
@@ -285,6 +299,7 @@ function dresser3(par,o){
     if(type==='wardrobe'){panel(.06,.48,.05,.95);panel(.52,.94,.05,.95);knob(g,a0+.44*along,6,z+.5*h);knob(g,a0+.56*along,6,z+.5*h)}
     else for(let r=0;r<3;r++){const b0=.07+r*.31;panel(.07,.93,b0,b0+.26);knob(g,a0+.5*along,6,z+(b0+.13)*h)}
     return}
+  if(o.roof)roofText(g,o,f,along,depth,z+h+6);
   const cols=o.cols||1,rows=o.rows||dl.length,m=8,gp=5,cw=(along-2*m-(cols-1)*gp)/cols;
   const top=type==='dresser'?z+h-6:z+6+rows*DH;
   if(type==='wardrobe'&&h-(rows*DH+12)>60){const b0=(top+6-z)/h;panel(.06,.48,b0,.96);panel(.52,.94,b0,.96);knob(g,a0+.44*along,6,(top+z+h)/2);knob(g,a0+.56*along,6,(top+z+h)/2)}
@@ -314,7 +329,7 @@ function focusObj(ob){const {c,N}=objFront(ob);
   // aim through the middle of the furniture; the orbit target stays on the floor plane (y=.5), a bit behind it
   const mid=c.clone();mid.y=(16+ob.h*.55)*K;
   let d=2.6+Math.max(ob.h*1.25,ob.f==='v'?ob.wu:ob.wv)*K*1.45;if(R3.camera.aspect<.8)d*=1.55;
-  const dir=N.clone().add(new THREE.Vector3(0,.6,0)).normalize();
+  const dir=N.clone().add(new THREE.Vector3(0,ob.roof?.85:.6,0)).normalize();
   const back=(mid.y-.5)/dir.y,t=mid.clone().addScaledVector(dir,-back);t.y=.5;
   const pos=mid.clone().addScaledVector(dir,d);if(pos.distanceTo(t)<R3.controls.minDistance+.2)pos.copy(t).addScaledVector(dir,R3.controls.minDistance+.2);
   const t0=navTop();if(!(t0&&t0.t==='drawer'))navPush({t:'room',pose:camPose()});flyTo(t,pos,750)}
@@ -443,7 +458,7 @@ function build3D(){
   label(`פינת הילדים · <span class="n">${esc(fmt(kidsT))}</span>`,'sign kids',2190,(KGATE[0]+KGATE[1])/2,400);
   label(`מרכז הבית<strong class="n">${esc(fmt(c.total))}</strong>סך הכל בבית`,'sign big',1500,1500,260);
   label('חדר המגמה','sign trend',2300,1900,40);
-  for(const o of OBJ)if(o.kind!=='tv')label(plateHTML(o),o.kind==='safe'?'plate safe':'plate',o.u+o.wu/2,o.v+o.wv/2,16+o.h+26,o.id);
+  for(const o of OBJ)if(o.kind!=='tv'&&!o.roof)label(plateHTML(o),o.kind==='safe'?'plate safe':'plate',o.u+o.wu/2,o.v+o.wv/2,16+o.h+26,o.id);
   label(plateHTML(objById('tv')),'plate',2710,1045,330,'tv');
   dirty=true;
 }
