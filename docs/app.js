@@ -1348,7 +1348,7 @@ const REG=()=>firebase.firestore().collection('registry');
 const BLK=()=>firebase.firestore().collection('blocked');
 const BLOCKED_MSG='החשבון הזה נחסם על ידי מנהל האפליקציה, ולכן אין אליו גישה. אם נראה לך שזו טעות, אפשר לפנות למנהל. כדי להיכנס עם חשבון אחר, לוחצים על כפתור החשבון למעלה ואז על התנתקות.';
 function checkBlocked(u){try{Promise.resolve(BLK().doc(u.uid).get()).then(d=>{if(d&&d.exists&&user&&user.uid===u.uid){stopListening();MODE='live';showWelcome('error',BLOCKED_MSG);status('החשבון חסום','warn')}}).catch(()=>{})}catch(_){}}
-const isAdminDev=()=>{try{return localStorage.getItem('mh.admin')==='1'}catch(_){return false}};
+const isAdminDev=uid=>{try{const a=localStorage.getItem('mh.adminUid');if(a)return a===uid;return localStorage.getItem('mh.admin')==='1'}catch(_){return false}};
 try{if(/[?&]admin\b/.test(location.search))localStorage.setItem('mh.admin','1')}catch(_){}
 function regTouch(u){try{const k='mh.reg.'+u.uid,last=+localStorage.getItem(k)||0;if(Date.now()-last<6*3600e3)return;const m=u.metadata||{};
   Promise.resolve(REG().doc(u.uid).set({uid:u.uid,email:u.email||'',name:u.displayName||'',created:Date.parse(m.creationTime)||null,lastSeen:Date.now()},{merge:true})).then(()=>localStorage.setItem(k,String(Date.now()))).catch(()=>{})}catch(_){}}
@@ -1393,7 +1393,7 @@ async function openRegistry(){
   el.hidden=false;el.innerHTML='<div class="rcard"><p>טוען את מאגר הנרשמים…</p></div>';
   const head='<div class="rh"><h2>🛡️ מאגר הנרשמים</h2><button type="button" class="vx" data-r="close" aria-label="סגירה">✕</button></div>';
   try{const qs=await REG().get();const L=qs.docs.map(d=>d.data()||{}).sort((a,b)=>(b.created||0)-(a.created||0));
-    try{localStorage.setItem('mh.admin','1')}catch(_){}
+    try{localStorage.setItem('mh.admin','1');localStorage.setItem('mh.adminUid',user.uid)}catch(_){}
     let BL=null;try{const bq=await BLK().get();BL=new Set(bq.docs.map(d=>d.id))}catch(_){BL=null}
     el._csv=['שם,מייל,נרשם,כניסה אחרונה,חסום'].concat(L.map(x=>[x.name,x.email,fdt(x.created),fdt(x.lastSeen),BL&&BL.has(x.uid)?'כן':''].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(','))).join('\n');
     const nb=BL?L.filter(x=>BL.has(x.uid)).length:0;
@@ -1402,7 +1402,9 @@ async function openRegistry(){
       <ul class="rlist">${L.map(x=>{const bl=BL&&BL.has(x.uid),me=x.uid===user.uid;return `<li class="${bl?'blk':''}"><b>${esc(x.name||'(בלי שם)')}${me?' (את/ה)':''}${bl?' <span class="rtag">🚫 חסום</span>':''}</b><span dir="ltr">${esc(x.email||'')}</span><small>נרשם: ${esc(fdt(x.created))} · כניסה אחרונה: ${esc(fdt(x.lastSeen))}</small>${BL&&!me?`<button type="button" class="sbtn ${bl?'':'danger'}" data-r="${bl?'unblock':'block'}" data-uid="${esc(x.uid)}" data-mail="${esc(x.email||'')}">${bl?'✓ ביטול החסימה':'🚫 חסימה'}</button>`:''}</li>`}).join('')}</ul>
       <button type="button" class="sbtn" data-r="copy" data-what="csv">העתקת הרשימה</button><textarea hidden rows="5" dir="ltr">${esc(el._csv)}</textarea></div>`}
   catch(e){const den=e&&(e.code==='permission-denied'||/permission/i.test(e.message||''));
-    el.innerHTML=`<div class="rcard">${head}${den?`<p><b>עוד צעד אחד, פעם אחת בלבד:</b> כדי שהמאגר יישמר ושרק את/ה תוכל/י לראות אותו, צריך לעדכן את כללי האבטחה ב-Firebase.</p>
+    let other=null;try{other=localStorage.getItem('mh.adminUid')}catch(_){}
+    if(den&&other&&other!==user.uid){el.innerHTML=`<div class="rcard">${head}<p>החשבון שמחובר עכשיו (<b dir="ltr">${esc(user.email||'')}</b>) הוא לא חשבון המנהל, ולכן אין לו גישה למאגר הנרשמים.</p><p class="muted">כדי לראות את המאגר, מתנתקים ונכנסים עם חשבון המנהל.</p></div>`;return}
+    el.innerHTML=`<div class="rcard">${head}${den?`<p class="rwarn">⚠️ הכללים יגדירו את החשבון שמחובר עכשיו כמנהל: <b dir="ltr">${esc(user.email||'')}</b>. אם זה לא החשבון הנכון, אל תעתיק/י את הכללים: התנתק/י והיכנס/י עם החשבון הנכון.</p><p><b>עוד צעד אחד, פעם אחת בלבד:</b> כדי שהמאגר יישמר ושרק את/ה תוכל/י לראות אותו, צריך לעדכן את כללי האבטחה ב-Firebase.</p>
       <ol><li>לוחצים כאן על <b>העתקת הכללים</b>. הכללים כבר כוללים את המזהה של החשבון שלך כמנהל.</li><li>נכנסים ל-console.firebase.google.com ובוחרים בפרויקט.</li><li>בתפריט: <b>Firestore Database</b> (פירוש: "מסד הנתונים"), ואז הלשונית <b>Rules</b> (פירוש: "כללים").</li><li>מוחקים את כל מה שכתוב שם, מדביקים, ולוחצים <b>Publish</b> (פירוש: "פרסום").</li><li>חוזרים לכאן ופותחים שוב את מאגר הנרשמים.</li></ol>
       <button type="button" class="tbtn main" data-r="copy" data-what="rules">העתקת הכללים</button><textarea hidden rows="8" dir="ltr">${esc(regRules(user.uid))}</textarea>
       <p class="muted">אם את/ה לא מנהל/ת האפליקציה, אין צורך לעשות כלום: רק המנהל יכול לראות את המאגר.</p>`:`<p>לא הצלחנו לטעון את המאגר (${esc(e&&e.code||'שגיאה')}). נסו שוב בעוד רגע.</p>`}</div>`}
@@ -1410,7 +1412,7 @@ async function openRegistry(){
 $('acctBtn').addEventListener('click',()=>{
   if(FB&&!user){showWelcome('signin');return}
   const m=$('acctMenu');if(!m.hidden){m.hidden=true;return}
-  m.innerHTML=MODE==='live'?`<b>${esc(user.displayName||'')}</b><span>${esc(user.email||'')}</span><p class="muted">הנתונים שלך פרטיים: רק את/ה יכול/ה לקרוא ולכתוב אותם. השם והמייל שלך נשמרים ברשימת הנרשמים, שרק מנהל האפליקציה רואה.</p>${isAdminDev()?'<button class="sbtn" type="button" id="regBtn">🛡️ מאגר הנרשמים</button>':''}<button class="sbtn" type="button" id="signOut">התנתקות</button>`
+  m.innerHTML=MODE==='live'?`<b>${esc(user.displayName||'')}</b><span>${esc(user.email||'')}</span><p class="muted">הנתונים שלך פרטיים: רק את/ה יכול/ה לקרוא ולכתוב אותם. השם והמייל שלך נשמרים ברשימת הנרשמים, שרק מנהל האפליקציה רואה.</p>${isAdminDev(user.uid)?'<button class="sbtn" type="button" id="regBtn">🛡️ מאגר הנרשמים</button>':''}<button class="sbtn" type="button" id="signOut">התנתקות</button>`
     :`<b>מצב מקומי</b><p class="muted">הנתונים נשמרים רק בדפדפן הזה. כדי להתחבר עם Google ולסנכרן בין מכשירים צריך להגדיר את Firebase (ראו את קובץ ההוראות).</p>`;
   m.insertAdjacentHTML('beforeend',`<p class="muted" style="font-size:12px;opacity:.6;margin-top:8px">גרסה ${esc(String(window.APP_V||''))}</p>`);
   m.hidden=false;
