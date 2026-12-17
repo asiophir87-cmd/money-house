@@ -1257,7 +1257,7 @@ function renderDock(){
   if(GDEMO)status('הדגמה · בית לדוגמה בזמן ההדרכה','warn');else status(MODE==='live'?'הנתונים שלך · '+D.cur.month:MODE==='local'?'מקומי · '+D.cur.month:'הדגמה · נתונים לדוגמה',MODE==='demo'?'warn':'ok');
 }
 $('addBtn').addEventListener('click',()=>{const m=$('addMenu');m.hidden=!m.hidden;$('addBtn').setAttribute('aria-expanded',String(!m.hidden))});
-$('addMenu').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;if(b.dataset.add==='guide'){closeAddMenu();startGuide();return}if(b.dataset.add==='backup'){closeAddMenu();if(!B()){showWelcome(COL?'empty':'signin');return}openEditor('data');setTimeout(()=>{const d=$('bakSheet');if(d)d.scrollIntoView({block:'center',behavior:'smooth'})},500);return}if(b.dataset.add==='layout'){closeAddMenu();enterLay()}else setPlace(b.dataset.add)});
+$('addMenu').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;if(b.dataset.add==='video'){closeAddMenu();openVideo();return}if(b.dataset.add==='guide'){closeAddMenu();startGuide();return}if(b.dataset.add==='backup'){closeAddMenu();if(!B()){showWelcome(COL?'empty':'signin');return}openEditor('data');setTimeout(()=>{const d=$('bakSheet');if(d)d.scrollIntoView({block:'center',behavior:'smooth'})},500);return}if(b.dataset.add==='layout'){closeAddMenu();enterLay()}else setPlace(b.dataset.add)});
 $('layBar').addEventListener('click',e=>{const b=e.target.closest('[data-ly]');if(b)layAct(b.dataset.ly)});
 $('placeBar').addEventListener('click',e=>{if(e.target.closest('[data-pb=cancel]'))cancelPlace()});
 document.addEventListener('pointerdown',e=>{if(!$('addMenu').hidden&&!e.target.closest('#addFab'))closeAddMenu()});
@@ -1266,7 +1266,7 @@ const FB=!!(window.FIREBASE_CONFIG&&window.firebase);
 function showWelcome(kind,extra){
   const w=$('welcome'),c=$('wcard');w.hidden=false;
   const demoBtn='<button class="tbtn" type="button" data-w="demo">לראות הדגמה עם נתונים לדוגמה</button>';
-  const intro='<p>כאן כל הכסף של המשפחה מסודר כמו בית בובות: חדר לכספים הנזילים, חדר לכספים הנעולים, פינת ילדים וחדר מגמה.</p>';
+  const intro='<p>כאן כל הכסף של המשפחה מסודר כמו בית בובות: חדר לכספים הנזילים, חדר לכספים הנעולים, פינת ילדים וחדר מגמה.</p><button class="tbtn" type="button" data-w="video" style="align-self:flex-start">🎬 צפייה בסרטון הסבר (2 דקות)</button>';
   if(kind==='loading')c.innerHTML='<h1>הכסף שלנו</h1><p>טוען את הבית שלך…</p>';
   else if(kind==='signin')c.innerHTML=`<h1>הכסף שלנו</h1>${intro}<p>מתחברים עם חשבון Google, וכל אחד רואה רק את הנתונים של עצמו.</p>
     <button class="tbtn main" type="button" data-w="google" style="align-self:flex-start"><svg viewBox="0 0 24 24"><path fill="#fff" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#fff" opacity=".85" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#fff" opacity=".7" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z"/><path fill="#fff" opacity=".55" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.4 3-4.1 5.6-4.1z"/></svg>התחברות עם Google</button>
@@ -1278,7 +1278,15 @@ function showWelcome(kind,extra){
   else if(kind==='error')c.innerHTML=`<h1>הכסף שלנו</h1><p>${esc(extra||'משהו השתבש.')}</p>${demoBtn}`;
 }
 function hideWelcome(){$('welcome').hidden=true}
+// the explainer video, played in a full-screen layer
+function openVideo(){let el=$('vidLayer');
+  if(!el){el=document.createElement('div');el.id='vidLayer';el.innerHTML='<div class="vbox"><button type="button" class="vx" aria-label="סגירת הסרטון">✕</button><video controls playsinline preload="metadata" poster="tour-poster.jpg" src="tour.mp4"></video></div>';document.body.appendChild(el);
+    el.addEventListener('click',e=>{if(e.target===el||e.target.closest('.vx'))closeVideo()})}
+  el.hidden=false;const v=el.querySelector('video');try{v.currentTime=0;const p=v.play();if(p&&p.catch)p.catch(()=>{})}catch(_){}}
+function closeVideo(){const el=$('vidLayer');if(!el)return;const v=el.querySelector('video');try{v.pause()}catch(_){}el.hidden=true}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('vidLayer')&&!$('vidLayer').hidden)closeVideo()});
 $('welcome').addEventListener('click',async e=>{const b=e.target.closest('[data-w],[data-act]');if(!b)return;
+  if(b.dataset.w==='video'){openVideo();return}
   if(b.dataset.w==='demo'){MODE='demo';STATE=demoState();viewIdx=-1;hideWelcome();rebuildAll();goRoom('all');renderAcct()}
   else if(b.dataset.w==='start'){STATE={months:[starterBlock()],history:[]};viewIdx=0;for(const m of STATE.months)queueSave(m.id,monthDoc(m));saveMeta();hideWelcome();rebuildAll();openEditor('liq')}
   else if(b.dataset.w==='google')signIn();
