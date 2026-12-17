@@ -88,13 +88,14 @@ function starterBlock(){return normBlock({month:labelOf(nowSeq()),holdings:[{cat
 function demoState(){
   const kidsN=['יואב','מאיה','אורי'];
   const mkB=(month,f)=>normBlock({month,holdings:[
-    {cat:'כספים נזילים - בנקים והשקעות',rows:[{loc:'עו"ש בנק',amt:Math.round(48200*f)},{loc:'חיסכון בבנק',amt:Math.round(30500*f)},{loc:'מזומן',amt:1500},{loc:'תיק השקעות',amt:Math.round(26400*f)}]},
+    {cat:'כספים נזילים - בנקים והשקעות',rows:[{loc:'עו"ש בנק',amt:Math.round(48200*f)},{loc:'חיסכון בבנק',amt:Math.round(30500*f)},{loc:'מזומן',amt:1500},{loc:'תיק השקעות',amt:Math.round(26400*f)},{loc:'ביט',amt:600},{loc:'פייבוקס',amt:400}]},
+    {cat:'קופת גמל "הראל" (מקצבת ילדים)',kidFund:true,rows:kidsN.map((k,i)=>({loc:'גמל - '+k,amt:Math.round((14600-i*4100)*f)}))},
     {cat:'חיסכון לכל ילד ביטוח לאומי',kidFund:true,rows:kidsN.map((k,i)=>({loc:'חיסכון לכל ילד - '+k,amt:Math.round((9200-i*2700)*f)}))},
     {cat:'קופות גמל',rows:[{loc:'גמל להשקעה',amt:Math.round(41800*f)}]},
     {cat:'קופות השתלמות',rows:[{loc:'השתלמות - הורה א׳',amt:Math.round(96300*f)},{loc:'השתלמות - הורה ב׳',amt:Math.round(71200*f)}]},
     {cat:'קופות פנסיה',rows:[{loc:'פנסיה - הורה א׳',amt:Math.round(212000*f)},{loc:'פנסיה - הורה ב׳',amt:Math.round(158000*f)}]}],
     kids:kidsN.map(name=>({name})),
-    buckets:[{group:'כספים לא שלנו',label:'ועד בית',amt:900},{group:'כספים לא שלנו',label:'מעשרות',amt:2400},{group:'כספים שלנו',label:'קרן חירום',amt:30000},{group:'כספים שלנו',label:'חופשה',amt:8000},{group:'כספים שלנו',label:'רכב',amt:Math.round(25000*f)},{group:'כספים שלנו',label:'עו"ש שוטף',amt:Math.round(40000*f)}],
+    buckets:[{group:'כספים לא שלנו',label:'ועד בית',amt:900},{group:'כספים לא שלנו',label:'מעשרות',amt:2400},{group:'כספים שלנו',label:'קרן חירום',amt:30000},{group:'כספים שלנו',label:'חופשה',amt:8000},{group:'כספים שלנו',label:'רכב',amt:Math.round(25000*f)},{group:'כספים שלנו',label:'עו"ש שוטף',amt:Math.round(48200*f)+Math.round(30500*f)+1500+Math.round(26400*f)+1000-900-2400-30000-8000-Math.round(25000*f)}],
     maaser:{red:[{label:'תרומה חודשית קבועה',amt:300}],green:[{label:'להוסיף מעשר משכורת',amt:1100}],done:''}});
   const prev=mkB('אוקטובר 26',.985),cur=mkB('נובמבר 26',1);
   const s0=seqOf('נובמבר 25');const history=Array.from({length:12},(_,i)=>({month:labelOf(s0+i),total:Math.round(620000+i*9500+Math.sin(i)*6000),liquid:Math.round(88000+i*1700+Math.cos(i)*3000),note:i===4?'מענק שנתי':''}));
@@ -104,14 +105,16 @@ function demoState(){
 let STATE={months:[],history:[]};let viewIdx=-1;
 let D={cur:null,prev:null,history:[]};
 function sortMonths(){STATE.months.sort((a,b)=>(seqOf(a.month)??9e9)-(seqOf(b.month)??9e9))}
-function buildHistory(){
-  const h=(STATE.history||[]).map(x=>({month:String(x.month||''),total:num(x.total)??0,liquid:num(x.liquid)??0,note:String(x.note||'')}));
+function buildHistory(S=STATE){
+  const h=(S.history||[]).map(x=>({month:String(x.month||''),total:num(x.total)??0,liquid:num(x.liquid)??0,note:String(x.note||'')}));
   const have=new Set(h.map(x=>key(x.month)));
-  for(const m of STATE.months)if(!have.has(key(m.month))){const c=calc(m);h.push({month:m.month,total:c.total,liquid:c.oursT,note:'',auto:true})}
+  for(const m of S.months)if(!have.has(key(m.month))){const c=calc(m);h.push({month:m.month,total:c.total,liquid:c.oursT,note:'',auto:true})}
   const sq=h.map((x,i)=>[seqOf(x.month),i,x]);sq.sort((a,b)=>(a[0]??a[1]+1e9)-(b[0]??b[1]+1e9)||a[1]-b[1]);
   const out=sq.map(z=>z[2]);out.forEach((x,i)=>x.delta=i?x.total-out[i-1].total:null);return out;
 }
+let GDEMO=null; // the sample house shown during the tour (never saved)
 function derive(){
+  if(GDEMO){const m=GDEMO.months;D.cur=m[m.length-1];D.prev=m[m.length-2]||null;D.history=buildHistory(GDEMO);return}
   sortMonths();if(viewIdx<0||viewIdx>=STATE.months.length)viewIdx=STATE.months.length-1;
   D.cur=STATE.months[viewIdx]||null;D.prev=STATE.months[viewIdx-1]||null;D.history=D.cur?buildHistory():[];
 }
@@ -201,7 +204,7 @@ function buildObjects(){
      drawers:kidRows(b,k.name).map(({cat,row})=>{const pc=findCat(D.prev,cat.cat);const pr=pc&&pc.rows.find(r=>first(r.loc).includes(t));return {ref:row,label:shortName(cat.cat)+(rest(row.loc)?'\n'+rest(row.loc):'')+'\n'+first(row.loc),amt:row.amt,delta:dlt(row.amt,pr?.amt)}})}}),
     [2320,2505,2690,2875].map(x=>({f:'v',at:x,wall:0})),[170,110,210,'wardrobe']);
   const H=D.history,L=H[H.length-1];
-  for(const ob of o){ob.dl=drawersOf(ob,c,p);const n=ob.dl.length;if(ob.type==='cabinet')ob.roof=true;if(!n||ob.type==='cabinet')continue;
+  for(const ob of o){ob.dl=drawersOf(ob,c,p);const n=ob.dl.length;if(ob.type==='cabinet'||(!n&&(ob.type==='dresser'||ob.room==='kids')))ob.roof=true;if(!n||ob.type==='cabinet')continue;
     const cols=ob.type==='dresser'&&n>4?2:1,rows=Math.ceil(n/cols),need=rows*DH+16;ob.cols=cols;ob.rows=rows;
     ob.h=ob.type==='dresser'?Math.max(100,need):Math.max(ob.h,need);
     if(ob.type==='dresser'||ob.room==='kids')ob.roof=true;
@@ -750,7 +753,7 @@ function loop(now){
 let panelObj=null;const outDrawers=new Set();
 const EDR=new Map();
 const edAttr=ref=>{if(!ref||!canEdit())return '';const k='e'+EDR.size;EDR.set(k,ref);return ` data-ed="${k}" title="לחיצה לעריכת הסכום"`};
-const canEdit=()=>!!B()&&!readOnly;
+const canEdit=()=>!!B()&&!readOnly&&!GDEMO;
 function drawerHTML(id,d,total){const o=outDrawers.has(id);const ea=edAttr(d.ref);return `<div class="drawer${o?' out':''}" role="button" tabindex="0" data-drawer="${esc(id)}" aria-expanded="${o}"><span class="lb">${esc(first(d.label))}</span><b class="am n${ea?' ed':''}"${ea}>${esc(fmt(d.amt??0))}</b>${chip(d.delta)}</div>${o?`<div class="tray">${d.tray||`<div class="coins">${'<i></i>'.repeat(Math.max(1,Math.min(14,Math.round((d.amt||0)/Math.max(1,total)*14))))}</div>${esc(rest(d.label)||'אין הערות נוספות לשורה הזו')}`}</div>`:''}`}
 function gapBox(c){const g=Math.round(c.gap);return `<div class="box ${Math.abs(g)<1?'good':'bad'}"><b>${Math.abs(g)<1?'המגירות מסונכרנות עם חדר הכספים הנזילים':g>0?`יש יותר כסף במגירות: ${esc(fmt(g))} מעל מה שיש בחדר הנזילים`:`יש יותר כסף בחדר הנזילים: ${esc(fmt(-g))} שלא שובצו במגירות`}</b>\nחדר הנזילים <span class="n">${esc(fmt(c.liqTotal))}</span> · כל המגירות <span class="n">${esc(fmt(c.notOursT+c.oursT))}</span></div>`}
 function panelBody(o){
@@ -1096,22 +1099,26 @@ const GUIDE=[
  {go:'all',at:[1500,1880],t:'שלום! 👋 אני המדריך של <b>"הכסף שלנו"</b>, ואני אעשה לך סיור בבית.<br>באפליקציה הזו <b>כל הכסף של המשפחה</b> מוצג כבית בתלת־ממד שאפשר להסתובב בו. במקום טבלה מלאה מספרים, כל סוג של כסף "גר" בחדר משלו, וכל קופה, חשבון או חיסכון הוא <b>רהיט</b> או <b>מגירה</b>.'},
  {go:'all',at:[1500,1880],t:'🎯 <b>המטרה</b>: שבמבט אחד יהיה ברור<br>• כמה כסף יש לנו בסך הכל<br>• איפה הוא נמצא<br>• למה הוא מיועד<br>• איך הוא משתנה מחודש לחודש'},
  {go:'all',at:[1500,1880],t:'🏡 <b>למה דווקא בית?</b><br>את הבית שלנו אנחנו מכירים בעל פה: מה יש בכל חדר ומה שמור בכל מגירה. כשהכסף מסודר כמו בית, קל לזכור איפה כל דבר נמצא, קל לשים לב כשמשהו לא במקום, וכל בני הבית מבינים את התמונה, גם בלי ידע בכלכלה.'},
- {go:'all',at:[1780,1500],t:'🏠 <b>מרכז הבית</b><br>על השטיח שלידי רשום <b>כל הכסף של המשפחה, מכל החדרים יחד</b>. זה המספר הכי חשוב בבית. בוא/י נראה ממה הוא מורכב, חדר אחרי חדר.'},
+ {go:'all',cam:[1150,1150,1950,1950],at:[1780,1500],t:'🏠 <b>מרכז הבית</b><br>על השטיח שלידי רשום <b>כל הכסף של המשפחה, מכל החדרים יחד</b>. זה המספר הכי חשוב בבית. בוא/י נראה ממה הוא מורכב, חדר אחרי חדר.'},
  {go:'liquid',at:[780,1500],t:'💧 <b>חדר הכספים הנזילים</b>: "היכן נמצאים הכספים הנזילים שלי"<br><b>כסף נזיל</b> הוא כסף שאפשר להשתמש בו כמעט מיד. החדר הזה עונה על השאלה <b>איפה</b> הכסף נמצא פיזית.'},
- {go:'liquid',at:[560,1240],t:'🗃️ יש כאן שידה לכל סוג:<br>• <b>בנקים</b>: חשבונות העו"ש<br>• <b>השקעות</b>: חשבונות מסחר והשקעות שאפשר למשוך<br>• <b>מזומן</b>: כסף שנמצא בבית<br>• <b>פייבוקס / ביט</b>: כסף שיושב באפליקציות תשלום<br>כל מגירה היא חשבון אחד, ובתוכה רשום הסכום שלו. על השטיח רשום כמה כסף נזיל יש בסך הכל.'},
- {go:'liquid',at:[560,1240],t:'✍️ <b>צעד 1 בבניית הבית</b><br>עוברים על כל החשבונות שאפשר למשוך מהם מיד. לכל אחד פותחים מגירה ורושמים את הסכום שיש בו היום. חשבון חדש? <b>➕ הוספת אלמנטים</b> ← מגירה או שידה חדשה.'},
- {go:'split',at:[500,2130],t:'🎯 <b>חדר ייעוד הכספים</b>: "לאן הכספים מנותבים"<br>זה <b>אותו כסף נזיל</b>, אבל מסודר לפי השאלה <b>למה</b> הוא מיועד. יש כאן שתי שידות, משני צדי הכניסה.'},
- {go:'split',at:[260,2200],t:'🩷 <b>כספים לא שלנו</b><br>כסף שנמצא אצלנו אבל <b>לא שייך לנו</b>: למשל מעשרות, או כסף שצריך להחזיר למישהו (כמו כסף של ועד הבית).'},
- {go:'split',at:[740,2200],t:'💛 <b>כספים שלנו</b><br>כסף שלנו, וכל מגירה היא <b>מטרה</b>: רכב, טיולים, קרן השתלמות עתידית, כרית ביטחון ועוד.<br>✍️ <b>צעד 2</b>: מחלקים את כל הכסף הנזיל למגירות, עד שכל שקל קיבל תפקיד.'},
- {go:'split',at:[470,1880],t:'✅ <b>שלט ההלימה</b><br>השלט שבין חדר הנזילים לחדר הייעוד בודק ששני החדרים מסכמים <b>לאותו סכום</b>.<br>• <b style="color:#2e7d43">ירוק</b> "יש הלימה": כל שקל נזיל קיבל ייעוד.<br>• <b style="color:#b3261e">אדום</b> "אין הלימה": יש פער. או שיש כסף בלי ייעוד, או שייעדנו כסף שלא באמת קיים. השלט מראה גם את גובה הפער.'},
+ {go:'liquid',cam:[0,1000,1000,1600],at:[560,1240],t:'🗃️ יש כאן שידה לכל סוג:<br>• <b>בנקים</b>: חשבונות העו"ש<br>• <b>השקעות</b>: חשבונות מסחר והשקעות שאפשר למשוך<br>• <b>מזומן</b>: כסף שנמצא בבית<br>• <b>פייבוקס / ביט</b>: כסף שיושב באפליקציות תשלום<br>כל מגירה היא חשבון אחד, ובתוכה רשום הסכום שלו. על השטיח רשום כמה כסף נזיל יש בסך הכל.'},
+ {go:'liquid',at:[560,1240],t:'✍️ <b>צעד 1 בבניית הבית</b><br>עוברים על כל החשבונות שאפשר למשוך מהם מיד. לכל אחד פותחים מגירה ורושמים את הסכום שיש בו היום. איך מוסיפים? ע"י לחיצה על <b>➕ הוספת אלמנטים</b> בכפתור הירוק במסך הבית.'},
+ {go:'split',at:[500,2130],t:'🎯 <b>חדר ייעוד הכספים</b>: "לאן הכספים מנותבים"<br>זה <b>אותו כסף נזיל</b>, אבל מסודר לפי השאלה <b>לאן הוא מיועד</b>. סוג של <b>שיטת המעטפות</b>. יש כאן שתי שידות, משני צדי הכניסה.'},
+ {go:'split',cam:[0,1980,1000,2500],at:[260,2200],t:'🩷 <b>כספים לא שלנו</b><br>כסף שנמצא אצלנו אבל <b>לא שייך לנו</b>: למשל מעשרות, או כסף שצריך להחזיר למישהו (כמו כסף של ועד הבית).'},
+ {go:'split',cam:[0,1980,1000,2500],at:[740,2200],t:'💛 <b>כספים שלנו</b><br>כסף שלנו, וכל מגירה היא <b>מטרה</b>: רכב, טיולים, קרן השתלמות עתידית, כרית ביטחון ועוד.<br>✍️ <b>צעד 2</b>: מחלקים את כל הכסף הנזיל למגירות, עד שכל שקל קיבל תפקיד.'},
+ {go:'split',cam:[150,1650,850,2250],at:[470,1880],t:'✅ <b>שלט ההלימה</b><br>השלט שבין חדר הנזילים לחדר הייעוד בודק ששני החדרים מסכמים <b>לאותו סכום</b>.<br>• <b style="color:#2e7d43">ירוק</b> "יש הלימה": כל שקל נזיל קיבל ייעוד.<br>• <b style="color:#b3261e">אדום</b> "אין הלימה": יש פער. או שיש כסף בלי ייעוד, או שייעדנו כסף שלא באמת קיים. השלט מראה גם את גובה הפער.'},
  {go:'locked',at:[1600,880],t:'🔒 <b>חדר הכספים הנעולים</b><br>כסף שקיים, אבל אי אפשר (או לא כדאי) לגעת בו עכשיו, כי הוא נעול לטווח ארוך:<br>• <b>קופות פנסיה</b>: כסף לגיל הפרישה<br>• <b>קופות גמל</b>: חיסכון ארוך טווח<br>• <b>קופות השתלמות</b>: חיסכון שנפתח אחרי כמה שנים'},
  {go:'locked',at:[1350,330],t:'✍️ <b>צעד 3</b><br>לכל קופה יש מגירה בשידה המתאימה. רושמים בה את הסכום העדכני מהדוח השנתי או מאתר הקופה. על השטיח רשום כמה כסף נעול יש בסך הכל.'},
- {go:'kids',at:[2330,760],t:'🧸 <b>פינת הילדים</b><br>פינה צבעונית עם כניסה בצורת קשת.<br>• <b>ארונית לכל ילד</b>: כל מה שנחסך עבורו, מכל המקורות.<br>• <b>שידות של קופות הילדים</b>: למשל גמל מקצבת הילדים, או "חיסכון לכל ילד" של ביטוח לאומי.<br>✍️ <b>צעד 4</b>: רושמים את החסכונות של כל ילד.'},
+ {go:'kids',at:[2600,620],t:'🧸 <b>פינת הילדים</b><br>פינה צבעונית עם כניסה בצורת קשת. בדוגמה יש 3 ילדים:<br>• <b>בתוך הפינה</b>: ארונית לכל ילד, עם מגירה לכל מקור של כסף (כאן 2 מגירות: גמל וחיסכון לכל ילד).<br>• <b>בכניסה</b>: 2 שידות של קופות הילדים, ובכל אחת מגירה לכל ילד.'},
+ {go:'kids',cam:[1900,150,2500,850],at:[2320,330],t:'💡 <b>הרעיון שמאחורי פינת הילדים</b><br>• <b>2 השידות בכניסה</b> מראות <b>איפה הכסף של הילדים נמצא בפועל</b>: באיזו קופה הוא יושב.<br>• <b>הארוניות בפנים</b> מראות <b>כמה הצטבר עבור כל ילד</b> בנפרד.<br>זה אותו כסף בשתי תצוגות, ולכן הן תמיד מסונכרנות: סך הארוניות של הילדים שווה תמיד לסך שתי השידות בכניסה.<br>✍️ <b>צעד 4</b>: רושמים את הסכום של כל ילד בכל קופה.'},
  {go:'trend',at:[2330,1560],t:'📈 <b>חדר המגמה</b><br>בטלוויזיה יש גרף של <b>ההון של המשפחה לאורך זמן</b>: רואים אם אנחנו מתקדמים ומה קרה בכל חודש. על השטיח רשום ההון הנוכחי וכמה הוא השתנה מהחודש הקודם. לחיצה על הטלוויזיה פותחת את הגרף המלא.'},
  {go:'trend',at:[2330,1560],t:'✍️ <b>צעד 5</b><br>פעם בחודש מעדכנים את הסכומים בכל החדרים. כל עדכון מוסיף נקודה לגרף, וכך רואים את ההתקדמות לאורך זמן.'},
  {go:'locked',at:[1600,880],t:'🗃️ <b>רהיטים ומגירות</b><br>• <b>שידה</b>: קבוצה של חשבונות מאותו סוג. על הגג שלה: השם, הסכום הכולל, וכמה עלה (▲ ירוק) או ירד (▼ אדום) מהחודש הקודם.<br>• <b>מגירה</b>: חשבון אחד. לחיצה פותחת אותה: סכום, שינוי והערות.<br>• <b>ארונית</b>: רהיט עם דלת, לחשבון בודד או לילד. לחיצה פותחת את הדלת.'},
  {go:'all',at:[1500,1880],t:'🧭 <b>איך מסתובבים בבית</b><br>• גרירה באצבע מזיזה את המבט<br>• צביטה מקרבת ומרחיקה<br>• סיבוב בשתי אצבעות מסובב את כל הבית<br>• הכפתורים בתחתית המסך קופצים ישר לכל חדר<br>• כפתור "חזור" של הטלפון חוזר צעד אחורה'},
- {go:'all',at:[1500,1880],t:'📄 <b>מאיפה מגיעים המספרים?</b><br>מגיליון Google של המשפחה, שהוא <b>מקור האמת</b>:<br>• מעדכנים סכום בגיליון, והבית מתעדכן לבד תוך כמה רגעים.<br>• משנים משהו כאן? מופיעה רשימה "יש לעדכן את הנתונים הבאים בגיליון המקור" שמזכירה מה להעתיק לגיליון.<br>• כשהגיליון תואם, הפריט נמחק מהרשימה לבד.'},
+ {go:'all',at:[1500,1880],t:'📄 <b>מאיפה מגיעים הנתונים?</b><br>יש שתי דרכים, ובוחרים אחת:<br>1️⃣ <b>להטמיע קובץ נתונים קיים</b>: גיליון Google שכבר יש לכם.<br>2️⃣ <b>לבנות את הנתונים כאן, בתוך האפליקציה</b>.'},
+ {go:'all',at:[1500,1880],t:'🏗️ <b>דרך 2: בונים את הנתונים כאן</b><br>מזינים הכל ישירות בבית: מגירות, שידות וסכומים.<br>כדי שלא ילך לאיבוד, <b>מדי פרק זמן נשמר קובץ Google Sheets</b> עם כל הנתונים שהוזנו, לצורך גיבוי.'},
+ {go:'all',at:[1500,1880],t:'📥 <b>דרך 1: מטמיעים קובץ קיים</b><br>הקובץ שלכם הוא <b>מקור האמת</b>.<br>כל שינוי שעושים <b>בקובץ המקור</b> מופיע <b>מיד</b> בתוך האפליקציה, בלי לעשות כלום.'},
+ {go:'all',at:[1500,1880],t:'🔁 <b>ומה קורה כשמשנים משהו באפליקציה?</b><br>כשעובדים עם קובץ קיים, השינויים באפליקציה <b>לא נשמרים לקובץ אוטומטית</b>.<br>במקום זה מופיעה הערה: "יש לעדכן את הנתונים הבאים בגיליון המקור", עם מה בדיוק צריך לשנות בקובץ כדי שהכל יהיה מסונכרן. כשהקובץ מתעדכן, ההערה נמחקת לבד.'},
  {go:'all',at:[1500,1880],t:'🛠️ <b>מה אפשר לעשות בעצמך</b><br>• <b>✎ עריכה</b>: לשנות סכומים, שמות והערות ישירות מהמגירות.<br>• <b>➕ הוספת אלמנטים</b>: ארונית, שידה או מגירה, ולבחור בבית איפה למקם.<br>• <b>🗑 הסרה</b>: מגירה או שידה שכבר לא בשימוש.<br>• <b>🛋️ סידור הבית</b>: להזיז ולסובב רהיטים ושטיחים ולשנות את הגודל שלהם.'},
  {go:'all',at:[1500,1880],t:'🎉 <b>במשפט אחד</b>: "הכסף שלנו" הופכת את המצב הכספי של המשפחה לבית שאפשר להסתובב בו. רואים איפה הכסף נמצא, למה הוא מיועד, מה נעול לעתיד, מה שייך לילדים ואיך הכל מתקדם.<br>אפשר לחזור לסיור בכל זמן: <b>➕ הוספת אלמנטים ← 🎓 הדרכה</b>.',cheer:true}];
 // the guide also walks through the house: rooms, the doors between them, and a sprite that follows them
@@ -1139,9 +1146,9 @@ let GIDX=-1;
 function guideShow(i){GIDX=i;const st=GUIDE[i];const el=$('guide');el.hidden=false;document.body.classList.add('guiding');
   el.innerHTML=`<img class="gface${st.cheer?' cheer':''}" src="guide-face.jpg" alt=""><div class="gbub" role="dialog" aria-live="polite"><div class="gtx">${st.t}</div><div class="gnav"><span class="gcnt">${i+1}/${GUIDE.length}</span>${i>0?'<button type="button" class="sec" data-g="prev">הקודם</button>':''}<button type="button" data-g="next">${i===GUIDE.length-1?'סיום':i===0?'בואו נתחיל':'הבא'}</button>${i<GUIDE.length-1?'<button type="button" class="sec" data-g="skip">דילוג</button>':''}</div></div>`;
   el.style.bottom=(($('dock').offsetHeight||70)+10)+'px';
-  if(st.go){closeCardNow();if(panelObj)closePanelUI();goRoom(st.go)}if(st.at)walkTo(st.at,st.cheer)}
-function guideEnd(){GIDX=-1;walkerHide();$('guide').hidden=true;document.body.classList.remove('guiding');try{localStorage.setItem('guide.v1','1')}catch(e){}}
-function startGuide(){if(!D.cur||!R3)return;guideShow(0)}
+  if(st.go){closeCardNow();if(panelObj)closePanelUI();if(st.cam){const [t,p]=viewFor(st.cam);flyTo(t,p)}else goRoom(st.go)}if(st.at)walkTo(st.at,st.cheer)}
+function guideEnd(){GIDX=-1;walkerHide();if(GDEMO){GDEMO=null;closeCardNow();rebuildAll();goRoom('all')}$('guide').hidden=true;document.body.classList.remove('guiding');try{localStorage.setItem('guide.v1','1')}catch(e){}}
+function startGuide(){if(!R3)return;if(LAY)exitLay();if(!GDEMO){closeCardNow();if(panelObj)closePanelUI();GDEMO=demoState();rebuildAll()}guideShow(0)}
 $('guide').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;const a=b.dataset.g;if(a==='skip')guideEnd();else if(a==='prev')guideShow(Math.max(0,GIDX-1));else if(GIDX>=GUIDE.length-1)guideEnd();else guideShow(GIDX+1)});
 function renderDock(){
   {const fb=$('addFab');fb.hidden=!(D.cur&&canEdit());fb.style.bottom=(($('dock').offsetHeight||70)+14)+'px'}
@@ -1149,7 +1156,7 @@ function renderDock(){
   if(GIDX<0&&!renderDock.tried){renderDock.tried=true;let seen=null;try{seen=localStorage.getItem('guide.v1')}catch(e){}if(!seen)setTimeout(()=>{if(GIDX<0&&$('welcome').hidden!==false)startGuide()},1200)}
   const c=calc(D.cur),L=D.history[D.history.length-1];
   $('dock').innerHTML=[['all','מרכז הבית',c.total],['liquid','נזילים',c.liqTotal],['split','ייעוד הכספים',c.notOursT+c.oursT],['locked','נעולים',c.lockTotal],['kids','פינת ילדים',kidsTotal(D.cur)],['trend','מגמה',L?L.liquid:c.oursT]].map(([k,l,v])=>`<button class="chipb${k===lastWhere?' here':''}" type="button" data-go="${k}"><b>${esc(l)}</b><span class="n">${esc(short(v))}</span></button>`).join('');
-  status(MODE==='live'?'הנתונים שלך · '+D.cur.month:MODE==='local'?'מקומי · '+D.cur.month:'הדגמה · נתונים לדוגמה',MODE==='demo'?'warn':'ok');
+  if(GDEMO)status('הדגמה · בית לדוגמה בזמן ההדרכה','warn');else status(MODE==='live'?'הנתונים שלך · '+D.cur.month:MODE==='local'?'מקומי · '+D.cur.month:'הדגמה · נתונים לדוגמה',MODE==='demo'?'warn':'ok');
 }
 $('addBtn').addEventListener('click',()=>{const m=$('addMenu');m.hidden=!m.hidden;$('addBtn').setAttribute('aria-expanded',String(!m.hidden))});
 $('addMenu').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;if(b.dataset.add==='guide'){closeAddMenu();startGuide();return}if(b.dataset.add==='layout'){closeAddMenu();enterLay()}else setPlace(b.dataset.add)});
