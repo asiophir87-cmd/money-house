@@ -732,6 +732,7 @@ function loop(now){
   for(const w of WALLS){let goal=1;if(w.ext){const side=w.axis==='u'?Math.sign(cz-w.cz):Math.sign(cx-w.cx);const d=w.axis==='u'?(w.cz-13.75)*side:(w.cx-15)*side;goal=d< -1?1:.15}
     if(Math.abs(w.s-goal)>.002){w.s+=(goal-w.s)*.16;w.m.scale.y=w.s;dirty=true;const vis=w.s>.85;for(const a of w.attach)a.visible=vis}}
   if(GHOSTS.length&&GHOST_M){GHOST_M.opacity=.25+.17*Math.sin(now/260);dirty=true}
+  {const dt=Math.min(.05,(now-(loop.last||now))/1000);loop.last=now;walkStep(dt,now)}
   for(const M of MOVERS)if(M.k!==M.goal){M.k+=Math.sign(M.goal-M.k)*Math.min(Math.abs(M.goal-M.k),.075);applyMover(M);dirty=true}
   if(!dirty)return;dirty=false;renderer.render(scene,camera);
   // labels
@@ -1092,25 +1093,54 @@ document.addEventListener('change',async e=>{if(e.target.id!=='jsonFile')return;
 /* ---------- dock, welcome, account ---------- */
 // ---- the guide: a character that walks a new user through the house, room by room ----
 const GUIDE=[
- {go:'all',t:'שלום! 👋 אני המדריך של <b>"הכסף שלנו"</b>.<br>כאן כל הכסף של המשפחה מוצג כמו <b>בית</b>: כל סוג של כסף גר בחדר משלו, וכל חשבון הוא <b>מגירה</b>. בוא/י נעבור יחד על החדרים.'},
- {go:'all',t:'🏠 <b>מרכז הבית</b><br>על השטיח שבאמצע הבית רשום <b>כל הכסף של המשפחה</b>, מכל החדרים יחד. זה המספר הכי חשוב בבית.'},
- {go:'liquid',t:'💧 <b>חדר הכספים הנזילים</b><br>כסף שאפשר להשתמש בו כמעט מיד. החדר עונה על השאלה <b>איפה הכסף נמצא</b>: בנקים, השקעות שאפשר למשוך, מזומן ואפליקציות תשלום.'},
- {go:'liquid',t:'✍️ <b>צעד 1 בבניית הבית</b><br>לכל חשבון כזה יש מגירה. פותחים אותה ורושמים את הסכום שיש בו היום. כל השידות יחד = כל הכסף הנזיל, והסכום הכולל מופיע על השטיח.'},
- {go:'split',t:'🎯 <b>חדר ייעוד הכספים</b><br>זה <b>אותו כסף נזיל</b>, אבל מסודר לפי השאלה <b>למה הוא מיועד</b>:<br>• <b>כספים לא שלנו</b>: כסף שאצלנו אבל לא שייך לנו (למשל מעשרות או כסף להחזיר).<br>• <b>כספים שלנו</b>: כל מגירה היא מטרה (רכב, טיולים, כרית ביטחון...).'},
- {go:'split',t:'✍️ <b>צעד 2</b><br>מחלקים את כל הכסף הנזיל למגירות של ייעוד, עד שכל שקל קיבל תפקיד.<br>השלט שבין החדרים בודק את זה: <b style="color:#2e7d43">ירוק</b> = יש הלימה, <b style="color:#b3261e">אדום</b> = יש פער שצריך לסדר.'},
- {go:'locked',t:'🔒 <b>חדר הכספים הנעולים</b><br>כסף לטווח ארוך שלא נוגעים בו עכשיו: <b>קופות פנסיה</b>, <b>קופות גמל</b> ו<b>קופות השתלמות</b>.<br>✍️ <b>צעד 3</b>: לכל קופה מגירה עם הסכום העדכני מהדוח או מאתר הקופה.'},
- {go:'kids',t:'🧸 <b>פינת הילדים</b><br>לכל ילד ארונית משלו, עם כל מה שנחסך עבורו. לידן שידות של קופות החיסכון של הילדים, כמו גמל מקצבת הילדים או "חיסכון לכל ילד".<br>✍️ <b>צעד 4</b>: רושמים את החסכונות של כל ילד.'},
- {go:'trend',t:'📈 <b>חדר המגמה</b><br>בטלוויזיה יש גרף של ההון שלכם לאורך זמן, ועל השטיח רשום כמה הוא השתנה מהחודש הקודם. לחיצה על הטלוויזיה פותחת את הגרף המלא.<br>✍️ <b>צעד 5</b>: מעדכנים את הסכומים פעם בחודש, והגרף מתמלא לבד.'},
- {go:'locked',t:'🗃️ <b>איך עובדים עם הרהיטים</b><br>• על הגג של כל שידה: השם, הסכום, וכמה עלה (▲) או ירד (▼).<br>• לחיצה על מגירה פותחת אותה: סכום, שינוי והערות.<br>• לחיצה על הסכום או על ✎ מאפשרת לשנות אותו.'},
- {go:'all',t:'🛠️ <b>כלים שיעזרו לך</b><br>• <b>➕ הוספת אלמנטים</b>: הוספת ארונית, שידה או מגירה במקום שבוחרים בבית.<br>• <b>🛋️ סידור הבית</b>: הזזה, סיבוב ושינוי גודל של רהיטים ושטיחים.<br>• הכפתורים למטה קופצים ישר לכל חדר.'},
- {go:'all',t:'📄 <b>החיבור לגיליון</b><br>אם יש לכם גיליון Google, הבית מתעדכן ממנו לבד. כשמשנים משהו כאן, מופיעה רשימה "יש לעדכן את הנתונים הבאים בגיליון המקור" שמזכירה מה להעתיק לגיליון.'},
- {go:'all',t:'🎉 <b>זהו, סיימנו!</b><br>עכשיו הבית שלך. אפשר לחזור להדרכה בכל זמן דרך <b>➕ הוספת אלמנטים ← 🎓 הדרכה</b>.',cheer:true}];
+ {go:'all',at:[1500,1880],t:'שלום! 👋 אני המדריך של <b>"הכסף שלנו"</b>, ואני אעשה לך סיור בבית.<br>באפליקציה הזו <b>כל הכסף של המשפחה</b> מוצג כבית בתלת־ממד שאפשר להסתובב בו. במקום טבלה מלאה מספרים, כל סוג של כסף "גר" בחדר משלו, וכל קופה, חשבון או חיסכון הוא <b>רהיט</b> או <b>מגירה</b>.'},
+ {go:'all',at:[1500,1880],t:'🎯 <b>המטרה</b>: שבמבט אחד יהיה ברור<br>• כמה כסף יש לנו בסך הכל<br>• איפה הוא נמצא<br>• למה הוא מיועד<br>• איך הוא משתנה מחודש לחודש'},
+ {go:'all',at:[1500,1880],t:'🏡 <b>למה דווקא בית?</b><br>את הבית שלנו אנחנו מכירים בעל פה: מה יש בכל חדר ומה שמור בכל מגירה. כשהכסף מסודר כמו בית, קל לזכור איפה כל דבר נמצא, קל לשים לב כשמשהו לא במקום, וכל בני הבית מבינים את התמונה, גם בלי ידע בכלכלה.'},
+ {go:'all',at:[1780,1500],t:'🏠 <b>מרכז הבית</b><br>על השטיח שלידי רשום <b>כל הכסף של המשפחה, מכל החדרים יחד</b>. זה המספר הכי חשוב בבית. בוא/י נראה ממה הוא מורכב, חדר אחרי חדר.'},
+ {go:'liquid',at:[780,1500],t:'💧 <b>חדר הכספים הנזילים</b>: "היכן נמצאים הכספים הנזילים שלי"<br><b>כסף נזיל</b> הוא כסף שאפשר להשתמש בו כמעט מיד. החדר הזה עונה על השאלה <b>איפה</b> הכסף נמצא פיזית.'},
+ {go:'liquid',at:[560,1240],t:'🗃️ יש כאן שידה לכל סוג:<br>• <b>בנקים</b>: חשבונות העו"ש<br>• <b>השקעות</b>: חשבונות מסחר והשקעות שאפשר למשוך<br>• <b>מזומן</b>: כסף שנמצא בבית<br>• <b>פייבוקס / ביט</b>: כסף שיושב באפליקציות תשלום<br>כל מגירה היא חשבון אחד, ובתוכה רשום הסכום שלו. על השטיח רשום כמה כסף נזיל יש בסך הכל.'},
+ {go:'liquid',at:[560,1240],t:'✍️ <b>צעד 1 בבניית הבית</b><br>עוברים על כל החשבונות שאפשר למשוך מהם מיד. לכל אחד פותחים מגירה ורושמים את הסכום שיש בו היום. חשבון חדש? <b>➕ הוספת אלמנטים</b> ← מגירה או שידה חדשה.'},
+ {go:'split',at:[500,2130],t:'🎯 <b>חדר ייעוד הכספים</b>: "לאן הכספים מנותבים"<br>זה <b>אותו כסף נזיל</b>, אבל מסודר לפי השאלה <b>למה</b> הוא מיועד. יש כאן שתי שידות, משני צדי הכניסה.'},
+ {go:'split',at:[260,2200],t:'🩷 <b>כספים לא שלנו</b><br>כסף שנמצא אצלנו אבל <b>לא שייך לנו</b>: למשל מעשרות, או כסף שצריך להחזיר למישהו (כמו כסף של ועד הבית).'},
+ {go:'split',at:[740,2200],t:'💛 <b>כספים שלנו</b><br>כסף שלנו, וכל מגירה היא <b>מטרה</b>: רכב, טיולים, קרן השתלמות עתידית, כרית ביטחון ועוד.<br>✍️ <b>צעד 2</b>: מחלקים את כל הכסף הנזיל למגירות, עד שכל שקל קיבל תפקיד.'},
+ {go:'split',at:[470,1880],t:'✅ <b>שלט ההלימה</b><br>השלט שבין חדר הנזילים לחדר הייעוד בודק ששני החדרים מסכמים <b>לאותו סכום</b>.<br>• <b style="color:#2e7d43">ירוק</b> "יש הלימה": כל שקל נזיל קיבל ייעוד.<br>• <b style="color:#b3261e">אדום</b> "אין הלימה": יש פער. או שיש כסף בלי ייעוד, או שייעדנו כסף שלא באמת קיים. השלט מראה גם את גובה הפער.'},
+ {go:'locked',at:[1600,880],t:'🔒 <b>חדר הכספים הנעולים</b><br>כסף שקיים, אבל אי אפשר (או לא כדאי) לגעת בו עכשיו, כי הוא נעול לטווח ארוך:<br>• <b>קופות פנסיה</b>: כסף לגיל הפרישה<br>• <b>קופות גמל</b>: חיסכון ארוך טווח<br>• <b>קופות השתלמות</b>: חיסכון שנפתח אחרי כמה שנים'},
+ {go:'locked',at:[1350,330],t:'✍️ <b>צעד 3</b><br>לכל קופה יש מגירה בשידה המתאימה. רושמים בה את הסכום העדכני מהדוח השנתי או מאתר הקופה. על השטיח רשום כמה כסף נעול יש בסך הכל.'},
+ {go:'kids',at:[2330,760],t:'🧸 <b>פינת הילדים</b><br>פינה צבעונית עם כניסה בצורת קשת.<br>• <b>ארונית לכל ילד</b>: כל מה שנחסך עבורו, מכל המקורות.<br>• <b>שידות של קופות הילדים</b>: למשל גמל מקצבת הילדים, או "חיסכון לכל ילד" של ביטוח לאומי.<br>✍️ <b>צעד 4</b>: רושמים את החסכונות של כל ילד.'},
+ {go:'trend',at:[2330,1560],t:'📈 <b>חדר המגמה</b><br>בטלוויזיה יש גרף של <b>ההון של המשפחה לאורך זמן</b>: רואים אם אנחנו מתקדמים ומה קרה בכל חודש. על השטיח רשום ההון הנוכחי וכמה הוא השתנה מהחודש הקודם. לחיצה על הטלוויזיה פותחת את הגרף המלא.'},
+ {go:'trend',at:[2330,1560],t:'✍️ <b>צעד 5</b><br>פעם בחודש מעדכנים את הסכומים בכל החדרים. כל עדכון מוסיף נקודה לגרף, וכך רואים את ההתקדמות לאורך זמן.'},
+ {go:'locked',at:[1600,880],t:'🗃️ <b>רהיטים ומגירות</b><br>• <b>שידה</b>: קבוצה של חשבונות מאותו סוג. על הגג שלה: השם, הסכום הכולל, וכמה עלה (▲ ירוק) או ירד (▼ אדום) מהחודש הקודם.<br>• <b>מגירה</b>: חשבון אחד. לחיצה פותחת אותה: סכום, שינוי והערות.<br>• <b>ארונית</b>: רהיט עם דלת, לחשבון בודד או לילד. לחיצה פותחת את הדלת.'},
+ {go:'all',at:[1500,1880],t:'🧭 <b>איך מסתובבים בבית</b><br>• גרירה באצבע מזיזה את המבט<br>• צביטה מקרבת ומרחיקה<br>• סיבוב בשתי אצבעות מסובב את כל הבית<br>• הכפתורים בתחתית המסך קופצים ישר לכל חדר<br>• כפתור "חזור" של הטלפון חוזר צעד אחורה'},
+ {go:'all',at:[1500,1880],t:'📄 <b>מאיפה מגיעים המספרים?</b><br>מגיליון Google של המשפחה, שהוא <b>מקור האמת</b>:<br>• מעדכנים סכום בגיליון, והבית מתעדכן לבד תוך כמה רגעים.<br>• משנים משהו כאן? מופיעה רשימה "יש לעדכן את הנתונים הבאים בגיליון המקור" שמזכירה מה להעתיק לגיליון.<br>• כשהגיליון תואם, הפריט נמחק מהרשימה לבד.'},
+ {go:'all',at:[1500,1880],t:'🛠️ <b>מה אפשר לעשות בעצמך</b><br>• <b>✎ עריכה</b>: לשנות סכומים, שמות והערות ישירות מהמגירות.<br>• <b>➕ הוספת אלמנטים</b>: ארונית, שידה או מגירה, ולבחור בבית איפה למקם.<br>• <b>🗑 הסרה</b>: מגירה או שידה שכבר לא בשימוש.<br>• <b>🛋️ סידור הבית</b>: להזיז ולסובב רהיטים ושטיחים ולשנות את הגודל שלהם.'},
+ {go:'all',at:[1500,1880],t:'🎉 <b>במשפט אחד</b>: "הכסף שלנו" הופכת את המצב הכספי של המשפחה לבית שאפשר להסתובב בו. רואים איפה הכסף נמצא, למה הוא מיועד, מה נעול לעתיד, מה שייך לילדים ואיך הכל מתקדם.<br>אפשר לחזור לסיור בכל זמן: <b>➕ הוספת אלמנטים ← 🎓 הדרכה</b>.',cheer:true}];
+// the guide also walks through the house: rooms, the doors between them, and a sprite that follows them
+const GROOMS={hall:[1000,1000,2000,2000],liquid:[0,1000,1000,2000],split:[0,2000,1000,2750],locked:[1000,0,2200,1000],kids:[2200,0,3000,1000],trend:[2000,1000,3000,2000]};
+const GDOORS=[['hall','liquid',[1000,1500]],['liquid','split',[500,2000]],['hall','locked',[1500,1000]],['hall','trend',[2000,1750]],['locked','kids',[2200,510]]];
+const groomOf=(u,v)=>Object.keys(GROOMS).find(k=>{const r=GROOMS[k];return u>=r[0]&&u<=r[2]&&v>=r[1]&&v<=r[3]})||'hall';
+function gpath(a,b){const ra=groomOf(a[0],a[1]),rb=groomOf(b[0],b[1]);if(ra===rb)return [b];
+  const prev={[ra]:null},q=[ra];while(q.length){const r=q.shift();if(r===rb)break;for(const [x,y,d] of GDOORS){const n=x===r?y:y===r?x:null;if(n&&!(n in prev)){prev[n]=[r,d];q.push(n)}}}
+  const pts=[b];let r=rb;while(prev[r]){const [pr,d]=prev[r];const ax=d[0]===1000||d[0]===2000||d[0]===2200;pts.unshift(ax?[d[0],d[1]]:[d[0],d[1]]);r=pr}return pts}
+let WALK=null;const GH=210;
+function walkerMake(){if(WALK||!R3)return WALK;const tx=new THREE.TextureLoader().load('guide-body.webp',()=>dirty=true);tx.minFilter=THREE.LinearFilter;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,alphaTest:.15}));const W=GH*339/560;sp.scale.set(W*K,GH*K,1);sp.center.set(.5,0);
+  const sh=new THREE.Mesh(new THREE.CircleGeometry(W*.42*K,24),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.18,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.scale.y=.55;sh.position.y=.04;
+  const g=new THREE.Group();g.add(sh,sp);R3.scene.add(g);WALK={g,sp,W,u:1500,v:1880,path:[],t:0,cheer:false};return WALK}
+function walkTo(at,cheer){const w=walkerMake();if(!w)return;w.g.visible=true;w.cheer=!!cheer;w.path=gpath([w.u,w.v],at);dirty=true}
+function walkerHide(){if(WALK){WALK.g.visible=false;WALK.path=[];dirty=true}}
+function walkStep(dt,now){const w=WALK;if(!w||!w.g.visible)return;let moving=false;
+  if(w.path.length){const [tu,tv]=w.path[0],du=tu-w.u,dv=tv-w.v,d=Math.hypot(du,dv),st=650*dt;moving=true;
+    if(d<=st){w.u=tu;w.v=tv;w.path.shift()}else{w.u+=du/d*st;w.v+=dv/d*st}
+    // face the way he walks on screen
+    const a=new THREE.Vector3(w.u*K,0,w.v*K).project(R3.camera),b=new THREE.Vector3(tu*K,0,tv*K).project(R3.camera);if(Math.abs(b.x-a.x)>.002)w.sp.scale.x=Math.abs(w.sp.scale.x)*(b.x<a.x?-1:1)}
+  const hop=moving?Math.abs(Math.sin(now/110))*14:w.cheer?Math.abs(Math.sin(now/180))*22:Math.sin(now/500)*3+3;
+  w.g.position.set(w.u*K,0,w.v*K);w.sp.position.y=hop*K;w.sp.material.rotation=moving?Math.sin(now/110)*.06:0;dirty=true}
 let GIDX=-1;
 function guideShow(i){GIDX=i;const st=GUIDE[i];const el=$('guide');el.hidden=false;document.body.classList.add('guiding');
   el.innerHTML=`<img class="gface${st.cheer?' cheer':''}" src="guide-face.jpg" alt=""><div class="gbub" role="dialog" aria-live="polite"><div class="gtx">${st.t}</div><div class="gnav"><span class="gcnt">${i+1}/${GUIDE.length}</span>${i>0?'<button type="button" class="sec" data-g="prev">הקודם</button>':''}<button type="button" data-g="next">${i===GUIDE.length-1?'סיום':i===0?'בואו נתחיל':'הבא'}</button>${i<GUIDE.length-1?'<button type="button" class="sec" data-g="skip">דילוג</button>':''}</div></div>`;
   el.style.bottom=(($('dock').offsetHeight||70)+10)+'px';
-  if(st.go){closeCardNow();if(panelObj)closePanelUI();goRoom(st.go)}}
-function guideEnd(){GIDX=-1;$('guide').hidden=true;document.body.classList.remove('guiding');try{localStorage.setItem('guide.v1','1')}catch(e){}}
+  if(st.go){closeCardNow();if(panelObj)closePanelUI();goRoom(st.go)}if(st.at)walkTo(st.at,st.cheer)}
+function guideEnd(){GIDX=-1;walkerHide();$('guide').hidden=true;document.body.classList.remove('guiding');try{localStorage.setItem('guide.v1','1')}catch(e){}}
 function startGuide(){if(!D.cur||!R3)return;guideShow(0)}
 $('guide').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;const a=b.dataset.g;if(a==='skip')guideEnd();else if(a==='prev')guideShow(Math.max(0,GIDX-1));else if(GIDX>=GUIDE.length-1)guideEnd();else guideShow(GIDX+1)});
 function renderDock(){
