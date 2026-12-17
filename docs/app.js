@@ -903,7 +903,7 @@ function renderEditor(){
   h+=sec('split','מה הייעוד של הכספים',`<span class="n">${esc(fmt(c.inHand))}</span> ביד`,`<b>כספים לא שלנו</b>${grp(true)}${addB('B:buckets',{group:'כספים לא שלנו',label:'',amt:0},'מגירה')}<b>כספים שלנו</b>${grp(false)}${addB('B:buckets',{group:'כספים שלנו',label:'',amt:0},'מגירה')}<p class="muted">${Math.abs(c.gap)<1?'המגירות מסונכרנות עם החדר הנזיל.':c.gap>0?`יש במגירות ${esc(fmt(c.gap))} יותר ממה שבחדר הנזיל.`:`בחדר הנזיל יש ${esc(fmt(-c.gap))} שלא שובצו במגירות.`}</p>`);
   h+=sec('maaser','מעשרות',`תוספת <span class="n">${esc(fmt(c.adj))}</span>`,`<b>כבר משולם כל חודש (אדום)</b>${rowsEd('B','maaser.red',b.maaser.red,'label','amt',{label:'',amt:null},'תשלום קבוע',false)}<b>להוסיף החודש · 10% (ירוק)</b>${rowsEd('B','maaser.green',b.maaser.green,'label','amt',{label:'להוסיף ',amt:null},'הכנסה למעשר',false)}<label class="chk"><input type="checkbox" data-k="B:maaser.done" data-t="yn"${b.maaser.done==='כן'?' checked':''}> כבר עדכנתי את מגירת המעשרות החודש</label><p class="muted">ירוק × 2 פחות אדום = <span class="n">${esc(fmt(c.adj))}</span> · במגירה אחרי העדכון: <span class="n">${esc(fmt(c.mAfter))}</span></p>`);
   h+=sec('hist','היסטוריה (חדר המגמה)',`${D.history.length} חודשים`,`<p class="muted">חודשים שמנוהלים כאן נכנסים לגרף לבד. כאן אפשר להוסיף חודשים קודמים או לתקן אותם.</p><div class="erow h4"><b>חודש</b><b>כל ההון</b><b class="liqh">נזיל שלנו</b><span></span></div>`+(STATE.history||[]).map((x,i)=>`<div class="erow h4">${inp(`H:${i}.month`,x.month,{ph:'חודש',al:'חודש'})}${inp(`H:${i}.total`,x.total,{t:'n',cls:'amt',al:'כל ההון'})}${inp(`H:${i}.liquid`,x.liquid,{t:'n',cls:'amt',al:'נזיל שלנו'})}${delB(`H:${i}`)}${inp(`H:${i}.note`,x.note,{cls:'note',ph:'הערה (לא חובה)',al:'הערה'})}</div>`).join('')+addB('H:',{month:'',total:0,liquid:0,note:''},'חודש להיסטוריה'));
-  h+=sec('data','ייבוא, גיבוי ופרטיות','',`<p class="muted">${privacyText()}</p>${importForm()}${backupForm()}<button class="sbtn danger" type="button" data-act="wipe">מחיקת כל הנתונים שלי</button>`);
+  h+=sec('data','ייבוא, גיבוי ופרטיות','',`<p class="muted">${privacyText()}</p>${importForm()}${bakForm()}${backupForm()}<button class="sbtn danger" type="button" data-act="wipe">מחיקת כל הנתונים שלי</button>`);
   eb.innerHTML=h;eb.scrollTop=sc;
 }
 const privacyText=()=>MODE==='live'?'הנתונים נשמרים בחשבון שלך באזור פרטי: כללי האבטחה של מסד הנתונים מאפשרים רק לך לקרוא ולכתוב אותם.':MODE==='local'?'מצב מקומי: הנתונים נשמרים רק בדפדפן הזה, במכשיר הזה. כדאי לשמור גיבוי מדי פעם.':'זה מצב הדגמה: השינויים לא נשמרים.';
@@ -1047,14 +1047,18 @@ let todoOpen=false;
 document.addEventListener('click',e=>{const b=e.target.closest('#todo [data-t]');if(!b)return;const t=b.dataset.t;
   if(t==='open')todoOpen=true;else if(t==='close')todoOpen=false;
   else if(t==='done'){CHANGES.splice(+b.dataset.i,1);saveMeta();if(!CHANGES.length)todoOpen=false}
+  else if(t==='bak'){runBackup(true,null).then(ok=>{if(!ok&&bakErr)toast('☁️ '+bakErr)});return}
+  else if(t==='bakno'){PREFS.bakNo=true;saveMeta()}
   renderTodo()});
 function renderTodo(){
   const el=$('todo');if(!el)return;const n=CHANGES.length;
-  if(!n||MODE==='demo'){el.hidden=true;todoOpen=false;return}el.hidden=false;el.style.bottom=(($('dock').offsetHeight||70)+14+($('addFab').hidden?0:52))+'px';
-  el.innerHTML=todoOpen?`<div class="tcard"><div class="th"><button type="button" class="tmin" data-t="close" aria-label="מזעור החלון">▾ מזער</button><b>יש לעדכן את הנתונים הבאים בגיליון המקור</b></div>
+  const bk=MODE==='demo'?'':bakBusy?`<button type="button" class="tpill bk" disabled>☁️ מגבה לגוגל שיטס…</button>`:bakDue()&&!bakTokOk()?`<button type="button" class="tpill bk" data-t="bak">☁️ הגיע זמן הגיבוי לשיטס · לחיצה לגיבוי</button>`:bakOffer()&&!PREFS.bakNo?`<span class="bkw"><button type="button" class="tpill bk" data-t="bak">☁️ להפעיל גיבוי אוטומטי לגוגל שיטס?</button><button type="button" class="bkx" data-t="bakno" aria-label="לא עכשיו">✕</button></span>`:'';
+  if((!n&&!bk)||MODE==='demo'){el.hidden=true;todoOpen=false;return}el.hidden=false;el.style.bottom=(($('dock').offsetHeight||70)+14+($('addFab').hidden?0:52))+'px';
+  if(!n){el.innerHTML=bk;return}
+  el.innerHTML=bk+(todoOpen?`<div class="tcard"><div class="th"><button type="button" class="tmin" data-t="close" aria-label="מזעור החלון">▾ מזער</button><b>יש לעדכן את הנתונים הבאים בגיליון המקור</b></div>
     <ul>${CHANGES.map((c,i)=>`<li><div><span class="tw">${esc(c.where)}</span><span class="tm">${esc(c.month)}</span><span class="tv">${c.from==null&&!c.k.startsWith('T|')?'<b>חדש:</b> ':`<s class="n">${esc(fmtV(c.from))}</s> ← `}${c.to==null&&!c.k.startsWith('T|')?'<b>להסיר מהגיליון</b>':`<b class="n">${esc(fmtV(c.to))}</b>`}</span></div><button type="button" data-t="done" data-i="${i}">בוצע ✓</button></li>`).join('')}</ul>
     <p class="muted">אחרי שהגיליון יתעדכן, שינוי שכבר מופיע בו יוסר מכאן לבד.</p></div>`
-   :`<button type="button" class="tpill" data-t="open">📝 ${n} ${n===1?'שינוי':'שינויים'} לעדכן בגיליון</button>`}
+   :`<button type="button" class="tpill" data-t="open">📝 ${n} ${n===1?'שינוי':'שינויים'} לעדכן בגיליון</button>`)}
 function applyRows(rows,say){
   let o=null;try{o=parseSheet(rows)}catch(e){}
   if(!o||!o.cur||!o.cur.holdings.length){say('לא מצאנו בקובץ חודש במבנה המוכר (טבלה עם "קטגוריה" ו"מיקום הכספים"). ודאו שהורדתם את הלשונית "חלוקה לקטגוריות".');return false}
@@ -1063,14 +1067,7 @@ function applyRows(rows,say){
   replaceAll(months,(o.history||[]).map(x=>({month:x.month,total:x.total,liquid:x.liquid,note:x.note||''})));
   say(`יובאו ${months.length} חודשים ו-${STATE.history.length} שורות היסטוריה.`,true);return true;
 }
-let sheetTok=null;
-async function sheetToken(force){
-  if(sheetTok&&!force&&Date.now()<sheetTok.exp)return sheetTok.t;
-  const p=new firebase.auth.GoogleAuthProvider();p.addScope('https://www.googleapis.com/auth/spreadsheets.readonly');
-  const u=firebase.auth().currentUser;if(!u)throw {code:'no-user'};
-  const res=await u.reauthenticateWithPopup(p);const t=res&&res.credential&&res.credential.accessToken;if(!t)throw {code:'no-token'};
-  sheetTok={t,exp:Date.now()+50*60*1000};return t;
-}
+const sheetToken=force=>gToken('https://www.googleapis.com/auth/spreadsheets.readonly',force);
 async function importFromSheet(url,msgEl){
   const say=(t,ok)=>{msgEl.textContent=t;msgEl.style.background=ok?'#e2f6e7':''};
   const m=String(url||'').match(/\/d\/([a-zA-Z0-9_-]{20,})/)||String(url||'').trim().match(/^([a-zA-Z0-9_-]{30,})$/);
@@ -1093,6 +1090,107 @@ document.addEventListener('change',async e=>{if(e.target.id!=='jsonFile')return;
   try{const j=JSON.parse(await f.text());if(j.app!=='money-house'||!Array.isArray(j.months))throw 0;replaceAll(j.months.map(normBlock),Array.isArray(j.history)?j.history:[]);msg.textContent=`שוחזרו ${j.months.length} חודשים.`;msg.style.background='#e2f6e7'}
   catch(err){msg.textContent='הקובץ הזה לא נראה כמו גיבוי של האפליקציה.';msg.style.background=''}e.target.value=''});
 
+/* ---------- automatic backup into a Google Sheets file that the app creates in the user's own Drive ---------- */
+const BAK_EVERY={day:864e5,week:7*864e5,month:30*864e5},BAK_NAMES={day:'כל יום',week:'כל שבוע',month:'כל חודש'};
+const BAK_TAB='חלוקה לקטגוריות',BAK_JTAB='נתוני גיבוי (לא לערוך)',BAK_TITLE='הכסף שלנו – גיבוי';
+let bakBusy=false,bakErr='',bakHash=null,bakChangedAt=0;
+const bakP=()=>PREFS.bak||null;
+const bakOn=()=>!!(bakP()&&bakP().on&&MODE==='live'&&FB&&STATE.months.length&&!GDEMO);
+const bakDue=()=>bakOn()&&Date.now()-(+bakP().at||0)>=(BAK_EVERY[bakP().every]||BAK_EVERY.week);
+const bakOffer=()=>MODE==='live'&&FB&&!bakP()&&!SHEETAT&&!localStorage.getItem('money-house:sheet')&&STATE.months.length>0&&!GDEMO;
+const dataHash=()=>JSON.stringify([STATE.months,STATE.history]);
+const TOKS={};
+async function gToken(scope,force){
+  const c=TOKS[scope];if(c&&!force&&Date.now()<c.exp)return c.t;
+  const p=new firebase.auth.GoogleAuthProvider();p.addScope(scope);
+  const u=firebase.auth().currentUser;if(!u)throw {code:'no-user'};
+  const res=await u.reauthenticateWithPopup(p);const t=res&&res.credential&&res.credential.accessToken;if(!t)throw {code:'no-token'};
+  TOKS[scope]={t,exp:Date.now()+50*60*1000};return t;
+}
+const BAK_SCOPE='https://www.googleapis.com/auth/drive.file';
+const bakTokOk=()=>{const c=TOKS[BAK_SCOPE];return !!(c&&Date.now()<c.exp)};
+/* the backup tab uses the same layout as the family's source sheet, so "ייבוא ישיר מהגיליון" can read it back */
+function sheetRows(S){
+  const R=[];const put=(r,c,v)=>{while(R.length<=r)R.push(Array(12).fill(''));R[r][c]=v==null?'':v};
+  put(0,0,'גיבוי אוטומטי מהאפליקציה "הכסף שלנו" · עודכן '+new Date().toLocaleString('he-IL'));
+  for(const b0 of S.months){const b=normBlock(b0),c=calc(b);let r=R.length+1;
+    put(r,0,b.month);r++;const bi=r;put(bi,0,'קטגוריה');put(bi,1,'מיקום הכספים');put(bi,2,'סכום');
+    let i=bi+1;
+    for(const cat of [...b.holdings.filter(isLiq),...b.holdings.filter(x=>!isLiq(x))]){
+      if(!cat.rows.length){put(i++,0,cat.cat);continue}
+      cat.rows.forEach((x,j)=>{if(!j)put(i,0,cat.cat);put(i,1,x.loc);put(i,2,x.amt);i++})}
+    put(i,0,'סה"כ כספים');put(i,4,c.total);i++;
+    for(const k of b.kids){put(i,0,'חשבון '+k.name);put(i,4,kidAmt(b,k.name));i++}
+    let g=bi;put(g,6,'קוביות חלוקה לפי ייעוד');let last='';
+    for(const x of b.buckets){g++;if(x.group!==last){put(g,6,x.group);last=x.group}put(g,7,x.label);put(g,8,x.amt)}
+    g++;put(g,7,'כמה כסף יש בפועל');put(g,8,c.liqTotal);
+    g+=2;put(g,6,'מעשרות');
+    for(const x of b.maaser.red){g++;put(g,6,x.label);put(g,7,x.amt)}
+    for(const x of b.maaser.green){g++;put(g,6,/^להוסיף/.test(x.label.trim())?x.label:'להוסיף '+x.label);put(g,7,x.amt)}
+    g++;put(g,6,'סה"כ להוסיף');put(g+2,6,b.maaser.s10);put(g+2,7,b.maaser.s20);put(g+2,8,b.maaser.done||'');
+  }
+  let r=R.length+1;put(r,0,'הפרש מחודש קודם');put(r,1,'חודש');put(r,2,'סך כל ההון');put(r,3,'נזיל שלנו');put(r,4,'הערה');
+  for(const h of buildHistory(S)){r++;put(r,0,h.delta==null?'':h.delta);put(r,1,h.month);put(r,2,h.total);put(r,3,h.liquid);put(r,4,h.note||'')}
+  return R;
+}
+async function gfetch(t,method,url,body){
+  const r=await fetch(url,{method,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  if(!r.ok){let m='';try{m=(await r.json()).error.message||''}catch(_){}throw {status:r.status,msg:m}}return r.json()}
+const SAPI='https://sheets.googleapis.com/v4/spreadsheets';
+function bakErrText(e){const c=e&&e.code,s=e&&e.status;
+  return c==='auth/popup-blocked'?'הדפדפן חסם את חלון האישור של Google. אפשרו חלונות קופצים לאתר ונסו שוב.':c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'?'חלון האישור נסגר לפני שאושר. נסו שוב.':c==='auth/user-mismatch'?'בחרו באותו חשבון Google שאיתו נכנסתם לאתר.':c?'לא הצלחנו לקבל אישור מ-Google ('+c+').'
+   :s===403&&/has not been used|disabled/i.test(e.msg||'')?'צריך להפעיל פעם אחת את Google Sheets API בפרויקט של האתר.':s===403?'אין הרשאה לכתוב לקובץ הגיבוי.':s===429?'Google עמוס כרגע. ננסה שוב מאוחר יותר.':'הגיבוי נכשל'+(s?' ('+s+')':'')+'.'}
+async function runBackup(interactive,msgEl){
+  if(bakBusy||MODE!=='live'||!FB||GDEMO||!STATE.months.length)return false;
+  if(!interactive&&!bakTokOk())return false;
+  bakBusy=true;const say=(t,ok)=>{const m=msgEl&&(msgEl.isConnected?msgEl:$('bakSMsg'));if(m){m.textContent=t;m.style.background=ok?'#e2f6e7':''}};say('מגבה לגוגל שיטס…');renderTodo();
+  try{
+    const t=await gToken(BAK_SCOPE,false);const b=bakP()||{every:'week'};let id=b.id;
+    const rows=sheetRows(STATE);const json=JSON.stringify({app:'money-house',v:1,savedAt:new Date().toISOString(),months:STATE.months,history:STATE.history});
+    const chunks=[];for(let i=0;i<json.length;i+=45000)chunks.push([json.slice(i,i+45000)]);
+    if(id){try{await gfetch(t,'GET',`${SAPI}/${id}?fields=spreadsheetId`)}catch(e){if(e.status===404||e.status===403)id=null;else throw e}}
+    let url=b.url;
+    if(!id){const s=await gfetch(t,'POST',SAPI,{properties:{title:BAK_TITLE,locale:'iw_IL',timeZone:'Asia/Jerusalem'},sheets:[{properties:{sheetId:0,title:BAK_TAB,rightToLeft:true}},{properties:{sheetId:1,title:BAK_JTAB,hidden:true}}]});
+      id=s.spreadsheetId;url=s.spreadsheetUrl;
+      await gfetch(t,'POST',`${SAPI}/${id}:batchUpdate`,{requests:[[0,230],[1,280],[2,110],[4,110],[6,190],[7,260],[8,110]].map(([c,px])=>({updateDimensionProperties:{range:{sheetId:0,dimension:'COLUMNS',startIndex:c,endIndex:c+1},properties:{pixelSize:px},fields:'pixelSize'}}))
+        .concat([2,3,4,8].map(c=>({repeatCell:{range:{sheetId:0,startColumnIndex:c,endColumnIndex:c+1},cell:{userEnteredFormat:{numberFormat:{type:'NUMBER',pattern:'#,##0'}}},fields:'userEnteredFormat.numberFormat'}})))})}
+    await gfetch(t,'POST',`${SAPI}/${id}:batchUpdate`,{requests:[
+      {updateSheetProperties:{properties:{sheetId:0,gridProperties:{rowCount:rows.length+30,columnCount:12}},fields:'gridProperties.rowCount,gridProperties.columnCount'}},
+      {updateSheetProperties:{properties:{sheetId:1,gridProperties:{rowCount:chunks.length+5,columnCount:2}},fields:'gridProperties.rowCount,gridProperties.columnCount'}}]});
+    await gfetch(t,'POST',`${SAPI}/${id}/values:batchClear`,{ranges:[`'${BAK_TAB}'`,`'${BAK_JTAB}'`]});
+    await gfetch(t,'POST',`${SAPI}/${id}/values:batchUpdate`,{valueInputOption:'RAW',data:[{range:`'${BAK_TAB}'!A1`,values:rows},{range:`'${BAK_JTAB}'!A1`,values:chunks}]});
+    PREFS.bak={on:true,every:b.every||'week',id,url:url||`https://docs.google.com/spreadsheets/d/${id}/edit`,at:Date.now()};
+    bakHash=dataHash();bakErr='';saveMeta();say('הגיבוי נשמר ✓',true);if(!msgEl)toast('☁️ הגיבוי לגוגל שיטס עודכן');return true;
+  }catch(e){bakErr=bakErrText(e);say(bakErr);if(!interactive)toast('☁️ '+bakErr);return false}
+  finally{bakBusy=false;renderTodo();refreshBakForm()}
+}
+async function restoreFromBak(msgEl){
+  const say=(t,ok)=>{const m=msgEl.isConnected?msgEl:$('bakSMsg');if(m){m.textContent=t;m.style.background=ok?'#e2f6e7':''}};const b=bakP();if(!b||!b.id){say('עדיין אין קובץ גיבוי.');return}
+  say('קורא את קובץ הגיבוי…');
+  try{const t=await gToken(BAK_SCOPE,false);const j=await gfetch(t,'GET',`${SAPI}/${b.id}/values/${encodeURIComponent(`'${BAK_JTAB}'!A1:A2000`)}`);
+    const o=JSON.parse((j.values||[]).map(r=>r[0]||'').join(''));if(o.app!=='money-house'||!Array.isArray(o.months))throw {status:0};
+    replaceAll(o.months.map(normBlock),Array.isArray(o.history)?o.history:[]);bakHash=dataHash();say(`שוחזרו ${o.months.length} חודשים מהגיבוי (${new Date(o.savedAt).toLocaleString('he-IL')}).`,true)}
+  catch(e){say(e instanceof SyntaxError||e.status===0?'קובץ הגיבוי פגום או ריק.':bakErrText(e))}
+}
+function bakForm(){if(!(FB&&MODE==='live'))return '';const b=bakP(),on=!!(b&&b.on);
+  return `<div class="opt" id="bakSheet"><h3>גיבוי אוטומטי לגוגל שיטס ${on?'<span class="okb">פעיל ✓</span>':''}</h3>
+  <p class="muted">האפליקציה שומרת עותק של כל הנתונים בקובץ Google Sheets בחשבון ה-Google שלך, בשם "${BAK_TITLE}". הקובץ בנוי כמו הגיליון המקורי, כך שאפשר לקרוא אותו בנוחות, ואפשר גם לשחזר ממנו.<br>הגיבוי נעשה כשהאפליקציה פתוחה: כשמגיע מועד הגיבוי מופיע למטה כפתור ☁️, ולחיצה אחת עליו (ואישור קצר של Google) מגבה הכל. אחרי האישור, כל שינוי שעושים באותה כניסה מתעדכן בגיבוי לבד.</p>
+  ${on?`<p class="muted">גיבוי אחרון: <b>${esc(b.at?new Date(b.at).toLocaleString('he-IL'):'עדיין לא')}</b>${b.url?` · <a href="${esc(b.url)}" target="_blank" rel="noopener">פתיחת קובץ הגיבוי</a>`:''}</p>`:''}
+  <label class="f">תדירות הגיבוי<select id="bakEvery">${Object.keys(BAK_NAMES).map(k=>`<option value="${k}"${(b&&b.every||'week')===k?' selected':''}>${BAK_NAMES[k]}</option>`).join('')}</select></label>
+  <div class="mbar"><button class="sbtn" type="button" data-bak="now">${on?'☁️ גיבוי עכשיו':'☁️ הפעלה וגיבוי ראשון'}</button>${on&&b.id?'<button class="sbtn" type="button" data-bak="restore">שחזור מהגיבוי</button><button class="sbtn danger" type="button" data-bak="off">השבתה</button>':''}</div>
+  <div class="msg" id="bakSMsg">${esc(bakErr)}</div></div>`}
+function refreshBakForm(){const el=$('bakSheet');if(el){const m=$('bakSMsg'),keep=m&&m.textContent,bg=m&&m.style.background;el.outerHTML=bakForm();const n=$('bakSMsg');if(n&&keep){n.textContent=keep;n.style.background=bg}}}
+document.addEventListener('change',e=>{if(e.target.id!=='bakEvery')return;PREFS.bak={...(bakP()||{on:false}),every:e.target.value};saveMeta()});
+document.addEventListener('click',async e=>{const btn=e.target.closest('[data-bak]');if(!btn)return;const a=btn.dataset.bak,m=$('bakSMsg');
+  if(a==='now'){btn.disabled=true;const sel=$('bakEvery');if(sel&&!(bakP()&&bakP().on))PREFS.bak={...(bakP()||{}),every:sel.value};await runBackup(true,m)}
+  else if(a==='restore'){if(!arm(btn,'השחזור מחליף את הנתונים. לחיצה נוספת משחזרת'))return;await restoreFromBak(m)}
+  else if(a==='off'){if(!arm(btn,'בטוח? לחיצה נוספת משביתה'))return;PREFS.bak={...bakP(),on:false};saveMeta();refreshBakForm();renderTodo()}});
+// while Google's approval from this visit is still valid, keep the backup file up to date by itself
+let bakPillK='';setInterval(()=>{const pk=String(bakDue()&&!bakTokOk());if(pk!==bakPillK){bakPillK=pk;if(!todoOpen)renderTodo()}},30000);
+setInterval(()=>{if(!bakOn()||bakBusy||!bakTokOk()||pending.size||saving||edOpen)return;const h=dataHash();
+  if(h!==bakHash){if(!bakChangedAt){bakChangedAt=Date.now();return}if(Date.now()-bakChangedAt<20000)return}
+  else if(!bakDue())return;
+  bakChangedAt=0;runBackup(false)},10000);
 /* ---------- dock, welcome, account ---------- */
 // ---- the guide: a character that walks a new user through the house, room by room ----
 const GUIDE=[
@@ -1116,7 +1214,7 @@ const GUIDE=[
  {go:'locked',at:[1600,880],t:'🗃️ <b>רהיטים ומגירות</b><br>• <b>שידה</b>: קבוצה של חשבונות מאותו סוג. על הגג שלה: השם, הסכום הכולל, וכמה עלה (▲ ירוק) או ירד (▼ אדום) מהחודש הקודם.<br>• <b>מגירה</b>: חשבון אחד. לחיצה פותחת אותה: סכום, שינוי והערות.<br>• <b>ארונית</b>: רהיט עם דלת, לחשבון בודד או לילד. לחיצה פותחת את הדלת.'},
  {go:'all',at:[1500,1880],t:'🧭 <b>איך מסתובבים בבית</b><br>• גרירה באצבע מזיזה את המבט<br>• צביטה מקרבת ומרחיקה<br>• סיבוב בשתי אצבעות מסובב את כל הבית<br>• הכפתורים בתחתית המסך קופצים ישר לכל חדר<br>• כפתור "חזור" של הטלפון חוזר צעד אחורה'},
  {go:'all',at:[1500,1880],t:'📄 <b>מאיפה מגיעים הנתונים?</b><br>יש שתי דרכים, ובוחרים אחת:<br>1️⃣ <b>להטמיע קובץ נתונים קיים</b>: גיליון Google שכבר יש לכם.<br>2️⃣ <b>לבנות את הנתונים כאן, בתוך האפליקציה</b>.'},
- {go:'all',at:[1500,1880],t:'🏗️ <b>דרך 2: בונים את הנתונים כאן</b><br>מזינים הכל ישירות בבית: מגירות, שידות וסכומים.<br>כדי שלא ילך לאיבוד, <b>מדי פרק זמן נשמר קובץ Google Sheets</b> עם כל הנתונים שהוזנו, לצורך גיבוי.'},
+ {go:'all',at:[1500,1880],t:'🏗️ <b>דרך 2: בונים את הנתונים כאן</b><br>מזינים הכל ישירות בבית: מגירות, שידות וסכומים.<br>כדי שלא ילך לאיבוד, <b>מדי פרק זמן נשמר קובץ Google Sheets</b> עם כל הנתונים שהוזנו, לצורך גיבוי.<br>מפעילים את זה ב<b>➕ הוספת אלמנטים ← ☁️ גיבוי לגוגל שיטס</b>, ובוחרים כל כמה זמן: כל יום, כל שבוע או כל חודש.'},
  {go:'all',at:[1500,1880],t:'📥 <b>דרך 1: מטמיעים קובץ קיים</b><br>הקובץ שלכם הוא <b>מקור האמת</b>.<br>כל שינוי שעושים <b>בקובץ המקור</b> מופיע <b>מיד</b> בתוך האפליקציה, בלי לעשות כלום.'},
  {go:'all',at:[1500,1880],t:'🔁 <b>ומה קורה כשמשנים משהו באפליקציה?</b><br>כשעובדים עם קובץ קיים, השינויים באפליקציה <b>לא נשמרים לקובץ אוטומטית</b>.<br>במקום זה מופיעה הערה: "יש לעדכן את הנתונים הבאים בגיליון המקור", עם מה בדיוק צריך לשנות בקובץ כדי שהכל יהיה מסונכרן. כשהקובץ מתעדכן, ההערה נמחקת לבד.'},
  {go:'all',at:[1500,1880],t:'🛠️ <b>מה אפשר לעשות בעצמך</b><br>• <b>✎ עריכה</b>: לשנות סכומים, שמות והערות ישירות מהמגירות.<br>• <b>➕ הוספת אלמנטים</b>: ארונית, שידה או מגירה, ולבחור בבית איפה למקם.<br>• <b>🗑 הסרה</b>: מגירה או שידה שכבר לא בשימוש.<br>• <b>🛋️ סידור הבית</b>: להזיז ולסובב רהיטים ושטיחים ולשנות את הגודל שלהם.'},
@@ -1159,7 +1257,7 @@ function renderDock(){
   if(GDEMO)status('הדגמה · בית לדוגמה בזמן ההדרכה','warn');else status(MODE==='live'?'הנתונים שלך · '+D.cur.month:MODE==='local'?'מקומי · '+D.cur.month:'הדגמה · נתונים לדוגמה',MODE==='demo'?'warn':'ok');
 }
 $('addBtn').addEventListener('click',()=>{const m=$('addMenu');m.hidden=!m.hidden;$('addBtn').setAttribute('aria-expanded',String(!m.hidden))});
-$('addMenu').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;if(b.dataset.add==='guide'){closeAddMenu();startGuide();return}if(b.dataset.add==='layout'){closeAddMenu();enterLay()}else setPlace(b.dataset.add)});
+$('addMenu').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;if(b.dataset.add==='guide'){closeAddMenu();startGuide();return}if(b.dataset.add==='backup'){closeAddMenu();if(!B()){showWelcome(COL?'empty':'signin');return}openEditor('data');setTimeout(()=>{const d=$('bakSheet');if(d)d.scrollIntoView({block:'center',behavior:'smooth'})},500);return}if(b.dataset.add==='layout'){closeAddMenu();enterLay()}else setPlace(b.dataset.add)});
 $('layBar').addEventListener('click',e=>{const b=e.target.closest('[data-ly]');if(b)layAct(b.dataset.ly)});
 $('placeBar').addEventListener('click',e=>{if(e.target.closest('[data-pb=cancel]'))cancelPlace()});
 document.addEventListener('pointerdown',e=>{if(!$('addMenu').hidden&&!e.target.closest('#addFab'))closeAddMenu()});

@@ -6,7 +6,7 @@
 /* עדכון אוטומטי: האתר בודק כל דקה (וגם בכל חזרה אליו) אם עלתה גרסה חדשה.
    אם כן, הוא שומר קודם את כל מה שבאמצע (window.__beforeUpdate באפליקציה) ואז נטען מחדש בגרסה החדשה,
    גם אם הוא פתוח באמצע עבודה. בכל עדכון קוד מעלים את המספר כאן ואת docs/version.txt לאותו מספר. */
-(function(){var V='42';window.APP_V=V;var busy=false,going=false;
+(function(){var V='43';window.APP_V=V;var busy=false,going=false;
 function go(t){if(going)return;going=true;
   var d=document.createElement('div');d.textContent='מתעדכן לגרסה חדשה…';d.style.cssText='position:fixed;z-index:99;left:50%;top:14px;transform:translateX(-50%);background:#3a2a1c;color:#fff8ec;padding:8px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)';
   (document.body||document.documentElement).appendChild(d);
@@ -207,6 +207,7 @@ body.editmode #editBtn{background:#f2cf4a;color:#3a2a1c}
 #todo .tw{font-weight:700;font-size:14px}#todo .tm{font-size:12px;opacity:.7}#todo .tv{font-size:14px}#todo .tv s{opacity:.6}
 #todo li button{font:inherit;font-weight:700;font-size:13px;white-space:nowrap;background:#5fae6b;color:#fff;border:0;border-radius:999px;padding:6px 10px;cursor:pointer}
 #todo .muted{font-size:12px;margin:6px 0 0}
+#todo .tpill.bk{background:#e3f1ff;border-color:#3f6f9e;display:block;margin-bottom:6px}#todo .bkw{display:flex;gap:6px;align-items:flex-start}#todo .bkx{font:inherit;font-weight:700;background:#fff;border:2px solid #3f6f9e;border-radius:999px;width:32px;height:32px;cursor:pointer;flex:none}
 #toast{position:fixed;z-index:60;left:50%;top:14px;transform:translate(-50%,-80px);background:#2f6b3a;color:#fff;padding:8px 16px;border-radius:999px;font-weight:600;transition:transform .3s;pointer-events:none}
 #toast.on{transform:translate(-50%,0)}
 .okb{font-size:12px;background:#e2f6e7;color:#2f6b3a;border-radius:999px;padding:2px 8px;margin-inline-start:6px}
@@ -303,7 +304,7 @@ body.guiding #addFab,body.guiding #todo,body.guiding #cam{display:none!important
 <div class="acctMenu" id="acctMenu" hidden></div>
 <div class="toprow" id="toprow"><span class="pill"><span class="dot" id="syncdot"></span><span id="synctxt">טוען…</span></span><span class="where" id="where">כל הבית</span></div>
 <div id="todo" hidden></div><div id="guide" hidden></div>
-<div id="addFab" hidden><div id="addMenu" hidden role="menu"><button type="button" role="menuitem" data-add="cab">🗄️ הוסף ארונית חדשה</button><button type="button" role="menuitem" data-add="dresser">🗃️ הוסף שידה חדשה</button><button type="button" role="menuitem" data-add="drawer">➕ הוסף מגירה בשידה קיימת</button><button type="button" role="menuitem" data-add="layout">🛋️ סידור הבית (הזזה, סיבוב וגודל)</button><button type="button" role="menuitem" data-add="guide">🎓 הדרכה: מה יש בבית?</button></div><button type="button" id="addBtn" aria-expanded="false" aria-controls="addMenu">➕ הוספת אלמנטים</button></div>
+<div id="addFab" hidden><div id="addMenu" hidden role="menu"><button type="button" role="menuitem" data-add="cab">🗄️ הוסף ארונית חדשה</button><button type="button" role="menuitem" data-add="dresser">🗃️ הוסף שידה חדשה</button><button type="button" role="menuitem" data-add="drawer">➕ הוסף מגירה בשידה קיימת</button><button type="button" role="menuitem" data-add="layout">🛋️ סידור הבית (הזזה, סיבוב וגודל)</button><button type="button" role="menuitem" data-add="backup">☁️ גיבוי לגוגל שיטס</button><button type="button" role="menuitem" data-add="guide">🎓 הדרכה: מה יש בבית?</button></div><button type="button" id="addBtn" aria-expanded="false" aria-controls="addMenu">➕ הוספת אלמנטים</button></div>
 <div id="layBar" hidden><div id="layTxt"></div><div id="layBtns"></div></div><div id="placeBar" hidden><span id="placeTxt"></span><button type="button" data-pb="cancel">ביטול</button></div>
 <div id="editBar" hidden><span>✎ מצב עריכה</span><div><button type="button" data-eb="adv">עוד אפשרויות</button><button type="button" data-eb="done" class="main">סיום</button></div></div>
 <div class="hint" id="hint">אצבע אחת מזיזה · צביטה לזום · סיבוב בשתי אצבעות מסובב את הבית</div>
@@ -328,6 +329,6 @@ body.guiding #addFab,body.guiding #todo,body.guiding #cam{display:none!important
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=42"></script>
+<script src="app.js?v=43"></script>
 </body>
 </html>
