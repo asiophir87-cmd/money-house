@@ -19,6 +19,19 @@ service cloud.firestore {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
       allow write: if isAdmin();
     }
+    // הודעות למנהל: כל משתמש מחובר (גם חסום) יכול לשלוח, ורק המנהל קורא
+    match /messages/{id} {
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.keys().hasOnly(['uid','email','name','text','at','read'])
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000;
+      allow read, update, delete: if isAdmin();
+    }
+    // פרטי קשר של המנהל: כל משתמש מחובר קורא, רק המנהל כותב
+    match /appinfo/{doc} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
     // כל השאר חסום לכולם
     match /{document=**} {
       allow read, write: if false;

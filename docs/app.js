@@ -1275,6 +1275,7 @@ function showWelcome(kind,extra){
     ${importForm()}
     <div class="opt"><h3>להתחיל מבית ריק</h3><p class="muted">מתחילים עם כמה ארונות בסיסיים וממלאים בעריכה.</p><button class="tbtn main" type="button" data-w="start">בית ריק</button></div>
     <div class="opt"><h3>שחזור מגיבוי</h3><label class="sbtn" style="display:inline-flex;align-items:center;cursor:pointer;align-self:flex-start">בחירת קובץ גיבוי<input type="file" id="jsonFile" accept=".json,application/json" hidden></label><div class="msg" id="bakMsg"></div></div>${demoBtn}`;
+  else if(kind==='blocked')c.innerHTML=blockedCard();
   else if(kind==='error')c.innerHTML=`<h1>הכסף שלנו</h1><p>${esc(extra||'משהו השתבש.')}</p>${demoBtn}`;
 }
 function hideWelcome(){$('welcome').hidden=true}
@@ -1290,6 +1291,10 @@ $('welcome').addEventListener('click',async e=>{const b=e.target.closest('[data-
   if(b.dataset.w==='demo'){MODE='demo';STATE=demoState();viewIdx=-1;hideWelcome();rebuildAll();goRoom('all');renderAcct()}
   else if(b.dataset.w==='start'){STATE={months:[starterBlock()],history:[]};viewIdx=0;for(const m of STATE.months)queueSave(m.id,monthDoc(m));saveMeta();hideWelcome();rebuildAll();openEditor('liq')}
   else if(b.dataset.w==='google')signIn();
+  else if(b.dataset.w==='signout'){firebase.auth().signOut()}
+  else if(b.dataset.w==='sendmsg'){const t=$('blkTxt').value.trim(),m=$('blkMsg');if(!t){m.textContent='כתבו קודם הודעה.';return}b.disabled=true;m.textContent='שולח…';
+    try{await MSGS().doc(user.uid+'_'+Date.now()).set({uid:user.uid,email:user.email||'',name:user.displayName||'',text:t.slice(0,2000),at:Date.now(),read:false});$('blkTxt').value='';m.textContent='ההודעה נשלחה ✓';m.style.background='#e2f6e7'}
+    catch(err){m.textContent='השליחה נכשלה ('+(err&&err.code||'שגיאה')+'). נסו שוב מאוחר יותר.';m.style.background=''}finally{b.disabled=false}}
   else if(b.dataset.act==='import'){await doImport($('csvFile').files[0],$('impMsg'))}
 });
 let hudH=64,dockH=80;
@@ -1346,8 +1351,17 @@ function renderAcct(){
 /* ---------- registry of the people who signed up: each user writes only their own entry, and only the app's admin can read the list ---------- */
 const REG=()=>firebase.firestore().collection('registry');
 const BLK=()=>firebase.firestore().collection('blocked');
-const BLOCKED_MSG='החשבון הזה נחסם על ידי מנהל האפליקציה, ולכן אין אליו גישה. אם נראה לך שזו טעות, אפשר לפנות למנהל. כדי להיכנס עם חשבון אחר, לוחצים על כפתור החשבון למעלה ואז על התנתקות.';
-function checkBlocked(u){try{Promise.resolve(BLK().doc(u.uid).get()).then(d=>{if(d&&d.exists&&user&&user.uid===u.uid){stopListening();MODE='live';showWelcome('error',BLOCKED_MSG);status('החשבון חסום','warn')}}).catch(()=>{})}catch(_){}}
+const MSGS=()=>firebase.firestore().collection('messages');
+let ADM_UNREAD=0;
+function adminInbox(u){if(!isAdminDev(u.uid))return;try{Promise.resolve(MSGS().get()).then(q=>{ADM_UNREAD=q.docs.filter(d=>!(d.data()||{}).read).length;if(ADM_UNREAD&&user&&user.uid===u.uid)toast(`✉️ ${ADM_UNREAD===1?'התקבלה הודעה חדשה':'התקבלו '+ADM_UNREAD+' הודעות חדשות'} · חשבון ← מאגר הנרשמים`)}).catch(()=>{})}catch(_){}}
+const INFO=()=>firebase.firestore().collection('appinfo');
+function checkBlocked(u){try{Promise.resolve(BLK().doc(u.uid).get()).then(d=>{if(d&&d.exists&&user&&user.uid===u.uid){stopListening();MODE='live';showWelcome('blocked');status('החשבון חסום','warn')}}).catch(()=>{})}catch(_){}}
+function blockedCard(){
+  setTimeout(()=>{try{Promise.resolve(INFO().doc('contact').get()).then(d=>{const x=d&&d.exists&&d.data();const el=$('blkMail');if(x&&x.email&&el){el.innerHTML=`ליצירת קשר עם המנהל: <a dir="ltr" href="mailto:${esc(x.email)}">${esc(x.email)}</a>`;el.hidden=false}}).catch(()=>{})}catch(_){}},0);
+  return `<h1>הכסף שלנו</h1><p>🚫 החשבון הזה (<b dir="ltr">${esc(user&&user.email||'')}</b>) נחסם על ידי מנהל האפליקציה, ולכן אין אליו גישה.</p>
+  <p id="blkMail" hidden></p>
+  <div class="opt"><h3>שליחת הודעה למנהל</h3><p class="muted">אפשר לכתוב כאן, וההודעה תגיע ישירות למנהל האפליקציה.</p><textarea id="blkTxt" rows="4" maxlength="2000" placeholder="מה תרצה/י לכתוב?" style="width:100%;font:inherit;padding:8px;border-radius:10px;border:2px solid #c9b49c"></textarea><button class="tbtn main" type="button" data-w="sendmsg" style="align-self:flex-start">שליחה</button><div class="msg" id="blkMsg"></div></div>
+  <button class="tbtn" type="button" data-w="signout" style="align-self:flex-start">התנתקות וכניסה עם חשבון אחר</button>`}
 const isAdminDev=uid=>{try{const a=localStorage.getItem('mh.adminUid');if(a)return a===uid;return localStorage.getItem('mh.admin')==='1'}catch(_){return false}};
 try{if(/[?&]admin\b/.test(location.search))localStorage.setItem('mh.admin','1')}catch(_){}
 function regTouch(u){try{const k='mh.reg.'+u.uid,last=+localStorage.getItem(k)||0;if(Date.now()-last<6*3600e3)return;const m=u.metadata||{};
@@ -1372,6 +1386,19 @@ service cloud.firestore {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
       allow write: if isAdmin();
     }
+    // הודעות למנהל: כל משתמש מחובר (גם חסום) יכול לשלוח, ורק המנהל קורא
+    match /messages/{id} {
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.keys().hasOnly(['uid','email','name','text','at','read'])
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000;
+      allow read, update, delete: if isAdmin();
+    }
+    // פרטי קשר של המנהל: כל משתמש מחובר קורא, רק המנהל כותב
+    match /appinfo/{doc} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
     // כל השאר חסום לכולם
     match /{document=**} {
       allow read, write: if false;
@@ -1384,6 +1411,7 @@ async function openRegistry(){
   let el=$('regLayer');if(!el){el=document.createElement('div');el.id='regLayer';document.body.appendChild(el);
     el.addEventListener('click',async e=>{if(e.target===el||e.target.closest('[data-r=close]')){el.hidden=true;return}
       const k=e.target.closest('[data-r=block],[data-r=unblock]');
+      const dm=e.target.closest('[data-r=delmsg]');if(dm){if(!arm(dm,'למחוק? לחיצה נוספת מוחקת'))return;try{await MSGS().doc(dm.dataset.id).delete();toast('ההודעה נמחקה');openRegistry()}catch(err){toast('המחיקה נכשלה')}return}
       if(k){if(k.dataset.r==='block'&&!arm(k,'לחסום? לחיצה נוספת חוסמת'))return;k.disabled=true;
         try{if(k.dataset.r==='block')await BLK().doc(k.dataset.uid).set({uid:k.dataset.uid,email:k.dataset.mail,at:Date.now()});else await BLK().doc(k.dataset.uid).delete();
           toast(k.dataset.r==='block'?'המשתמש נחסם':'החסימה בוטלה');openRegistry()}
@@ -1395,10 +1423,14 @@ async function openRegistry(){
   try{const qs=await REG().get();const L=qs.docs.map(d=>d.data()||{}).sort((a,b)=>(b.created||0)-(a.created||0));
     try{localStorage.setItem('mh.admin','1');localStorage.setItem('mh.adminUid',user.uid)}catch(_){}
     let BL=null;try{const bq=await BLK().get();BL=new Set(bq.docs.map(d=>d.id))}catch(_){BL=null}
+    let MS=null;try{const mq=await MSGS().get();MS=mq.docs.map(d=>({id:d.id,...(d.data()||{})})).sort((a,b)=>(b.at||0)-(a.at||0))}catch(_){MS=null}
+    if(MS){try{Promise.resolve(INFO().doc('contact').set({email:user.email||''})).catch(()=>{})}catch(_){}for(const m of MS)if(!m.read){try{Promise.resolve(MSGS().doc(m.id).update({read:true})).catch(()=>{})}catch(_){}}ADM_UNREAD=0}
+    const newRules=!BL||!MS;
     el._csv=['שם,מייל,נרשם,כניסה אחרונה,חסום'].concat(L.map(x=>[x.name,x.email,fdt(x.created),fdt(x.lastSeen),BL&&BL.has(x.uid)?'כן':''].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(','))).join('\n');
     const nb=BL?L.filter(x=>BL.has(x.uid)).length:0;
     el.innerHTML=`<div class="rcard">${head}<p class="muted">${L.length} ${L.length===1?'משתמש רשום':'משתמשים רשומים'}${nb?` · ${nb===1?'משתמש חסום אחד':nb+' חסומים'}`:''}. משתמש נכנס לרשימה בפעם הבאה שהוא פותח את האפליקציה.</p>
-      ${BL?'':`<div class="rwarn"><b>כדי לחסום משתמשים צריך לעדכן שוב את כללי האבטחה ב-Firebase</b> (פעם אחת, כמו בפעם הקודמת: Firestore Database ← Rules ← מחיקה, הדבקה ו-Publish).<button type="button" class="tbtn main" data-r="copy" data-what="rules">העתקת הכללים החדשים</button><textarea hidden rows="8" dir="ltr">${esc(regRules(user.uid))}</textarea></div>`}
+      ${MS&&MS.length?`<h3 class="rsub">✉️ הודעות (${MS.length})</h3><ul class="rlist rmsg">${MS.map(m=>`<li class="${m.read?'':'unread'}"><b>${esc(m.name||'')} <span dir="ltr" style="font-weight:400">${esc(m.email||'')}</span>${m.read?'':' <span class="rtag new">חדשה</span>'}</b><small>${esc(fdt(m.at))}</small><p>${esc(m.text||'')}</p><button type="button" class="sbtn danger" data-r="delmsg" data-id="${esc(m.id)}">מחיקת ההודעה</button></li>`).join('')}</ul><h3 class="rsub">👥 משתמשים</h3>`:''}
+      ${!newRules?'':`<div class="rwarn"><b>כדי לחסום משתמשים ולקבל הודעות צריך לעדכן שוב את כללי האבטחה ב-Firebase</b> (פעם אחת, כמו בפעם הקודמת: Firestore Database ← Rules ← מחיקה, הדבקה ו-Publish).<button type="button" class="tbtn main" data-r="copy" data-what="rules">העתקת הכללים החדשים</button><textarea hidden rows="8" dir="ltr">${esc(regRules(user.uid))}</textarea></div>`}
       <ul class="rlist">${L.map(x=>{const bl=BL&&BL.has(x.uid),me=x.uid===user.uid;return `<li class="${bl?'blk':''}"><b>${esc(x.name||'(בלי שם)')}${me?' (את/ה)':''}${bl?' <span class="rtag">🚫 חסום</span>':''}</b><span dir="ltr">${esc(x.email||'')}</span><small>נרשם: ${esc(fdt(x.created))} · כניסה אחרונה: ${esc(fdt(x.lastSeen))}</small>${BL&&!me?`<button type="button" class="sbtn ${bl?'':'danger'}" data-r="${bl?'unblock':'block'}" data-uid="${esc(x.uid)}" data-mail="${esc(x.email||'')}">${bl?'✓ ביטול החסימה':'🚫 חסימה'}</button>`:''}</li>`}).join('')}</ul>
       <button type="button" class="sbtn" data-r="copy" data-what="csv">העתקת הרשימה</button><textarea hidden rows="5" dir="ltr">${esc(el._csv)}</textarea></div>`}
   catch(e){const den=e&&(e.code==='permission-denied'||/permission/i.test(e.message||''));
@@ -1412,7 +1444,7 @@ async function openRegistry(){
 $('acctBtn').addEventListener('click',()=>{
   if(FB&&!user){showWelcome('signin');return}
   const m=$('acctMenu');if(!m.hidden){m.hidden=true;return}
-  m.innerHTML=MODE==='live'?`<b>${esc(user.displayName||'')}</b><span>${esc(user.email||'')}</span><p class="muted">הנתונים שלך פרטיים: רק את/ה יכול/ה לקרוא ולכתוב אותם. השם והמייל שלך נשמרים ברשימת הנרשמים, שרק מנהל האפליקציה רואה.</p>${isAdminDev(user.uid)?'<button class="sbtn" type="button" id="regBtn">🛡️ מאגר הנרשמים</button>':''}<button class="sbtn" type="button" id="signOut">התנתקות</button>`
+  m.innerHTML=MODE==='live'?`<b>${esc(user.displayName||'')}</b><span>${esc(user.email||'')}</span><p class="muted">הנתונים שלך פרטיים: רק את/ה יכול/ה לקרוא ולכתוב אותם. השם והמייל שלך נשמרים ברשימת הנרשמים, שרק מנהל האפליקציה רואה.</p>${isAdminDev(user.uid)?'<button class="sbtn" type="button" id="regBtn">🛡️ מאגר הנרשמים'+(ADM_UNREAD?' · ✉️ '+ADM_UNREAD:'')+'</button>':''}<button class="sbtn" type="button" id="signOut">התנתקות</button>`
     :`<b>מצב מקומי</b><p class="muted">הנתונים נשמרים רק בדפדפן הזה. כדי להתחבר עם Google ולסנכרן בין מכשירים צריך להגדיר את Firebase (ראו את קובץ ההוראות).</p>`;
   m.insertAdjacentHTML('beforeend',`<p class="muted" style="font-size:12px;opacity:.6;margin-top:8px">גרסה ${esc(String(window.APP_V||''))}</p>`);
   m.hidden=false;
@@ -1432,7 +1464,7 @@ document.addEventListener('click',e=>{const m=$('acctMenu');if(!m.hidden&&!e.tar
     if(u&&user&&u.uid===user.uid)return;
     stopListening();user=u||null;
     if(!u){MODE='signed-out';renderAcct();showWelcome('signin');status('לא מחובר','warn');return}
-    MODE='live';renderAcct();showWelcome('loading');regTouch(u);checkBlocked(u);
+    MODE='live';renderAcct();showWelcome('loading');regTouch(u);checkBlocked(u);adminInbox(u);
     listen(firebase.firestore().collection('users').doc(u.uid).collection('docs'));
   });
 })();
