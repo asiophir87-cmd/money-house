@@ -1277,6 +1277,7 @@ function showWelcome(kind,extra){
     <div class="opt"><h3>שחזור מגיבוי</h3><label class="sbtn" style="display:inline-flex;align-items:center;cursor:pointer;align-self:flex-start">בחירת קובץ גיבוי<input type="file" id="jsonFile" accept=".json,application/json" hidden></label><div class="msg" id="bakMsg"></div></div>${demoBtn}`;
   else if(kind==='blocked')c.innerHTML=blockedCard();
   else if(kind==='error')c.innerHTML=`<h1>הכסף שלנו</h1><p>${esc(extra||'משהו השתבש.')}</p>${demoBtn}`;
+  if(user&&(kind==='error'||kind==='empty'))c.insertAdjacentHTML('beforeend',`<button class="tbtn" type="button" data-w="signout" style="align-self:flex-start">התנתקות (${esc(user.email||'')})</button>`);
 }
 function hideWelcome(){$('welcome').hidden=true}
 // the explainer video, played in a full-screen layer
@@ -1318,6 +1319,7 @@ function listen(col){
   COL=col;let first=true;STATE={months:[],history:[]};
   const slow=setTimeout(()=>{if(first)showWelcome('error','לא מצליחים להגיע כרגע לנתונים שלך. ממשיכים לנסות ברקע, והבית יופיע ברגע שהם יגיעו.')},10000);
   onQs=qs=>{
+    if(IS_BLOCKED)return;
     if(qs.metadata.fromCache&&qs.empty)return;
     LASTQS=qs;
     if(!first&&(pending.size||saving||edOpen||inlineOpen())){SKIPPED=true;return}
@@ -1329,7 +1331,7 @@ function listen(col){
     if(!STATE.months.length){rebuildAll();showWelcome('empty');return}
     hideWelcome();rebuildAll();renderTodo();if(wasFirst)goRoom('all');
   };
-  unsub=col.onSnapshot(qs=>onQs(qs),err=>{clearTimeout(slow);showWelcome('error','אין גישה לנתונים ('+(err&&err.code||'שגיאה')+'). נסו להתנתק ולהתחבר שוב.');if(user&&err&&err.code==='permission-denied')checkBlocked(user)});
+  unsub=col.onSnapshot(qs=>onQs(qs),err=>{clearTimeout(slow);if(IS_BLOCKED)return;showWelcome('error','אין גישה לנתונים ('+(err&&err.code||'שגיאה')+'). נסו להתנתק ולהתחבר שוב.');if(user&&err&&err.code==='permission-denied')checkBlocked(user)});
 }
 function stopListening(){if(unsub)unsub();unsub=null;COL=null;pending.clear();CHANGES=[];SHEETAT=0;PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{},layout:{rug:{},obj:{},deco:{}}};todoOpen=false;renderTodo();STATE={months:[],history:[]};viewIdx=-1;closePanelUI();if(edOpen)closeEditorUI();NAV.length=0;rebuildAll()}
 async function signIn(){
@@ -1351,11 +1353,12 @@ function renderAcct(){
 /* ---------- registry of the people who signed up: each user writes only their own entry, and only the app's admin can read the list ---------- */
 const REG=()=>firebase.firestore().collection('registry');
 const BLK=()=>firebase.firestore().collection('blocked');
+let IS_BLOCKED=false;
 const MSGS=()=>firebase.firestore().collection('messages');
 let ADM_UNREAD=0;
 function adminInbox(u){if(!isAdminDev(u.uid))return;try{Promise.resolve(MSGS().get()).then(q=>{ADM_UNREAD=q.docs.filter(d=>!(d.data()||{}).read).length;if(ADM_UNREAD&&user&&user.uid===u.uid)toast(`✉️ ${ADM_UNREAD===1?'התקבלה הודעה חדשה':'התקבלו '+ADM_UNREAD+' הודעות חדשות'} · חשבון ← מאגר הנרשמים`)}).catch(()=>{})}catch(_){}}
 const INFO=()=>firebase.firestore().collection('appinfo');
-function checkBlocked(u){try{Promise.resolve(BLK().doc(u.uid).get()).then(d=>{if(d&&d.exists&&user&&user.uid===u.uid){stopListening();MODE='live';showWelcome('blocked');status('החשבון חסום','warn')}}).catch(()=>{})}catch(_){}}
+function checkBlocked(u){try{Promise.resolve(BLK().doc(u.uid).get()).then(d=>{if(d&&d.exists&&user&&user.uid===u.uid){IS_BLOCKED=true;stopListening();MODE='live';showWelcome('blocked');status('החשבון חסום','warn')}}).catch(()=>{})}catch(_){}}
 function blockedCard(){
   setTimeout(()=>{try{Promise.resolve(INFO().doc('contact').get()).then(d=>{const x=d&&d.exists&&d.data();const el=$('blkMail');if(x&&x.email&&el){el.innerHTML=`ליצירת קשר עם המנהל: <a dir="ltr" href="mailto:${esc(x.email)}">${esc(x.email)}</a>`;el.hidden=false}}).catch(()=>{})}catch(_){}},0);
   return `<h1>הכסף שלנו</h1><p>🚫 החשבון הזה (<b dir="ltr">${esc(user&&user.email||'')}</b>) נחסם על ידי מנהל האפליקציה, ולכן אין אליו גישה.</p>
@@ -1462,7 +1465,7 @@ document.addEventListener('click',e=>{const m=$('acctMenu');if(!m.hidden&&!e.tar
   firebase.auth().getRedirectResult().catch(e=>{const m=$('authMsg');if(m&&e&&e.code)m.textContent='ההתחברות נכשלה: '+e.code});
   firebase.auth().onAuthStateChanged(u=>{
     if(u&&user&&u.uid===user.uid)return;
-    stopListening();user=u||null;
+    stopListening();IS_BLOCKED=false;user=u||null;
     if(!u){MODE='signed-out';renderAcct();showWelcome('signin');status('לא מחובר','warn');return}
     MODE='live';renderAcct();showWelcome('loading');regTouch(u);checkBlocked(u);adminInbox(u);
     listen(firebase.firestore().collection('users').doc(u.uid).collection('docs'));
