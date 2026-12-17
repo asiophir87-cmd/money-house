@@ -6,7 +6,7 @@
 /* עדכון אוטומטי: האתר בודק כל דקה (וגם בכל חזרה אליו) אם עלתה גרסה חדשה.
    אם כן, הוא שומר קודם את כל מה שבאמצע (window.__beforeUpdate באפליקציה) ואז נטען מחדש בגרסה החדשה,
    גם אם הוא פתוח באמצע עבודה. בכל עדכון קוד מעלים את המספר כאן ואת docs/version.txt לאותו מספר. */
-(function(){var V='49';window.APP_V=V;var busy=false,going=false;
+(function(){var V='50';window.APP_V=V;var busy=false,going=false;
 function go(t){if(going)return;going=true;
   var d=document.createElement('div');d.textContent='מתעדכן לגרסה חדשה…';d.style.cssText='position:fixed;z-index:99;left:50%;top:14px;transform:translateX(-50%);background:#3a2a1c;color:#fff8ec;padding:8px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)';
   (document.body||document.documentElement).appendChild(d);
@@ -208,8 +208,8 @@ body.editmode #editBtn{background:#f2cf4a;color:#3a2a1c}
 #todo li button{font:inherit;font-weight:700;font-size:13px;white-space:nowrap;background:#5fae6b;color:#fff;border:0;border-radius:999px;padding:6px 10px;cursor:pointer}
 #todo .muted{font-size:12px;margin:6px 0 0}
 #todo .tpill.bk{background:#e3f1ff;border-color:#3f6f9e;display:block;margin-bottom:6px}#todo .bkw{display:flex;gap:6px;align-items:flex-start}#todo .bkx{font:inherit;font-weight:700;background:#fff;border:2px solid #3f6f9e;border-radius:999px;width:32px;height:32px;cursor:pointer;flex:none}
-#toast{position:fixed;z-index:60;left:50%;top:14px;transform:translate(-50%,-80px);background:#2f6b3a;color:#fff;padding:8px 16px;border-radius:999px;font-weight:600;transition:transform .3s;pointer-events:none}
-#toast.on{transform:translate(-50%,0)}
+#toast{position:fixed;z-index:60;left:50%;top:var(--toastTop,84px);transform:translate(-50%,-12px);opacity:0;visibility:hidden;background:#2f6b3a;color:#fff;padding:9px 16px;border-radius:18px;font-weight:600;text-align:center;max-width:calc(100% - 32px);width:max-content;box-shadow:0 6px 16px rgba(0,0,0,.25);transition:transform .3s,opacity .3s,visibility .3s;pointer-events:none}
+#toast.on{transform:translate(-50%,0);opacity:1;visibility:visible}#toast.click{pointer-events:auto;cursor:pointer}
 .okb{font-size:12px;background:#e2f6e7;color:#2f6b3a;border-radius:999px;padding:2px 8px;margin-inline-start:6px}
 .sign.total{background:#fff8ec;color:var(--ink);border:2.5px solid #8a5a32;font-size:15px}
 .sign.total small{font-size:10.5px;opacity:.75}
@@ -331,6 +331,6 @@ body.guiding #addFab,body.guiding #todo,body.guiding #cam{display:none!important
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=49"></script>
+<script src="app.js?v=50"></script>
 </body>
 </html>

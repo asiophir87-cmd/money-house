@@ -1041,7 +1041,9 @@ function applySheetDoc(doc){
   SHEETAT=+doc.at;const ok=applyRows(rows,()=>{});
   if(!ok){saveMeta();return false}
   renderTodo();toast('עודכן אוטומטית מהגיליון');return true}
-function toast(t){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';document.body.appendChild(el)}el.textContent=t;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),2600)}
+function toast(t,ms,onTap){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';document.body.appendChild(el);el.addEventListener('click',()=>{if(el._tap){const f=el._tap;el._tap=null;el.classList.remove('on','click');f()}})}
+  const h=document.querySelector('.hud');document.documentElement.style.setProperty('--toastTop',((h&&h.offsetHeight)||70)+10+'px');
+  el.textContent=t;el._tap=onTap||null;el.classList.toggle('click',!!onTap);el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>{el.classList.remove('on');el._tap=null},ms||2600)}
 const fmtV=v=>v==null?'—':typeof v==='number'?fmt(v):String(v);
 let todoOpen=false;
 document.addEventListener('click',e=>{const b=e.target.closest('#todo [data-t]');if(!b)return;const t=b.dataset.t;
@@ -1356,7 +1358,7 @@ const BLK=()=>firebase.firestore().collection('blocked');
 let IS_BLOCKED=false;
 const MSGS=()=>firebase.firestore().collection('messages');
 let ADM_UNREAD=0;
-function adminInbox(u){if(!isAdminDev(u.uid))return;try{Promise.resolve(MSGS().get()).then(q=>{ADM_UNREAD=q.docs.filter(d=>!(d.data()||{}).read).length;if(ADM_UNREAD&&user&&user.uid===u.uid)toast(`✉️ ${ADM_UNREAD===1?'התקבלה הודעה חדשה':'התקבלו '+ADM_UNREAD+' הודעות חדשות'} · חשבון ← מאגר הנרשמים`)}).catch(()=>{})}catch(_){}}
+function adminInbox(u){if(!isAdminDev(u.uid))return;try{Promise.resolve(MSGS().get()).then(q=>{ADM_UNREAD=q.docs.filter(d=>!(d.data()||{}).read).length;if(ADM_UNREAD&&user&&user.uid===u.uid)toast(`✉️ ${ADM_UNREAD===1?'התקבלה הודעה חדשה':'התקבלו '+ADM_UNREAD+' הודעות חדשות'} · לחיצה לקריאה`,9000,openRegistry)}).catch(()=>{})}catch(_){}}
 const INFO=()=>firebase.firestore().collection('appinfo');
 function checkBlocked(u){try{Promise.resolve(BLK().doc(u.uid).get()).then(d=>{if(d&&d.exists&&user&&user.uid===u.uid){IS_BLOCKED=true;stopListening();MODE='live';showWelcome('blocked');status('החשבון חסום','warn')}}).catch(()=>{})}catch(_){}}
 function blockedCard(){
