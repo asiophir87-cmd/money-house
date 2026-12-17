@@ -1324,7 +1324,7 @@ function listen(col){
     if(!STATE.months.length){rebuildAll();showWelcome('empty');return}
     hideWelcome();rebuildAll();renderTodo();if(wasFirst)goRoom('all');
   };
-  unsub=col.onSnapshot(qs=>onQs(qs),err=>{clearTimeout(slow);showWelcome('error','אין גישה לנתונים ('+(err&&err.code||'שגיאה')+'). נסו להתנתק ולהתחבר שוב.')});
+  unsub=col.onSnapshot(qs=>onQs(qs),err=>{clearTimeout(slow);showWelcome('error','אין גישה לנתונים ('+(err&&err.code||'שגיאה')+'). נסו להתנתק ולהתחבר שוב.');if(user&&err&&err.code==='permission-denied')checkBlocked(user)});
 }
 function stopListening(){if(unsub)unsub();unsub=null;COL=null;pending.clear();CHANGES=[];SHEETAT=0;PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{},layout:{rug:{},obj:{},deco:{}}};todoOpen=false;renderTodo();STATE={months:[],history:[]};viewIdx=-1;closePanelUI();if(edOpen)closeEditorUI();NAV.length=0;rebuildAll()}
 async function signIn(){
@@ -1345,6 +1345,9 @@ function renderAcct(){
 
 /* ---------- registry of the people who signed up: each user writes only their own entry, and only the app's admin can read the list ---------- */
 const REG=()=>firebase.firestore().collection('registry');
+const BLK=()=>firebase.firestore().collection('blocked');
+const BLOCKED_MSG='החשבון הזה נחסם על ידי מנהל האפליקציה, ולכן אין אליו גישה. אם נראה לך שזו טעות, אפשר לפנות למנהל. כדי להיכנס עם חשבון אחר, לוחצים על כפתור החשבון למעלה ואז על התנתקות.';
+function checkBlocked(u){try{Promise.resolve(BLK().doc(u.uid).get()).then(d=>{if(d&&d.exists&&user&&user.uid===u.uid){stopListening();MODE='live';showWelcome('error',BLOCKED_MSG);status('החשבון חסום','warn')}}).catch(()=>{})}catch(_){}}
 const isAdminDev=()=>{try{return localStorage.getItem('mh.admin')==='1'}catch(_){return false}};
 try{if(/[?&]admin\b/.test(location.search))localStorage.setItem('mh.admin','1')}catch(_){}
 function regTouch(u){try{const k='mh.reg.'+u.uid,last=+localStorage.getItem(k)||0;if(Date.now()-last<6*3600e3)return;const m=u.metadata||{};
@@ -1352,15 +1355,22 @@ function regTouch(u){try{const k='mh.reg.'+u.uid,last=+localStorage.getItem(k)||
 function regRules(uid){return `rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // כל משתמש קורא וכותב רק את המסמכים שלו: users/<המזהה שלו>/docs/...
+    function isAdmin() { return request.auth != null && request.auth.uid == '${uid}'; }
+    function notBlocked(uid) { return !exists(/databases/$(database)/documents/blocked/$(uid)); }
+    // כל משתמש קורא וכותב רק את המסמכים שלו: users/<המזהה שלו>/docs/... (ומשתמש חסום לא יכול בכלל)
     match /users/{uid}/docs/{docId} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if request.auth != null && request.auth.uid == uid && notBlocked(uid);
     }
     // מאגר הנרשמים: כל משתמש כותב רק את השורה שלו, ורק המנהל קורא את המאגר
     match /registry/{uid} {
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['uid','email','name','created','lastSeen']);
-      allow read, delete: if request.auth != null && request.auth.uid == '${uid}';
+      allow read, delete: if isAdmin();
+    }
+    // משתמשים חסומים: רק המנהל חוסם ומבטל חסימה; משתמש יכול לבדוק רק אם הוא עצמו חסום
+    match /blocked/{uid} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow write: if isAdmin();
     }
     // כל השאר חסום לכולם
     match /{document=**} {
@@ -1373,15 +1383,23 @@ const fdt=t=>t?new Date(t).toLocaleString('he-IL',{day:'numeric',month:'numeric'
 async function openRegistry(){
   let el=$('regLayer');if(!el){el=document.createElement('div');el.id='regLayer';document.body.appendChild(el);
     el.addEventListener('click',async e=>{if(e.target===el||e.target.closest('[data-r=close]')){el.hidden=true;return}
+      const k=e.target.closest('[data-r=block],[data-r=unblock]');
+      if(k){if(k.dataset.r==='block'&&!arm(k,'לחסום? לחיצה נוספת חוסמת'))return;k.disabled=true;
+        try{if(k.dataset.r==='block')await BLK().doc(k.dataset.uid).set({uid:k.dataset.uid,email:k.dataset.mail,at:Date.now()});else await BLK().doc(k.dataset.uid).delete();
+          toast(k.dataset.r==='block'?'המשתמש נחסם':'החסימה בוטלה');openRegistry()}
+        catch(err){k.disabled=false;toast('הפעולה נכשלה ('+(err&&err.code||'שגיאה')+')')}return}
       const c=e.target.closest('[data-r=copy]');if(!c)return;const txt=c.dataset.what==='rules'?regRules(user.uid):el._csv||'';
       try{await navigator.clipboard.writeText(txt);c.textContent='הועתק ✓'}catch(_){const ta=el.querySelector('textarea');if(ta){ta.hidden=false;ta.select()}}})}
   el.hidden=false;el.innerHTML='<div class="rcard"><p>טוען את מאגר הנרשמים…</p></div>';
   const head='<div class="rh"><h2>🛡️ מאגר הנרשמים</h2><button type="button" class="vx" data-r="close" aria-label="סגירה">✕</button></div>';
   try{const qs=await REG().get();const L=qs.docs.map(d=>d.data()||{}).sort((a,b)=>(b.created||0)-(a.created||0));
     try{localStorage.setItem('mh.admin','1')}catch(_){}
-    el._csv=['שם,מייל,נרשם,כניסה אחרונה'].concat(L.map(x=>[x.name,x.email,fdt(x.created),fdt(x.lastSeen)].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(','))).join('\n');
-    el.innerHTML=`<div class="rcard">${head}<p class="muted">${L.length} ${L.length===1?'משתמש רשום':'משתמשים רשומים'}. משתמש נכנס לרשימה בפעם הבאה שהוא פותח את האפליקציה.</p>
-      <ul class="rlist">${L.map(x=>`<li><b>${esc(x.name||'(בלי שם)')}</b><span dir="ltr">${esc(x.email||'')}</span><small>נרשם: ${esc(fdt(x.created))} · כניסה אחרונה: ${esc(fdt(x.lastSeen))}</small></li>`).join('')}</ul>
+    let BL=null;try{const bq=await BLK().get();BL=new Set(bq.docs.map(d=>d.id))}catch(_){BL=null}
+    el._csv=['שם,מייל,נרשם,כניסה אחרונה,חסום'].concat(L.map(x=>[x.name,x.email,fdt(x.created),fdt(x.lastSeen),BL&&BL.has(x.uid)?'כן':''].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(','))).join('\n');
+    const nb=BL?L.filter(x=>BL.has(x.uid)).length:0;
+    el.innerHTML=`<div class="rcard">${head}<p class="muted">${L.length} ${L.length===1?'משתמש רשום':'משתמשים רשומים'}${nb?` · ${nb===1?'משתמש חסום אחד':nb+' חסומים'}`:''}. משתמש נכנס לרשימה בפעם הבאה שהוא פותח את האפליקציה.</p>
+      ${BL?'':`<div class="rwarn"><b>כדי לחסום משתמשים צריך לעדכן שוב את כללי האבטחה ב-Firebase</b> (פעם אחת, כמו בפעם הקודמת: Firestore Database ← Rules ← מחיקה, הדבקה ו-Publish).<button type="button" class="tbtn main" data-r="copy" data-what="rules">העתקת הכללים החדשים</button><textarea hidden rows="8" dir="ltr">${esc(regRules(user.uid))}</textarea></div>`}
+      <ul class="rlist">${L.map(x=>{const bl=BL&&BL.has(x.uid),me=x.uid===user.uid;return `<li class="${bl?'blk':''}"><b>${esc(x.name||'(בלי שם)')}${me?' (את/ה)':''}${bl?' <span class="rtag">🚫 חסום</span>':''}</b><span dir="ltr">${esc(x.email||'')}</span><small>נרשם: ${esc(fdt(x.created))} · כניסה אחרונה: ${esc(fdt(x.lastSeen))}</small>${BL&&!me?`<button type="button" class="sbtn ${bl?'':'danger'}" data-r="${bl?'unblock':'block'}" data-uid="${esc(x.uid)}" data-mail="${esc(x.email||'')}">${bl?'✓ ביטול החסימה':'🚫 חסימה'}</button>`:''}</li>`}).join('')}</ul>
       <button type="button" class="sbtn" data-r="copy" data-what="csv">העתקת הרשימה</button><textarea hidden rows="5" dir="ltr">${esc(el._csv)}</textarea></div>`}
   catch(e){const den=e&&(e.code==='permission-denied'||/permission/i.test(e.message||''));
     el.innerHTML=`<div class="rcard">${head}${den?`<p><b>עוד צעד אחד, פעם אחת בלבד:</b> כדי שהמאגר יישמר ושרק את/ה תוכל/י לראות אותו, צריך לעדכן את כללי האבטחה ב-Firebase.</p>
@@ -1412,7 +1430,7 @@ document.addEventListener('click',e=>{const m=$('acctMenu');if(!m.hidden&&!e.tar
     if(u&&user&&u.uid===user.uid)return;
     stopListening();user=u||null;
     if(!u){MODE='signed-out';renderAcct();showWelcome('signin');status('לא מחובר','warn');return}
-    MODE='live';renderAcct();showWelcome('loading');regTouch(u);
+    MODE='live';renderAcct();showWelcome('loading');regTouch(u);checkBlocked(u);
     listen(firebase.firestore().collection('users').doc(u.uid).collection('docs'));
   });
 })();

@@ -1,16 +1,23 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // כל משתמש קורא וכותב רק את המסמכים שלו: users/<המזהה שלו>/docs/...
+    // ADMIN_UID: מזהה החשבון של המנהל. את הכללים המלאים עם המזהה מעתיקים מתוך האפליקציה: חשבון ← מאגר הנרשמים
+    function isAdmin() { return request.auth != null && request.auth.uid == 'ADMIN_UID'; }
+    function notBlocked(uid) { return !exists(/databases/$(database)/documents/blocked/$(uid)); }
+    // כל משתמש קורא וכותב רק את המסמכים שלו: users/<המזהה שלו>/docs/... (ומשתמש חסום לא יכול בכלל)
     match /users/{uid}/docs/{docId} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if request.auth != null && request.auth.uid == uid && notBlocked(uid);
     }
-    // מאגר הנרשמים: כל משתמש כותב רק את השורה שלו, ורק המנהל קורא את המאגר.
-    // את הכללים עם המזהה של המנהל מעתיקים מתוך האפליקציה: חשבון ← מאגר הנרשמים (פותחים פעם אחת את האתר עם ?admin=1)
+    // מאגר הנרשמים: כל משתמש כותב רק את השורה שלו, ורק המנהל קורא את המאגר
     match /registry/{uid} {
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['uid','email','name','created','lastSeen']);
-      allow read, delete: if request.auth != null && request.auth.uid == 'ADMIN_UID';
+      allow read, delete: if isAdmin();
+    }
+    // משתמשים חסומים: רק המנהל חוסם ומבטל חסימה; משתמש יכול לבדוק רק אם הוא עצמו חסום
+    match /blocked/{uid} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow write: if isAdmin();
     }
     // כל השאר חסום לכולם
     match /{document=**} {
