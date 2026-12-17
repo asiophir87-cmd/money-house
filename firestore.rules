@@ -5,6 +5,13 @@ service cloud.firestore {
     match /users/{uid}/docs/{docId} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
+    // מאגר הנרשמים: כל משתמש כותב רק את השורה שלו, ורק המנהל קורא את המאגר.
+    // את הכללים עם המזהה של המנהל מעתיקים מתוך האפליקציה: חשבון ← מאגר הנרשמים (פותחים פעם אחת את האתר עם ?admin=1)
+    match /registry/{uid} {
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid','email','name','created','lastSeen']);
+      allow read, delete: if request.auth != null && request.auth.uid == 'ADMIN_UID';
+    }
     // כל השאר חסום לכולם
     match /{document=**} {
       allow read, write: if false;

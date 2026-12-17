@@ -906,7 +906,7 @@ function renderEditor(){
   h+=sec('data','ייבוא, גיבוי ופרטיות','',`<p class="muted">${privacyText()}</p>${importForm()}${bakForm()}${backupForm()}<button class="sbtn danger" type="button" data-act="wipe">מחיקת כל הנתונים שלי</button>`);
   eb.innerHTML=h;eb.scrollTop=sc;
 }
-const privacyText=()=>MODE==='live'?'הנתונים נשמרים בחשבון שלך באזור פרטי: כללי האבטחה של מסד הנתונים מאפשרים רק לך לקרוא ולכתוב אותם.':MODE==='local'?'מצב מקומי: הנתונים נשמרים רק בדפדפן הזה, במכשיר הזה. כדאי לשמור גיבוי מדי פעם.':'זה מצב הדגמה: השינויים לא נשמרים.';
+const privacyText=()=>MODE==='live'?'הנתונים נשמרים בחשבון שלך באזור פרטי: כללי האבטחה של מסד הנתונים מאפשרים רק לך לקרוא ולכתוב אותם. השם והמייל שלך נשמרים ברשימת הנרשמים, שרק מנהל האפליקציה רואה.':MODE==='local'?'מצב מקומי: הנתונים נשמרים רק בדפדפן הזה, במכשיר הזה. כדאי לשמור גיבוי מדי פעם.':'זה מצב הדגמה: השינויים לא נשמרים.';
 function syncScript(){
   const link=localStorage.getItem('money-house:sheet')||'';const m=link.match(/\/d\/([a-zA-Z0-9_-]{20,})/);
   return `// סנכרון אוטומטי: הגיליון → האתר "הכסף שלנו". אין לשנות את שלוש השורות הבאות.
@@ -1342,15 +1342,62 @@ function renderAcct(){
   else if(MODE==='local'){b.innerHTML='<span class="t2">מקומי</span>';b.setAttribute('aria-label','מצב מקומי');b.hidden=false}
   else b.hidden=true;
 }
+
+/* ---------- registry of the people who signed up: each user writes only their own entry, and only the app's admin can read the list ---------- */
+const REG=()=>firebase.firestore().collection('registry');
+const isAdminDev=()=>{try{return localStorage.getItem('mh.admin')==='1'}catch(_){return false}};
+try{if(/[?&]admin\b/.test(location.search))localStorage.setItem('mh.admin','1')}catch(_){}
+function regTouch(u){try{const k='mh.reg.'+u.uid,last=+localStorage.getItem(k)||0;if(Date.now()-last<6*3600e3)return;const m=u.metadata||{};
+  Promise.resolve(REG().doc(u.uid).set({uid:u.uid,email:u.email||'',name:u.displayName||'',created:Date.parse(m.creationTime)||null,lastSeen:Date.now()},{merge:true})).then(()=>localStorage.setItem(k,String(Date.now()))).catch(()=>{})}catch(_){}}
+function regRules(uid){return `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // כל משתמש קורא וכותב רק את המסמכים שלו: users/<המזהה שלו>/docs/...
+    match /users/{uid}/docs/{docId} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    // מאגר הנרשמים: כל משתמש כותב רק את השורה שלו, ורק המנהל קורא את המאגר
+    match /registry/{uid} {
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid','email','name','created','lastSeen']);
+      allow read, delete: if request.auth != null && request.auth.uid == '${uid}';
+    }
+    // כל השאר חסום לכולם
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+`}
+const fdt=t=>t?new Date(t).toLocaleString('he-IL',{day:'numeric',month:'numeric',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+async function openRegistry(){
+  let el=$('regLayer');if(!el){el=document.createElement('div');el.id='regLayer';document.body.appendChild(el);
+    el.addEventListener('click',async e=>{if(e.target===el||e.target.closest('[data-r=close]')){el.hidden=true;return}
+      const c=e.target.closest('[data-r=copy]');if(!c)return;const txt=c.dataset.what==='rules'?regRules(user.uid):el._csv||'';
+      try{await navigator.clipboard.writeText(txt);c.textContent='הועתק ✓'}catch(_){const ta=el.querySelector('textarea');if(ta){ta.hidden=false;ta.select()}}})}
+  el.hidden=false;el.innerHTML='<div class="rcard"><p>טוען את מאגר הנרשמים…</p></div>';
+  const head='<div class="rh"><h2>🛡️ מאגר הנרשמים</h2><button type="button" class="vx" data-r="close" aria-label="סגירה">✕</button></div>';
+  try{const qs=await REG().get();const L=qs.docs.map(d=>d.data()||{}).sort((a,b)=>(b.created||0)-(a.created||0));
+    try{localStorage.setItem('mh.admin','1')}catch(_){}
+    el._csv=['שם,מייל,נרשם,כניסה אחרונה'].concat(L.map(x=>[x.name,x.email,fdt(x.created),fdt(x.lastSeen)].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(','))).join('\n');
+    el.innerHTML=`<div class="rcard">${head}<p class="muted">${L.length} ${L.length===1?'משתמש רשום':'משתמשים רשומים'}. משתמש נכנס לרשימה בפעם הבאה שהוא פותח את האפליקציה.</p>
+      <ul class="rlist">${L.map(x=>`<li><b>${esc(x.name||'(בלי שם)')}</b><span dir="ltr">${esc(x.email||'')}</span><small>נרשם: ${esc(fdt(x.created))} · כניסה אחרונה: ${esc(fdt(x.lastSeen))}</small></li>`).join('')}</ul>
+      <button type="button" class="sbtn" data-r="copy" data-what="csv">העתקת הרשימה</button><textarea hidden rows="5" dir="ltr">${esc(el._csv)}</textarea></div>`}
+  catch(e){const den=e&&(e.code==='permission-denied'||/permission/i.test(e.message||''));
+    el.innerHTML=`<div class="rcard">${head}${den?`<p><b>עוד צעד אחד, פעם אחת בלבד:</b> כדי שהמאגר יישמר ושרק את/ה תוכל/י לראות אותו, צריך לעדכן את כללי האבטחה ב-Firebase.</p>
+      <ol><li>לוחצים כאן על <b>העתקת הכללים</b>. הכללים כבר כוללים את המזהה של החשבון שלך כמנהל.</li><li>נכנסים ל-console.firebase.google.com ובוחרים בפרויקט.</li><li>בתפריט: <b>Firestore Database</b> (פירוש: "מסד הנתונים"), ואז הלשונית <b>Rules</b> (פירוש: "כללים").</li><li>מוחקים את כל מה שכתוב שם, מדביקים, ולוחצים <b>Publish</b> (פירוש: "פרסום").</li><li>חוזרים לכאן ופותחים שוב את מאגר הנרשמים.</li></ol>
+      <button type="button" class="tbtn main" data-r="copy" data-what="rules">העתקת הכללים</button><textarea hidden rows="8" dir="ltr">${esc(regRules(user.uid))}</textarea>
+      <p class="muted">אם את/ה לא מנהל/ת האפליקציה, אין צורך לעשות כלום: רק המנהל יכול לראות את המאגר.</p>`:`<p>לא הצלחנו לטעון את המאגר (${esc(e&&e.code||'שגיאה')}). נסו שוב בעוד רגע.</p>`}</div>`}
+}
 $('acctBtn').addEventListener('click',()=>{
   if(FB&&!user){showWelcome('signin');return}
   const m=$('acctMenu');if(!m.hidden){m.hidden=true;return}
-  m.innerHTML=MODE==='live'?`<b>${esc(user.displayName||'')}</b><span>${esc(user.email||'')}</span><p class="muted">הנתונים שלך פרטיים: רק את/ה יכול/ה לקרוא ולכתוב אותם.</p><button class="sbtn" type="button" id="signOut">התנתקות</button>`
+  m.innerHTML=MODE==='live'?`<b>${esc(user.displayName||'')}</b><span>${esc(user.email||'')}</span><p class="muted">הנתונים שלך פרטיים: רק את/ה יכול/ה לקרוא ולכתוב אותם. השם והמייל שלך נשמרים ברשימת הנרשמים, שרק מנהל האפליקציה רואה.</p>${isAdminDev()?'<button class="sbtn" type="button" id="regBtn">🛡️ מאגר הנרשמים</button>':''}<button class="sbtn" type="button" id="signOut">התנתקות</button>`
     :`<b>מצב מקומי</b><p class="muted">הנתונים נשמרים רק בדפדפן הזה. כדי להתחבר עם Google ולסנכרן בין מכשירים צריך להגדיר את Firebase (ראו את קובץ ההוראות).</p>`;
   m.insertAdjacentHTML('beforeend',`<p class="muted" style="font-size:12px;opacity:.6;margin-top:8px">גרסה ${esc(String(window.APP_V||''))}</p>`);
   m.hidden=false;
 });
-document.addEventListener('click',e=>{const m=$('acctMenu');if(!m.hidden&&!e.target.closest('#acctMenu,#acctBtn'))m.hidden=true;if(e.target.id==='signOut'){m.hidden=true;firebase.auth().signOut()}});
+document.addEventListener('click',e=>{const m=$('acctMenu');if(!m.hidden&&!e.target.closest('#acctMenu,#acctBtn'))m.hidden=true;if(e.target.id==='signOut'){m.hidden=true;firebase.auth().signOut()}if(e.target.id==='regBtn'){m.hidden=true;openRegistry()}});
 
 /* ---------- start ---------- */
 (()=>{
@@ -1365,7 +1412,7 @@ document.addEventListener('click',e=>{const m=$('acctMenu');if(!m.hidden&&!e.tar
     if(u&&user&&u.uid===user.uid)return;
     stopListening();user=u||null;
     if(!u){MODE='signed-out';renderAcct();showWelcome('signin');status('לא מחובר','warn');return}
-    MODE='live';renderAcct();showWelcome('loading');
+    MODE='live';renderAcct();showWelcome('loading');regTouch(u);
     listen(firebase.firestore().collection('users').doc(u.uid).collection('docs'));
   });
 })();
