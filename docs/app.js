@@ -99,7 +99,7 @@ function demoState(){
     maaser:{red:[{label:'תרומה חודשית קבועה',amt:300}],green:[{label:'להוסיף מעשר משכורת',amt:1100}],done:''}});
   const prev=mkB('אוקטובר 26',.985),cur=mkB('נובמבר 26',1);
   const s0=seqOf('נובמבר 25');const history=Array.from({length:12},(_,i)=>({month:labelOf(s0+i),total:Math.round(620000+i*9500+Math.sin(i)*6000),liquid:Math.round(88000+i*1700+Math.cos(i)*3000),note:i===4?'מענק שנתי':''}));
-  return {months:[prev,cur],history};
+  return {months:[prev,cur],history,flow:demoFlow()};
 }
 
 let STATE={months:[],history:[]};let viewIdx=-1;
@@ -213,7 +213,7 @@ function buildObjects(){
   o.push({id:'tv',room:'trend',kind:'tv',title:'מגמת ההון',short:'מגמת ההון',total:L?L.total:c.total,delta:L?L.delta:null,color:'#7fb4e6'});
   OBJ=o;
 }
-const objById=id=>OBJ.find(x=>x.id===id);
+const objById=id=>OBJ.find(x=>x.id===id)||FOBJ.find(x=>x.id===id);
 
 /* ---------- 3D house (three.js) ---------- */
 const K=.01,EXT=320,INT=130;
@@ -252,7 +252,7 @@ function wall3(par,axis,at,a,b,h,doors=[],col='#f5ede0',th=-20,ext=true){
     const m=new THREE.Mesh(g,[side,side,cap,side,side,side]);m.castShadow=true;m.receiveShadow=true;
     const t0=th<0?at+th:at;
     if(axis==='u')m.position.set((x0+x1)/2*K,0,(t0+Math.abs(th)/2)*K);else m.position.set((t0+Math.abs(th)/2)*K,0,(x0+x1)/2*K);
-    par.add(m);const w={m,axis,ext,cx:m.position.x,cz:m.position.z,s:1,attach:[]};WALLS.push(w);out.push(w);
+    par.add(m);const w={m,axis,ext,cx:m.position.x,cz:m.position.z,c:WCTR,s:1,attach:[]};WALLS.push(w);out.push(w);
     // skirting board
     const sk=new THREE.Mesh(new THREE.BoxGeometry(axis==='u'?(x1-x0)*K:Math.abs(th)*K+.03,.14,axis==='u'?Math.abs(th)*K+.03:(x1-x0)*K),mat('#d9c6ad'));sk.position.set(m.position.x,.07,m.position.z);par.add(sk);
   }
@@ -534,33 +534,34 @@ function init3D(){
   const scene=new THREE.Scene();scene.background=new THREE.Color('#f3ece1');
   const camera=new THREE.PerspectiveCamera(38,1,.3,500);
   scene.add(new THREE.HemisphereLight(0xfff8ee,0xb08a60,.82));
-  const sun=new THREE.DirectionalLight(0xffffff,.5);sun.position.set(26,40,8);sun.target.position.set(15,0,13);scene.add(sun.target);
-  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:120});sun.shadow.bias=-.0006;scene.add(sun);
+  const sun=new THREE.DirectionalLight(0xffffff,.5);sun.position.set(26,40,0);sun.target.position.set(15,0,5);scene.add(sun.target);
+  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-34,right:34,top:34,bottom:-34,near:1,far:120});sun.shadow.bias=-.0006;scene.add(sun);
   const ground=new THREE.Mesh(new THREE.CircleGeometry(80,48),mat('#e9dfcf'));ground.rotation.x=-Math.PI/2;ground.position.set(15,-.47,14);ground.receiveShadow=true;scene.add(ground);
   EDGE_M=new THREE.LineBasicMaterial({color:0x5a3d26,transparent:true,opacity:.35});PLANK=plankTex();
   const controls=new THREE.OrbitControls(camera,renderer.domElement);
   Object.assign(controls,{enableDamping:true,dampingFactor:.09,screenSpacePanning:false,minDistance:4,maxDistance:110,maxPolarAngle:1.38,minPolarAngle:.12,rotateSpeed:.75,zoomSpeed:.9,panSpeed:.9});
   controls.touches={ONE:THREE.TOUCH.PAN,TWO:THREE.TOUCH.DOLLY_PAN};controls.mouseButtons={LEFT:THREE.MOUSE.PAN,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.ROTATE};
-  controls.target.set(15,.5,13.75);
+  controls.target.set(15,.5,4);
   const root=new THREE.Group();scene.add(root);
   R3={renderer,scene,camera,controls,root};
-  const rs=()=>{const w=$('stage').clientWidth,h=$('stage').clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();controls.maxDistance=houseDist()*1.25;dirty=true};
+  const rs=()=>{const w=$('stage').clientWidth,h=$('stage').clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();controls.maxDistance=allDist()*1.2;dirty=true};
   new ResizeObserver(rs).observe($('stage'));rs();
-  camera.position.copy(controls.target).add(new THREE.Vector3().setFromSphericalCoords(houseDist(),.95,Math.PI/4));controls.update();
+  camera.position.copy(controls.target).add(new THREE.Vector3().setFromSphericalCoords(allDist(),.95,.5));controls.update();
   bindInput();requestAnimationFrame(loop);
   return true;
 }
+const allDist=()=>houseDist()*1.42;
 const houseDist=()=>{const a=R3?R3.camera.aspect:1.6;return 46/Math.min(1.05,Math.max(.52,a*.82))};
 
 function clearRoot(){
   const root=R3.root;root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&!Array.isArray(o.material)&&o.material.map){o.material.map.dispose();o.material.dispose()}else if(Array.isArray(o.material))o.material.forEach(m=>{if(m.map){m.map.dispose();m.dispose()}})});
   root.clear();CLICK=[];WALLS=[];LABELS=[];MOVERS=[];GHOSTS=[];CARD=null;$('labels').innerHTML='';
 }
-function label(html,cls,u,v,z,objId){const el=document.createElement('div');el.className='lbl';el.innerHTML=`<div class="${cls}"${objId?` data-obj="${esc(objId)}" role="button" tabindex="0"`:''}>${html}</div>`;$('labels').appendChild(el);LABELS.push({el,p:new THREE.Vector3(u*K,z*K,v*K),plate:!!objId||/\bzone\b/.test(cls),obj:objId||null,on:null});return el}
+function label(html,cls,u,v,z,objId){const el=document.createElement('div');el.className='lbl';el.innerHTML=`<div class="${cls}"${objId?` data-obj="${esc(objId)}" role="button" tabindex="0"`:''}>${html}</div>`;$('labels').appendChild(el);LABELS.push({el,p:new THREE.Vector3(u*K,z*K,v*K),plate:(!!objId&&!/\bfsign\b/.test(cls))||/\bzone\b/.test(cls),wide:/\bfx\b/.test(cls),obj:objId||null,on:null});return el}
 function plateHTML(o){const d=o.delta,dc=d==null?'':Math.abs(d)<1?'#8b7b6b':d>0?'var(--up)':'var(--down)',ds=d==null?'':Math.abs(d)<1?'ללא שינוי':(d>0?'▲ ':'▼ ')+fmt(Math.abs(d));return `<b>${esc(o.short)}</b><strong>${esc(fmt(o.total))}</strong>${ds?`<i style="color:${dc}">${esc(ds)}</i>`:''}`}
 
 function build3D(){
-  if(!R3)return;clearRoot();const R=R3.root;if(!D.cur){dirty=true;return}
+  if(!R3)return;clearRoot();const R=R3.root;if(!D.cur){FOBJ=[];FV=null;dirty=true;return}
   const c=calc(D.cur);const kidsT=kidsTotal(D.cur);
   // floors
   floor3(R,CELLS.liquid,'#d9a670');floor3(R,[1000,0,3000,1000],'#d39c63');bx(R,2200,0,0,800,1000,1,'#e7b98c',{cast:false});
@@ -616,8 +617,181 @@ function build3D(){
    label(`${ok?'✓ יש הלימה בין החדרים':'✗ אין הלימה בין החדרים'}<small>נזילים <span class="n">${esc(fmt(L))}</span> · ייעוד <span class="n">${esc(fmt(S))}</span>${ok?'':` · פער <span class="n">${esc(fmt(Math.abs(L-S)))}</span>`}</small>`,'sign match '+(ok?'good':'bad'),470,2000,160)}
 
   for(const o of OBJ)if(o.kind!=='tv'&&!o.roof)label(plateHTML(o),o.kind==='safe'?'plate safe':'plate',o.u+o.wu/2,o.v+o.wv/2,16+o.h+26,o.id);
+  buildFlow3D(R);
   dirty=true;
 }
+
+/* ---------- the income & expenses complex, behind the house: money comes in, the payments leave, the rest goes to the liquid and locked rooms ---------- */
+const FX={inc:[0,-1950,1000,-600],exp:[1000,-1950,3000,-600],court:[0,-600,3000,0],all:[0,-1950,3000,0]};
+CELLS.income=FX.inc;CELLS.expense=FX.exp;Object.assign(NAMES,{income:'חדר מקורות ההכנסה',expense:'חדר פירוט ההוצאות',flow:'הכנסות והוצאות'});
+let FLOWDOC=null,SFDOC=null,FOBJ=[],FV=null,WCTR=[15,13.75];
+const LOCKRX=/גמל|השתלמות|פנסי|השקע|חיסכון|חסכון/;
+const HMS=['ינו','פבר','מר','אפר','מאי','יונ','יול','אוג','ספט','אוק','נוב','דצ'];
+function seqLoose(s){const m=String(s||'').trim().match(/^([\u05d0-\u05ea]+)['׳]?[\s\-–]*(\d{2}|\d{4})$/);if(!m)return null;const i=HMS.findIndex(p=>m[1].startsWith(p));if(i<0)return null;let y=+m[2];if(y<100)y+=2000;return y*12+i}
+// a cell of the expenses tab: one or more lines, each with an amount (the last number on the line); dates and remarks in brackets are skipped
+function cellAmt(s){let t=0,any=false;for(let l of String(s??'').split('\n')){l=l.replace(/\([^)]*\)/g,' ').replace(/(\d),(\d{3})/g,'$1$2');if(/\d\s*\/\s*\d|\d+\.\d+\.\d+/.test(l))continue;const ns=l.match(/\d+(?:\.\d+)?/g);if(!ns)continue;t+=+ns[ns.length-1];any=true}return any?Math.round(t*100)/100:null}
+function parseExpTab(rows){
+  if(!rows||!rows.length)return [];const H=rows[0]||[];const mcols=[];H.forEach((h,i)=>{const s=seqLoose(h);if(s!=null)mcols.push([i,s])});
+  const cc=H.findIndex(h=>String(h).trim()==='קטגוריה');if(cc<0||!mcols.length)return [];
+  const ac=H.findIndex((h,i)=>i>cc&&/ממוצע/.test(h));const sc=ac>cc?ac+1:cc+1;
+  const cats=[];let cur=null;const newCat=n=>{cur={name:n,subs:[]};cats.push(cur)};
+  for(let r=1;r<rows.length;r++){const row=rows[r]||[];const cu=String(row[cc]||'').replace(/\s+/g,' ').trim(),cw=String(row[sc]||'').trim();let sub=null;
+    if(cw&&cu){if(/^תשלומים על/.test(first(cw))){newCat(first(cw));sub=cu}else{newCat(cu);sub=cw}}else sub=cw||cu||null;
+    if(!sub)continue;if(!cur)newCat('הוצאות');
+    const m={};for(const [i,s] of mcols){const a=cellAmt(row[i]);if(a)m[s]=a}
+    cur.subs.push({name:first(sub),note:rest(sub),m})}
+  return cats.filter(c=>c.subs.length)}
+function parseBalTab(rows){const inc=[],exp=[];if(!rows)return {inc,exp};const hr=rows.findIndex(r=>r&&String(r[0]||'').trim()==='מהות');if(hr<0)return {inc,exp};
+  for(let r=hr+1;r<rows.length;r++){const row=rows[r]||[];const a=String(row[0]||'').trim(),d=String(row[3]||'').trim();
+    if(a&&!/סה.?כ/.test(a)){const v=num(row[1]);if(v!=null)inc.push({name:a,exp:v,m:{}})}
+    if(/מאזן/.test(d))break;if(d&&!/סה.?כ/.test(d)){const v=num(row[4]);if(v!=null)exp.push({name:d,avg:v})}}
+  return {inc,exp}}
+function flowFromSheet(expRows,balRows){const cats=parseExpTab(expRows),{inc,exp}=parseBalTab(balRows);if(!cats.length&&!inc.length)return null;
+  const ck=s=>key(s).replace(/^הוצאות/,'');
+  for(const e of exp){const k=ck(e.name);if(cats.some(c=>{const x=ck(c.name);return x&&k&&(x.includes(k)||k.includes(x))}))continue;cats.push({name:e.name,subs:[{name:e.name,avg:e.avg,m:{}}]})}
+  return {type:'flow',v:1,income:inc,cats}}
+function normFlow(F){if(!F)return null;F.income=Array.isArray(F.income)?F.income:[];F.cats=Array.isArray(F.cats)?F.cats:[];for(const i of F.income)if(!i.m||typeof i.m!=='object')i.m={};for(const c of F.cats){c.subs=Array.isArray(c.subs)?c.subs:[];for(const s of c.subs)if(!s.m||typeof s.m!=='object')s.m={}}return F}
+// a new copy from the sheet keeps what was set here: the 🔒 marks, actual incomes, and rows that were added by hand
+function mergeFlow(nf,old){if(!old)return nf;const ok=x=>key(x.name);
+  for(const c of nf.cats){const oc=old.cats.find(x=>ok(x)===ok(c));if(!oc)continue;for(const s of c.subs){const os=oc.subs.find(x=>ok(x)===ok(s));if(os&&os.lock!=null)s.lock=os.lock}for(const os of oc.subs)if(os.man&&!c.subs.some(x=>ok(x)===ok(os)))c.subs.push(os)}
+  for(const oc of old.cats)if(oc.man&&!nf.cats.some(x=>ok(x)===ok(oc)))nf.cats.push(oc);
+  for(const i of nf.income){const oi=old.income.find(x=>ok(x)===ok(i));if(oi&&oi.m)i.m={...oi.m}}
+  for(const oi of old.income)if(oi.man&&!nf.income.some(x=>ok(x)===ok(oi)))nf.income.push(oi);
+  return nf}
+function applyFlowRows(expRows,balRows,at){const nf=flowFromSheet(expRows,balRows);if(!nf)return null;normFlow(nf);mergeFlow(nf,FLOWDOC);nf.sheetAt=at;FLOWDOC=nf;saveFlow();return nf}
+const flowData=()=>GDEMO?GDEMO.flow||null:MODE==='demo'?STATE.flow||null:FLOWDOC;
+const saveFlow=()=>{const F=flowData();if(!F||GDEMO||MODE==='demo')return;F.at=Date.now();queueSave('flow',clone(F))};
+const fmodeGet=()=>{let v=null;try{v=localStorage.getItem('mh.fmode')}catch(_){}return v&&v!=='avg'?+v:'avg'};
+const fmodeSet=v=>{try{localStorage.setItem('mh.fmode',String(v))}catch(_){}};
+const subLock=(c,s)=>s.lock!=null?!!s.lock:LOCKRX.test(s.name)||LOCKRX.test(c.name);
+function computeFlow(){
+  const F=flowData();if(!F)return null;normFlow(F);
+  const set=new Set();for(const c of F.cats)for(const s of c.subs)for(const k in s.m)if(s.m[k])set.add(+k);for(const i of F.income)for(const k in i.m)if(i.m[k]!=null&&i.m[k]!=='')set.add(+k);
+  const ms=[...set].sort((a,b)=>a-b);
+  // the last full month: a month at the end with less than half the usual payments has not ended yet
+  const tot=s=>sum(F.cats.flatMap(c=>c.subs.map(x=>+x.m[s]||0)));let L=ms.length?ms[ms.length-1]:null;
+  for(let i=ms.length-1;i>=0;i--){const pv=ms.slice(Math.max(0,i-12),i).map(tot).sort((a,b)=>a-b);const med=pv.length?pv[pv.length>>1]:0;if(tot(ms[i])>=med*.5){L=ms[i];break}}
+  let mode=fmodeGet();if(mode!=='avg'&&!ms.includes(mode))mode='avg';
+  const nW=L==null?1:Math.max(1,Math.min(12,L-ms[0]+1)),auto=s=>L==null?0:Math.round(sum(Array.from({length:nW},(_,i)=>+s.m[L-i]||0))/nW);
+  const cats=F.cats.map((c,ci)=>{const subs=c.subs.map((s,si)=>{const a=auto(s),man=s.avg!=null&&s.avg!=='';return {s,ci,si,name:s.name,auto:a,v:mode==='avg'?(man?+s.avg:a):(+s.m[mode]||0),lock:subLock(c,s)}});
+    const t=sum(subs.map(x=>x.v));return {c,ci,name:c.name,subs,t,lockT:sum(subs.filter(x=>x.lock).map(x=>x.v))}});
+  const inc=F.income.map((x,i)=>{const has=mode!=='avg'&&x.m[mode]!=null&&x.m[mode]!=='';return {x,i,name:x.name,v:has?+x.m[mode]:(+x.exp||0),est:mode!=='avg'&&!has}});
+  const incT=sum(inc.map(x=>x.v)),expT=sum(cats.map(c=>c.t)),depT=sum(cats.map(c=>c.lockT)),spent=expT-depT,left=incT-spent;
+  // what really happened in the house that month
+  const S=GDEMO||STATE,hs=mode==='avg'?(D.cur?seqOf(D.cur.month):null):mode,hb=s=>S.months.find(b=>seqOf(b.month)===s);
+  const b1=hs!=null?hb(hs):null,b0=hs!=null?hb(hs-1):null;let act=null;
+  if(b1&&b0){const c1=calc(b1),c0=calc(b0);act={month:b1.month,liq:c1.liqTotal-c0.liqTotal,lock:c1.lockTotal-c0.lockTotal}}
+  return {F,ms,L,mode,cats,inc,incT,expT,depT,spent,left,act,label:mode==='avg'?'ממוצע חודשי':labelOf(mode)}}
+const sgn=n=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));
+const FICON=[[/גמל|השתלמות|פנסי|השקע|חיסכון|חסכון/,'piggy','🐷'],[/מעשר|תרומ|צדק/,'charity','💝'],[/תשלומים על|דירה|נכס|משכנת/,'house','🏠'],[/רכב|דלק|מוסך|תחבור/,'car','🚗'],[/תקשורת|סלול|אינטרנט|טלפון/,'phone','📱'],[/קבוע|ארנונה|חשמל|מים|גז/,'bulb','💡'],[/קניות|סופר|מזון|מכולת/,'cart','🛒'],[/בריאות|רפוא|ביטוח/,'aid','🩺'],[/הוואי|פנאי|חופש|בילוי|מסעד/,'beach','🏖️'],[/עוסק|עסק|מס|רואה חשבון/,'case','💼'],[/ילד|גן|חינוך|חוג/,'toys','🧸']];
+const ficon=n=>{for(const [rx,m,e] of FICON)if(rx.test(n))return [m,e];return ['gift','🎁']};
+function giftBox(g,w,h,col,rc){bx(g,-w/2,-w/2,0,w,w,h-18,col,{edges:true});bx(g,-w/2-6,-w/2-6,h-22,w+12,w+12,22,mix(col,.12),{edges:true});
+  bx(g,-w/2-7,-w*.07,0,w+14,w*.14,h+2,rc);bx(g,-w*.07,-w/2-7,0,w*.14,w+14,h+2,rc);ball(g,-w*.13,0,h+w*.07,w*.11,rc);ball(g,w*.13,0,h+w*.07,w*.11,rc)}
+function wheel(g,u,v,r,col='#2a2a2e'){const w=cyl(g,u,v,0,r,14,col,{seg:16});w.rotation.x=Math.PI/2;w.position.y=r*K;return w}
+function fmodel(g,kind,col){
+  if(kind==='car'){bx(g,-115,-60,22,230,120,60,'#d9433b',{edges:true});bx(g,-65,-52,82,115,104,46,'#a9d6ec',{edges:true});bx(g,-69,-56,126,123,112,10,'#c83a33');for(const [a,b] of [[-72,-62],[72,-62],[-72,62],[72,62]])wheel(g,a,b,24);return 140}
+  if(kind==='phone'){bx(g,-55,-14,0,110,28,210,'#2a2a2e',{edges:true});bx(g,-46,14,16,92,2,178,'#7fd0f0');bx(g,70,-30,0,90,60,30,'#f2f2f2',{edges:true});cyl(g,82,-12,30,4,60,'#555');cyl(g,148,-12,30,4,60,'#555');return 212}
+  if(kind==='bulb'){cyl(g,0,0,0,26,45,'#9aa0a6');ball(g,0,0,100,58,'#ffe27a');cyl(g,95,25,0,26,70,'#ff8a3d',{r2:0});cyl(g,-95,25,0,24,34,'#5fb0e8');cyl(g,-95,25,34,24,40,'#5fb0e8',{r2:0});return 160}
+  if(kind==='cart'){bx(g,-90,-55,45,180,110,80,'#c9d3dc',{edges:true});bx(g,-72,-36,125,50,40,40,'#e8607a');bx(g,-12,-30,125,45,45,55,'#f2c45a');ball(g,52,0,148,26,'#6cb862');bx(g,90,-55,95,12,110,70,'#6b6b6b');for(const [a,b] of [[-70,-50],[70,-50],[-70,50],[70,50]])wheel(g,a,b,16,'#444');return 185}
+  if(kind==='aid'){bx(g,-85,-60,0,170,120,120,'#ffffff',{edges:true});bx(g,-15,-45,120,30,90,3,'#e23b3b');bx(g,-45,-15,120,90,30,3,'#e23b3b');bx(g,-13,60,26,26,2,70,'#e23b3b');bx(g,-35,60,48,70,2,26,'#e23b3b');bx(g,-30,-8,120,60,16,20,'#888');return 142}
+  if(kind==='beach'){cyl(g,0,0,0,5,200,'#8a6a4a');cyl(g,0,0,165,120,55,'#ff7b6b',{r2:0,seg:8});bx(g,25,25,0,130,60,26,'#4fb3d9',{edges:true});bx(g,25,25,26,20,60,60,'#4fb3d9');ball(g,-70,40,22,22,'#f2c45a');return 222}
+  if(kind==='case'){bx(g,-95,-32,0,190,64,135,'#7a4a2a',{edges:true});bx(g,-30,-10,135,60,20,26,'#4a2a16');bx(g,-62,32,0,12,2,135,'#c9a27a');bx(g,50,32,0,12,2,135,'#c9a27a');return 162}
+  if(kind==='charity'){bx(g,-58,-45,0,116,90,145,'#3f6fb5',{edges:true});bx(g,-32,-6,145,64,12,2,'#1b2d4a');const c=cyl(g,0,0,152,22,5,'#f2c45a',{seg:20});c.rotation.x=Math.PI/2;c.position.y=1.72;return 175}
+  if(kind==='piggy'){ball(g,0,0,72,72,'#f4a6b8');const n=cyl(g,0,70,0,24,22,'#ef8fa6');n.rotation.x=Math.PI/2;n.position.set(0,.74,.72);ball(g,-34,40,135,16,'#ef8fa6');ball(g,34,40,135,16,'#ef8fa6');for(const [a,b] of [[-35,-30],[35,-30],[-35,30],[35,30]])cyl(g,a,b,0,13,30,'#ef8fa6');bx(g,-22,-4,142,44,8,4,'#8a4256');const c=cyl(g,0,0,160,20,5,'#f2c45a',{seg:20});c.rotation.x=Math.PI/2;c.position.y=1.85;return 185}
+  if(kind==='house'){bx(g,-80,-70,0,160,140,110,'#f3e3c7',{edges:true});const r=cyl(g,0,0,110,128,80,'#c0583b',{r2:0,seg:4});r.rotation.y=Math.PI/4;bx(g,-18,70,0,36,2,62,'#8a5a32');bx(g,30,70,50,30,2,30,'#cfe8f3');return 190}
+  if(kind==='toys'){bx(g,-90,-40,0,80,80,80,'#e8607a',{edges:true});bx(g,5,-40,0,80,80,80,'#5f9be0',{edges:true});bx(g,-45,-40,80,80,80,80,'#f2c45a',{edges:true});ball(g,85,40,25,25,'#6cb862');return 160}
+  giftBox(g,150,120,col,'#fff6dc');return 140}
+function farrow(R,pts,col,w=56,head=true){for(let i=0;i<pts.length-1;i++){const [u0,v0]=pts[i],[u1,v1]=pts[i+1];bx(R,Math.min(u0,u1)-w/2,Math.min(v0,v1)-w/2,1,Math.abs(u1-u0)+w,Math.abs(v1-v0)+w,3,col,{cast:false})}
+  if(!head)return;const [ua,va]=pts[pts.length-2],[ub,vb]=pts[pts.length-1];const h=new THREE.Mesh(new THREE.CylinderGeometry(w*1.45*K,w*1.45*K,4*K,3),mat(col));
+  h.position.set(ub*K,3*K,vb*K);h.rotation.y=Math.atan2(ub-ua,vb-va);R.add(h)}
+const fobj=(id,kind,title,total,color,x)=>{const o={id,kind,title,total,color,delta:null,...x};FOBJ.push(o);return o};
+function buildFlow3D(R){
+  FOBJ=[];const V=FV=computeFlow();
+  floor3(R,FX.inc,'#e8c592');floor3(R,FX.exp,'#dfc6a2');
+  bx(R,0,-600,-47,3000,600,47,'#d7cfc2',{cast:false});bx(R,400,0,-47,200,1000,47,'#d7cfc2',{cast:false});bx(R,-800,-1360,-47,800,170,47,'#d7cfc2',{cast:false});
+  WCTR=[15,-12.75];
+  wall3(R,'u',-1950,0,3000,EXT,[],'#f1f6ea');wall3(R,'v',0,-1950,-600,EXT,[[-1400,-1150]],'#f1f6ea');wall3(R,'v',3000,-1950,-600,EXT,[],'#f1f6ea',20);
+  wall3(R,'u',-600,0,3000,EXT,[[1520,1780]],'#f1f6ea',20);wall3(R,'v',1000,-1950,-600,INT,[[-1400,-1150]],'#efe5d6',-20,false);
+  WCTR=[15,13.75];
+  const empty=!V||(!V.inc.length&&!V.cats.length);
+  rugG(R,'inc',[150,-960,850,-690],'#fff6dc','#e0b53a',[[['חדר מקורות ההכנסה',.9],[V?V.label:'נכנס כל חודש',.6],[V?fmt(V.incT):'—',1.3]],'#6b4426'],[190,-940,620,230]);
+  rugG(R,'exp',[1950,-960,2850,-690],'#fde8e2','#d9708e',[[['חדר פירוט ההוצאות',.9],[V?V.label:'יוצא כל חודש',.6],[V?fmt(V.expT):'—',1.3]],'#7a2f45'],[1990,-940,820,230]);
+  decoG(R,'p-f1',80,-1880,g=>plant3(g,80,-1880,.8));decoG(R,'p-f2',2920,-1880,g=>plant3(g,2920,-1880,.8));
+  // arrows: in from outside, on to the payments, and what is left on to the two rooms of the house
+  farrow(R,[[-700,-1275],[140,-1275]],'#e0b53a');farrow(R,[[760,-1275],[1180,-1275]],'#e0b53a');
+  farrow(R,[[1650,-760],[1650,-40]],'#5aa86a');farrow(R,[[1650,-300],[500,-300],[500,975]],'#5b93cc');
+  if(V){const ins=V.inc,mx=Math.max(1,...ins.map(x=>x.v)),n=ins.length,cols=n<=1?1:2,rows=Math.max(1,Math.ceil(n/cols));
+    ins.forEach((x,i)=>{const cu=80+(i%cols+.5)*840/cols,cv=-1890+(Math.floor(i/cols)+.5)*880/rows,col=COLS[(i+2)%COLS.length];
+      const w=Math.min(250,840/cols-80,880/rows-70,110+130*Math.sqrt(Math.max(0,x.v)/mx)),h=w*.85;const id='fi:'+i;
+      const g=new THREE.Group();g.position.set(cu*K,0,cv*K);g.userData.obj=id;R.add(g);giftBox(g,w,h,col,'#fff6dc');
+      fobj(id,'finc',x.name,x.v,col,{i});label(`<b>💰 ${esc(x.name)}</b><strong>${esc(fmt(x.v))}</strong>${x.est?'<i>צפי (אין סכום בפועל)</i>':''}`,'plate fx',cu,cv,h+40,id)});
+    const cs=V.cats.filter(c=>c.t||c.c.man),cm=Math.max(1,...cs.map(c=>c.t)),N=cs.length,rws=N<=4?1:N<=8?2:N<=12?3:Math.ceil(N/5),cls=Math.max(1,Math.ceil(N/rws));
+    cs.forEach((c,i)=>{const cu=1080+(i%cls+.5)*1840/cls,cv=-1890+(Math.floor(i/cls)+.5)*880/rws,col=COLS[i%COLS.length],[kind,emo]=ficon(c.name);
+      const s=Math.min(1.15,(Math.min(1840/cls,880/rws*1.3)-40)/270,.6+.55*Math.sqrt(Math.max(0,c.t)/cm));const id='fc:'+c.ci;
+      const g=new THREE.Group();g.position.set(cu*K,0,cv*K);g.userData.obj=id;R.add(g);cyl(g,0,0,0,125*s,5,col,{cast:false});cyl(g,0,0,0,110*s,8,'#fff8ec',{cast:false});
+      const inner=new THREE.Group();inner.scale.setScalar(s);inner.position.y=8*K;g.add(inner);const top=fmodel(inner,kind,col)*s+8;
+      const pct=V.expT?Math.round(c.t/V.expT*100):0;const lk=c.lockT>0;
+      fobj(id,'fcat',emo+' '+c.name,c.t,col,{ci:c.ci});label(`<b>${emo} ${esc(c.name)}</b><strong>${esc(fmt(c.t))}</strong><i>${pct}% מההוצאות${lk?' · 🔒 חיסכון':''}</i>`,'plate fx'+(lk?' lockp':''),cu,cv,top+30,id)})}
+  fobj('ff','fflow','לאן הולך הכסף שלנו',V?V.left:0,'#e0b53a',{});
+  // the signs along the way
+  if(empty)label('💸 עוד אין כאן הכנסות והוצאות<small>לחיצה כאן להסבר ולהוספה</small>','sign fsign',1500,-300,330,'ff');
+  else{const a=V.act;
+    label(`💰 נכנס ${esc(fmt(V.incT))}`,'sign flw in',-420,-1275,140);
+    label(`נשאר ${esc(fmt(V.left))}${V.depT?`<small>מזה ${esc(fmt(V.depT))} הפקדות לחיסכון</small>`:''}`,'sign flw left',1650,-640,150);
+    label(`🔒 לחדר הנעול${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.lock))}</span></small>`:V.depT?`<small>הפקדות <span class="n">${esc(fmt(V.depT))}</span></small>`:''}`,'sign flw lock',1880,-170,120);
+    label(`💧 לחדר הנזיל${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.liq))}</span></small>`:`<small>צפוי <span class="n">${esc(fmt(V.left-V.depT))}</span></small>`}`,'sign flw liq',500,380,120);
+    label(fsignHTML(V),'sign fsign',820,-330,260,'ff')}
+}
+function fsignHTML(V){const a=V.act,gap=a?V.left-(a.liq+a.lock):null;
+  return `<span class="fm"><button type="button" data-fm="old" aria-label="חודש קודם">›</button><em>${esc(V.label)}</em><button type="button" data-fm="new" aria-label="חודש הבא">‹</button></span>
+  <div class="fr"><span>💰 נכנס</span><b class="n">${esc(fmt(V.incT))}</b></div><div class="fr"><span>🧾 תשלומים</span><b class="n">${esc(sgn(-V.spent))}</b></div>${V.depT?`<div class="fr"><span>🔒 הפקדות לחיסכון</span><b class="n">${esc(fmt(V.depT))}</b></div>`:''}<div class="fr tot"><span>נשאר לנו</span><b class="n">${esc(fmt(V.left))}</b></div>
+  ${a?`<div class="fa">בפועל ב${esc(a.month)}: 💧 <span class="n">${esc(sgn(a.liq))}</span> · 🔒 <span class="n">${esc(sgn(a.lock))}</span>${Math.abs(gap)>=1?`<br>פער מהחישוב: <span class="n">${esc(sgn(-gap))}</span>`:''}</div>`:''}`}
+function flowStep(dir){const V=FV;if(!V)return;const list=['avg',...V.ms.filter(s=>V.L==null||s<=V.L+1).reverse()];let i=list.indexOf(V.mode);i=dir==='old'?Math.min(list.length-1,i+1):Math.max(0,i-1);fmodeSet(list[i]);
+  build3D();renderDock();if(panelObj&&/^f/.test(panelObj.kind||'')){const o=objById(panelObj.id);if(o)openPanel(o,false)}if(edOpen)renderEditor()}
+function fbars(vals,col){const mx=Math.max(1,...vals.map(x=>x[1]||0));return `<div class="fbars" style="--c:${col}">${vals.map(([s,a])=>`<div title="${esc(labelOf(s)+': '+fmt(a||0))}"><small class="n">${a?esc(short(a)):''}</small><i style="height:${Math.round((a||0)/mx*100)}%"></i><span>${esc(HM[s%12].slice(0,3))}</span></div>`).join('')}</div>`}
+const fwin=V=>{const e=V.mode==='avg'?V.L:V.mode;return e==null?[]:Array.from({length:12},(_,i)=>e-11+i)};
+function flowPanel(o){const V=FV;
+  if(!V||(!V.inc.length&&!V.cats.length))return `<div class="box">כאן רואים איך הכסף זורם בכל חודש: כמה <b>נכנס</b> (חדר מקורות ההכנסה), כמה <b>יוצא לתשלומים</b> (חדר פירוט ההוצאות), ומה <b>נשאר</b> ועובר לחדר הנזיל ולחדר הנעול.\n\nאפשר להזין את ההכנסות וההוצאות בעריכה, או לסנכרן אותן מהגיליון: הלשוניות "פירוט הוצאות" ו"מאזן כספים".</div>${canEdit()?'<button class="tbtn main" type="button" data-fe="1">הוספת הכנסות והוצאות</button>':''}`;
+  const W=fwin(V),mlab=V.mode==='avg'?'בממוצע חודשי (12 החודשים האחרונים)':'ב'+V.label;
+  if(o.kind==='finc'){const x=V.inc[o.i];if(!x)return '';const ms=Object.keys(x.x.m).filter(k=>x.x.m[k]!=null&&x.x.m[k]!=='').map(Number).sort((a,b)=>b-a);
+    return `<div class="box"><div class="coins">${'<i></i>'.repeat(10)}</div>${esc(x.name)} מכניס ${mlab}: <b class="n">${esc(fmt(x.v))}</b>${x.est?'\n(זה הסכום הצפוי. אפשר לרשום סכום בפועל לחודש הזה בעריכה)':''}\nצפי חודשי: <span class="n">${esc(fmt(+x.x.exp||0))}</span> · <span class="n">${V.incT?Math.round(x.v/V.incT*100):0}%</span> מכל ההכנסות</div>${ms.length?`<div class="box" style="white-space:normal"><table><tr><th>חודש</th><th class="r">בפועל</th></tr>${ms.map(s=>`<tr><td>${esc(labelOf(s))}</td><td class="r"><span class="n">${esc(fmt(+x.x.m[s]))}</span></td></tr>`).join('')}</table></div>`:''}`}
+  if(o.kind==='fcat'){const c=V.cats[o.ci];if(!c)return '';const tot=W.map(s=>[s,sum(c.subs.map(x=>+x.s.m[s]||0))]);
+    return `<div class="box">${mlab}: <b class="n">${esc(fmt(c.t))}</b> · <span class="n">${V.expT?Math.round(c.t/V.expT*100):0}%</span> מכל ההוצאות${c.lockT?`\n🔒 מזה <span class="n">${esc(fmt(c.lockT))}</span> הפקדות לחיסכון: הכסף לא נעלם, הוא עובר לחדר הנעול.`:''}</div>${W.length?`<div class="box"><b>12 החודשים האחרונים</b>${fbars(tot,o.color)}</div>`:''}<p class="edtip">לחיצה על שורה מראה את הפירוט שלה</p>`+
+      c.subs.map((x,si)=>drawerHTML('fs:'+o.ci+':'+si,{label:x.name+(x.lock?' 🔒':''),amt:x.v,delta:null,tray:`${W.length?fbars(W.map(s=>[s,+x.s.m[s]||0]),o.color):''}<div>ממוצע 12 חודשים: <span class="n">${esc(fmt(x.auto))}</span>${x.s.avg!=null&&x.s.avg!==''?` · ממוצע שנקבע ידנית: <span class="n">${esc(fmt(+x.s.avg))}</span>`:''}</div>${x.s.note?`<div>${esc(x.s.note)}</div>`:''}${x.lock?'<div>🔒 הפקדה לחיסכון: נספרת בחדר הנעול ולא כהוצאה</div>':''}`},c.t)).join('')}
+  const a=V.act,gap=a?V.left-(a.liq+a.lock):null;
+  return `<div class="box">${mlab}</div><div class="calc"><div class="row"><span>💰 נכנס (כל מקורות ההכנסה)</span><span class="n up">${esc(fmt(V.incT))}</span></div><div class="row"><span>🧾 יוצא לתשלומים</span><span class="n down">${esc(sgn(-V.spent))}</span></div>${V.depT?`<div class="row"><span>🔒 הפקדות לחיסכון (נשאר שלנו)</span><span class="n">${esc(fmt(V.depT))}</span></div>`:''}<div class="row tot"><span>נשאר לנו ועובר לבית</span><span class="n">${esc(fmt(V.left))}</span></div></div>
+  ${a?`<div class="calc"><div class="row"><span><b>מה קרה בפועל בבית ב${esc(a.month)}</b></span><span></span></div><div class="row"><span>💧 החדר הנזיל</span><span class="n">${esc(sgn(a.liq))}</span></div><div class="row"><span>🔒 החדר הנעול</span><span class="n">${esc(sgn(a.lock))}</span></div><div class="row tot"><span>סה״כ השינוי בבית</span><span class="n">${esc(sgn(a.liq+a.lock))}</span></div><div class="row"><span>פער בין החישוב למה שקרה בפועל</span><span class="n">${esc(sgn(-gap))}</span></div></div><div class="box">${Math.abs(gap)<1?'החישוב תואם בדיוק את השינוי בבית ✓':'הפער נוצר בדרך כלל מ: עליות וירידות בקופות ובהשקעות, הוצאות שלא נרשמו, הכנסות נוספות (למשל מענק או החזר), או הפקדות של המעסיק לפנסיה ולהשתלמות שלא עוברות דרך המשכורת.'}</div>`:`<div class="box">כדי לראות כמה באמת עבר לכל חדר, צריך בבית את החודש הזה ואת החודש שלפניו.</div>`}
+  <div class="split2"><div class="comp green"><h4>הכנסות</h4>${V.inc.map(x=>`<div><span>${esc(x.name)}</span><span>${esc(fmt(x.v))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.incT))}</span></div></div><div class="comp red"><h4>הוצאות</h4>${V.cats.map(c=>`<div><span>${esc(c.name)}${c.lockT?' 🔒':''}</span><span>${esc(fmt(c.t))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.expT))}</span></div></div></div>`}
+// the editor section
+function flowImportForm(){return FB&&MODE==='live'?`<div class="opt"><h3>מהגיליון</h3><p class="muted">הסנכרון האוטומטי שולח עכשיו גם את הלשוניות "פירוט הוצאות" ו"מאזן כספים". אם הסנכרון הוגדר לפני העדכון הזה, מעתיקים שוב את הקוד (בחלק "ייבוא, גיבוי ופרטיות") ומדביקים אותו ב-Apps Script במקום הקוד הישן. אפשר גם לייבא פעם אחת עכשיו:</p><label class="f">קישור לגיליון<input type="url" id="flowUrl" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/..." value="${esc(localStorage.getItem('money-house:sheet')||'')}"></label><button class="tbtn main" type="button" data-act="importFlow">ייבוא ההכנסות וההוצאות מהגיליון</button><div class="msg" id="flowMsg"></div></div>`:''}
+function flowSec(){const F=flowData(),V=FV;
+  if(!F)return `<p class="muted">כאן מזינים את ההכנסות וההוצאות החודשיות, והן מופיעות במתחם שמאחורי הבית.</p><button class="sbtn" type="button" data-act="flowstart">להתחיל עם קטגוריות בסיסיות</button>`+flowImportForm();
+  const mode=V?V.mode:'avg',ms=V?V.ms:[],avg=mode==='avg';
+  let h=`<p class="muted">${F.sheetAt?'הנתונים מגיעים מהגיליון (עדכון אחרון: '+esc(new Date(F.sheetAt).toLocaleString('he-IL'))+'). סכום שמשנים כאן יוחלף בסנכרון הבא. סימוני 🔒 ושורות שנוספו כאן נשמרים.':'הנתונים נשמרים כאן באפליקציה.'}</p>
+  <label class="f">הסכומים שמוצגים ונערכים<select id="fmode">${['avg',...ms.slice().reverse()].map(s=>`<option value="${s}"${s===mode?' selected':''}>${s==='avg'?'ממוצע חודשי (12 החודשים האחרונים)':esc(labelOf(s))}</option>`).join('')}</select></label>
+  ${avg?'<p class="muted">בממוצע: שדה ריק = חישוב אוטומטי מהחודשים (המספר האפור). מספר שרושמים קובע את הממוצע ידנית.</p>':''}<b>💰 מקורות הכנסה</b>`;
+  h+=F.income.map((x,i)=>`<div class="erow">${inp(`F:income.${i}.name`,x.name,{ph:'שם',al:'מקור הכנסה'})}${inp(avg?`F:income.${i}.exp`:`F:income.${i}.m.${mode}`,avg?x.exp:x.m[mode],{t:'n',cls:'amt',ph:avg?'סכום':String(x.exp||0),al:avg?'צפי חודשי':'בפועל'})}${delB(`F:income.${i}`,'מחיקת '+x.name)}</div>`).join('')+addB('F:income',{name:'',exp:0,m:{},man:true},'מקור הכנסה');
+  h+='<b>🧾 הוצאות</b>'+F.cats.map((c,ci)=>`<div class="cat"><input class="cname" data-k="F:cats.${ci}.name" value="${esc(c.name)}" aria-label="שם הקטגוריה">${c.subs.map((s,si)=>{const k=`F:cats.${ci}.subs.${si}`,vv=V&&V.cats[ci]&&V.cats[ci].subs[si];
+    return `<div class="erow">${inp(k+'.name',s.name,{ph:'שם',al:'שם'})}${inp(avg?k+'.avg':k+'.m.'+mode,avg?s.avg:s.m[mode],{t:'n',cls:'amt',ph:avg&&vv?String(vv.auto):'0',al:'סכום'})}${delB(k,'מחיקת '+s.name)}<label class="chk fl"><input type="checkbox" data-k="${k}.lock" data-t="b"${vv&&vv.lock?' checked':''}> 🔒 הפקדה לחיסכון (עוברת לחדר הנעול)</label></div>`}).join('')}${addB(`F:cats.${ci}.subs`,{name:'',man:true,lock:false,m:{}},'שורה')}<button class="sbtn danger" type="button" data-act="del" data-k="F:cats.${ci}">מחיקת הקטגוריה</button></div>`).join('')+addB('F:cats',{name:'קטגוריה חדשה',man:true,subs:[]},'קטגוריה');
+  return h+flowImportForm()}
+function starterFlow(){const C=(name,subs)=>({name,man:true,subs:subs.map(n=>({name:n,man:true,m:{}}))});
+  return {type:'flow',v:1,income:[{name:'משכורת',exp:0,m:{},man:true}],cats:[C('רכב',['דלק','ביטוח רכב','טיפולים']),C('תקשורת',['סלולר','אינטרנט']),C('הוצאות קבועות',['שכר דירה / משכנתא','ארנונה','חשמל','מים']),C('קניות',['סופר','ביגוד']),C('בריאות',['ביטוחי בריאות']),C('פנאי וחופשות',['אוכל בחוץ','חופשות']),C('חיסכון',['הפקדה לקופת גמל'])]}}
+async function importFlow(url,msgEl){const say=(t,ok)=>{msgEl.textContent=t;msgEl.style.background=ok?'#e2f6e7':''};
+  const m=String(url||'').match(/\/d\/([a-zA-Z0-9_-]{20,})/);if(!m){say('הדביקו את הקישור המלא לגיליון.');return}say('מתחבר לגיליון…');
+  const rg=["'פירוט הוצאות'!A1:GZ600","'מאזן כספים'!A1:Z200"].map(x=>'ranges='+encodeURIComponent(x)).join('&');
+  const go=async force=>{const t=await sheetToken(force);return fetch(`https://sheets.googleapis.com/v4/spreadsheets/${m[1]}/values:batchGet?${rg}`,{headers:{Authorization:'Bearer '+t}})};
+  let r;try{r=await go(false);if(r.status===401)r=await go(true)}catch(e){say('לא הצלחנו לקבל אישור מ-Google ('+(e&&e.code||'שגיאה')+').');return}
+  if(!r.ok){let msg='';try{msg=(await r.json()).error.message||''}catch(_){}say(r.status===400?'לא מצאנו בגיליון את הלשוניות "פירוט הוצאות" ו"מאזן כספים".':r.status===403&&/has not been used|disabled/i.test(msg)?'צריך להפעיל בפרויקט את הרשות לקריאת גיליונות (Google Sheets API).':'שגיאה בקריאת הגיליון ('+r.status+').');return}
+  const j=await r.json(),vr=j.valueRanges||[];const nf=applyFlowRows((vr[0]||{}).values||[],(vr[1]||{}).values||[],Date.now());
+  if(!nf){say('לא מצאנו בלשוניות את המבנה המוכר (עמודה "קטגוריה" וחודשים בשורה הראשונה).');return}
+  localStorage.setItem('money-house:sheet',url.trim());rebuildAll();renderEditor();say(`יובאו ${nf.income.length} מקורות הכנסה ו-${nf.cats.length} קטגוריות הוצאה.`,true)}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-act=importFlow]');if(!b)return;b.disabled=true;try{await importFlow($('flowUrl').value,$('flowMsg'))}finally{b.disabled=false}});
+function demoFlow(){const s1=seqOf('נובמבר 26');const M=(base,vary,ph=0)=>{const m={};for(let k=0;k<12;k++){const v=Math.round(base*(1+vary*Math.sin(k*1.7+ph)));if(v>0)m[s1-11+k]=v}return m};const S=(name,m,x)=>({name,m,...x});
+  return {type:'flow',v:1,income:[{name:'משכורת הורה א׳',exp:14500,m:{}},{name:'משכורת הורה ב׳',exp:11800,m:{}},{name:'שכירות מדירה מושכרת',exp:3400,m:{}}],
+    cats:[{name:'רכב',subs:[S('דלק',M(850,.2,1)),S('ביטוח רכב',M(380,0)),S('טיפולים ותיקונים',M(250,.9,2))]},{name:'תקשורת',subs:[S('סלולר',M(120,0)),S('אינטרנט',M(95,0))]},
+      {name:'הוצאות קבועות',subs:[S('שכר דירה',M(4800,0)),S('ארנונה',M(520,.1,3)),S('חשמל',M(430,.25,1)),S('מים',M(160,.3,2)),S('גנים וצהרונים',M(2600,.05,1))]},
+      {name:'קניות',subs:[S('סופר',M(2900,.12,2)),S('ביגוד',M(450,.6,4))]},{name:'בריאות',subs:[S('ביטוחי בריאות',M(420,0)),S('קופת חולים',M(190,0))]},
+      {name:'פנאי וחופשות',subs:[S('אוכל בחוץ',M(480,.3,5)),S('חופשות',M(700,.9,1))]},{name:'חיסכון',subs:[S('הפקדה לקופת גמל להשקעה',M(1000,0),{lock:true}),S('הפקדה לחיסכון לכל ילד',M(150,0),{lock:true})]}]}}
 
 /* ---------- camera, input, render loop ---------- */
 let dirty=true,fly=null;
@@ -629,9 +803,9 @@ function viewFor(rect,distMul=1){
   return [t,t.clone().add(new THREE.Vector3().setFromSpherical(s))];
 }
 function goRoom(k){if(!R3)return;
-  if(k==='all'||k==='hall'){const {camera,controls}=R3;const t=new THREE.Vector3(15,.5,13.75);const s=new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));s.radius=houseDist();s.phi=.95;flyTo(t,t.clone().add(new THREE.Vector3().setFromSpherical(s)));return}
-  const r=k==='split'?[SPLITR[0]-60,SPLITR[1]-160,SPLITR[2]+40,SPLITR[3]+40]:k==='kids'?[1960,0,3000,1000]:CELLS[k];if(!r)return;
-  const [t,p]=viewFor(r);flyTo(t,p);
+  if(k==='all'||k==='hall'){const {camera,controls}=R3;const t=new THREE.Vector3(15,.5,4);const s=new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));s.radius=allDist();s.phi=.95;flyTo(t,t.clone().add(new THREE.Vector3().setFromSpherical(s)));return}
+  const r=k==='flow'?[0,-1950,3000,0]:k==='split'?[SPLITR[0]-60,SPLITR[1]-160,SPLITR[2]+40,SPLITR[3]+40]:k==='kids'?[1960,0,3000,1000]:CELLS[k];if(!r)return;
+  const [t,p]=viewFor(r);if(r[1]<0){const tt=t.clone(),off=p.clone().sub(t),sp=new THREE.Spherical().setFromVector3(off);if(k==='flow'){tt.z=-12;sp.radius*=R3.camera.aspect<.8?1.4:.85}else if(k==='expense'&&R3.camera.aspect<.8)sp.radius*=1.2;sp.theta=.25;sp.phi=.72;flyTo(tt,tt.clone().add(new THREE.Vector3().setFromSpherical(sp)));return}flyTo(t,p);
 }
 function orbitBy(dTheta,dMul=1){const {camera,controls}=R3;const s=new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));s.theta+=dTheta;s.radius=Math.max(controls.minDistance,Math.min(controls.maxDistance,s.radius*dMul));flyTo(controls.target.clone(),controls.target.clone().add(new THREE.Vector3().setFromSpherical(s)),600)}
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
@@ -710,6 +884,7 @@ function bindInput(){
   });
   el.addEventListener('dblclick',e=>{const h=pick(e)[0];if(!h)return;const {camera,controls}=R3;const t=h.point.clone();t.y=.5;const off=camera.position.clone().sub(controls.target).multiplyScalar(.55);if(off.length()<controls.minDistance)off.setLength(controls.minDistance);flyTo(t,t.clone().add(off),600)});
   $('labels').addEventListener('click',e=>{if(e.target.closest('.edin'))return;
+    {const fm=e.target.closest('[data-fm]');if(fm){flowStep(fm.dataset.fm);return}}
     {const g=e.target.closest('[data-ghost]');if(g){chooseGhost(g.dataset.ghost);return}}
     if(PLACE)return;
     {const dc=e.target.closest('[data-dc]');if(dc){const a=dc.dataset.dc;if(a==='close')closeDrawer();else if(a==='edit')cardEdit(dc);
@@ -729,10 +904,11 @@ function loop(now){
   requestAnimationFrame(loop);if(!R3)return;const {renderer,scene,camera,controls}=R3;
   if(fly){const k=Math.min(1,(now-fly.t0)/fly.dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;controls.target.lerpVectors(fly.ft,fly.tt,e);camera.position.lerpVectors(fly.fp,fly.tp,e);if(k>=1)fly=null;dirty=true}
   if(controls.update())dirty=true;
-  controls.target.x=Math.max(-2,Math.min(32,controls.target.x));controls.target.z=Math.max(-2,Math.min(30,controls.target.z));controls.target.y=.5;
+  controls.target.x=Math.max(-2,Math.min(32,controls.target.x));controls.target.z=Math.max(-20,Math.min(30,controls.target.z));controls.target.y=.5;
   // walls between the camera and the house drop to a low rim
   const cx=camera.position.x,cz=camera.position.z;
-  for(const w of WALLS){let goal=1;if(w.ext){const side=w.axis==='u'?Math.sign(cz-w.cz):Math.sign(cx-w.cx);const d=w.axis==='u'?(w.cz-13.75)*side:(w.cx-15)*side;goal=d< -1?1:.15}
+  for(const w of WALLS){let goal=1;if(w.ext){const side=w.axis==='u'?Math.sign(cz-w.cz):Math.sign(cx-w.cx);const d=w.axis==='u'?(w.cz-w.c[1])*side:(w.cx-w.c[0])*side;goal=d< -1?1:.15}
+    if(w.ext&&w.c[1]>0&&w.cz<.5&&controls.target.z<-3)goal=.15;
     if(Math.abs(w.s-goal)>.002){w.s+=(goal-w.s)*.16;w.m.scale.y=w.s;dirty=true;const vis=w.s>.85;for(const a of w.attach)a.visible=vis}}
   if(GHOSTS.length&&GHOST_M){GHOST_M.opacity=.25+.17*Math.sin(now/260);dirty=true}
   {const dt=Math.min(.05,(now-(loop.last||now))/1000);loop.last=now;walkStep(dt,now)}
@@ -741,12 +917,12 @@ function loop(now){
   // labels
   const W=renderer.domElement.clientWidth,H=renderer.domElement.clientHeight;const far=camera.position.distanceTo(controls.target);const v=new THREE.Vector3();
   for(const L of LABELS){v.copy(L.p);const dist=camera.position.distanceTo(L.p);v.project(camera);
-    const show=v.z<1&&v.x>-1.2&&v.x<1.2&&v.y>-1.3&&v.y<1.3&&(!L.plate||dist<(R3.camera.aspect<.8?46:34)||far<30)&&!(CARD&&L.obj===CARD.id);
+    const show=v.z<1&&v.x>-1.2&&v.x<1.2&&v.y>-1.3&&v.y<1.3&&(!L.plate||dist<(L.wide?(R3.camera.aspect<.8?150:90):R3.camera.aspect<.8?46:34)||far<30)&&!(CARD&&L.obj===CARD.id);
     if(show!==L.on){L.on=show;L.el.style.display=show?'':'none'}
-    if(!show)continue;const s=Math.max(L.plate?.45:.6,Math.min(L.plate?.95:.9,(L.plate?15:26)/dist));
+    if(!show)continue;const s=L.wide?Math.max(.6,Math.min(.95,24/dist)):Math.max(L.plate?.45:.6,Math.min(L.plate?.95:.9,(L.plate?15:26)/dist));
     L.el.style.transform=`translate(${((v.x+1)/2*W).toFixed(1)}px,${((1-v.y)/2*H).toFixed(1)}px) translate(-50%,-100%) scale(${s.toFixed(3)})`;L.el.style.zIndex=String(Math.round(10000-dist*50))}
   if(CARD){v.copy(CARD.p);v.project(camera);const on=v.z<1;CARD.el.style.display=on?'':'none';if(on)CARD.el.style.transform=`translate(${((v.x+1)/2*W).toFixed(1)}px,${((1-v.y)/2*H).toFixed(1)}px) translate(-50%,-100%)`}
-  const t=controls.target;const ar=far>houseDist()*.78?'all':areaOf(t.x/K,t.z/K);
+  const t=controls.target;const ar=t.z<-6&&far<allDist()*1.1?(t.z<-6.5&&far>40?'flow':areaOf(t.x/K,t.z/K)==='all'?'flow':areaOf(t.x/K,t.z/K)):far>allDist()*.7?'all':areaOf(t.x/K,t.z/K);
   if(ar!==lastWhere){lastWhere=ar;$('where').textContent=NAMES[ar]||NAMES.all;document.querySelectorAll('.chipb').forEach(b=>b.classList.toggle('here',b.dataset.go===ar))}
 }
 /* ---------- panel ---------- */
@@ -773,13 +949,14 @@ function panelBody(o){
     return `<div class="screen"><div class="legend"><span><i class="sw" style="background:#ffd84d"></i>כל ההון כולל נעולים</span><span><i class="sw" style="background:#3ec9a7"></i>נזיל ששייך לנו</span></div><div class="fig" id="fig"><svg id="chart"></svg><div class="tip" id="tip"></div></div></div>
     <div class="box">מ${esc(F.month)} ההון גדל פי <b class="n">${F.total?(L.total/F.total).toFixed(2):'—'}</b> (<span class="n">${esc(fmt(L.total-F.total))}</span>), והנזיל שלנו פי <b class="n">${F.liquid?(L.liquid/F.liquid).toFixed(2):'—'}</b>.</div>
     <div class="box" style="white-space:normal;overflow-x:auto"><table><tr><th>חודש</th><th class="r">כל ההון</th><th class="r">שינוי</th><th class="r">נזיל שלנו</th></tr>${H.slice().reverse().map(x=>`<tr><td>${esc(x.month)}${x.note?`<br><small>${esc(x.note)}</small>`:''}</td><td class="r"><span class="n">${esc(fmt(x.total))}</span></td><td class="r ${x.delta>=0?'up':'down'}"><span class="n">${x.delta==null?'':esc((x.delta>0?'+':'')+fmt(x.delta))}</span></td><td class="r"><span class="n">${esc(fmt(x.liquid))}</span></td></tr>`).join('')}</table></div>`}
+  if(/^f(inc|cat|flow)$/.test(o.kind))return flowPanel(o);
   return '';
 }
 function openPanel(o,anim=true){
   if(anim){const t=navTop();if(!(t&&t.t==='panel'&&panelObj))navPush({t:'panel'})}
   panelObj=o;const pn=$('panel');pn.style.setProperty('--c',o.color);
   $('ph').innerHTML=`<div><h2>${esc(o.kind==='tv'?'חדר המגמה':first(o.title))}</h2><span class="tot n">${esc(fmt(o.total))}</span> ${chip(o.delta,'מהחודש הקודם')}</div><button class="x" type="button" id="closeP" aria-label="סגירה">✕</button>`;
-  const body=panelBody(o);$('pb').innerHTML=(anim&&o.kind!=='tv'?'<div class="lid"><i></i><i></i></div>':'')+(EDR.size?'<p class="edtip">לחיצה על סכום עם ✎ משנה אותו במקום</p>':'')+body+(canEdit()?'<button class="advlink" type="button" id="editP">עריכה מתקדמת: הוספה, מחיקה ושינוי שמות</button>':'');
+  const body=panelBody(o);$('pb').innerHTML=(anim&&o.kind!=='tv'?'<div class="lid"><i></i><i></i></div>':'')+(EDR.size?'<p class="edtip">לחיצה על סכום עם ✎ משנה אותו במקום</p>':'')+body+(canEdit()?`<button class="advlink" type="button" id="editP">${/^f/.test(o.kind)?'עריכת ההכנסות וההוצאות':'עריכה מתקדמת: הוספה, מחיקה ושינוי שמות'}</button>`:'');
   if(anim){pn.classList.remove('on');void pn.offsetWidth}
   pn.classList.add('on');pn.setAttribute('aria-hidden','false');
   if(o.kind==='tv')requestAnimationFrame(drawChart);
@@ -818,7 +995,7 @@ function startInline(el){
   inp.addEventListener('blur',()=>finish(true));
 }
 $('pb').addEventListener('keydown',e=>{if(e.target.closest('input'))return;const d=e.target.closest('[data-drawer]');if(d&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const ed=e.target.closest('[data-ed]');ed?startInline(ed):d.click()}});
-$('panel').addEventListener('click',e=>{if(e.target.closest('.edin'))return;{const ed=e.target.closest('[data-ed]');if(ed){startInline(ed);return}}if(e.target.closest('#closeP')){closePanel();return}if(e.target.closest('#editP')){const o=panelObj;closePanelUI();const t=navTop();if(t&&t.t==='panel')NAV[NAV.length-1]={t:'editor'};openEditor(secFor(o));return}const d=e.target.closest('[data-drawer]');if(d){const k=d.dataset.drawer;outDrawers.has(k)?outDrawers.delete(k):outDrawers.add(k);const sc=$('pb').scrollTop;openPanel(panelObj,false);$('pb').scrollTop=sc}});
+$('panel').addEventListener('click',e=>{if(e.target.closest('.edin'))return;{const ed=e.target.closest('[data-ed]');if(ed){startInline(ed);return}}if(e.target.closest('#closeP')){closePanel();return}if(e.target.closest('#editP,[data-fe]')){const o=panelObj;closePanelUI();const t=navTop();if(t&&t.t==='panel')NAV[NAV.length-1]={t:'editor'};openEditor(secFor(o));return}const d=e.target.closest('[data-drawer]');if(d){const k=d.dataset.drawer;outDrawers.has(k)?outDrawers.delete(k):outDrawers.add(k);const sc=$('pb').scrollTop;openPanel(panelObj,false);$('pb').scrollTop=sc}});
 function drawChart(){
   const s=$('chart'),tip=$('tip');if(!s)return;const W=s.clientWidth,Hh=s.clientHeight;if(!W||!Hh)return;
   const h=D.history,n=h.length,m={l:8,r:56,t:12,b:26};const max=Math.max(...h.map(x=>x.total));const step=max>1.2e6?250000:200000;const top=Math.ceil(max/step)*step;
@@ -869,7 +1046,8 @@ async function flush(){
 function applySnapshot(qs){
   const months=[],hist=[];let meta=null;
   SHEETDOC=null;
-  for(const d of qs.docs){const x=d.data()||{};if(x.type==='meta')meta=x;else if(x.type==='month')months.push(normBlock({...x,id:d.id}));else if(x.type==='sheet')SHEETDOC=x}
+  FLOWDOC=null;SFDOC=null;
+  for(const d of qs.docs){const x=d.data()||{};if(x.type==='flow')FLOWDOC=normFlow(clone(x));else if(x.type==='sheetflow')SFDOC=x;else if(x.type==='meta')meta=x;else if(x.type==='month')months.push(normBlock({...x,id:d.id}));else if(x.type==='sheet')SHEETDOC=x}
   STATE={months,history:meta&&Array.isArray(meta.history)?clone(meta.history):[]};
   CHANGES=meta&&Array.isArray(meta.changes)?clone(meta.changes):[];SHEETAT=meta&&+meta.sheetAt||0;
   PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{},layout:{rug:{},obj:{},deco:{}},...(meta&&meta.prefs?clone(meta.prefs):{})};
@@ -878,16 +1056,16 @@ function applySnapshot(qs){
 /* ---------- editor ---------- */
 let edOpen=false,edSnap=null;const openSecs=new Set(['liq']);
 const B=()=>STATE.months[viewIdx];
-function secFor(o){if(!o)return 'liq';if(o.kind==='safe')return 'liq';if(o.kind==='notours'||o.kind==='ours')return 'split';if(o.kind==='tv')return 'hist';if(o.id&&o.id.startsWith('kid'))return 'kids';if(o.cat)return 'lock';return 'liq'}
-function getPath(k){const [pre,path]=k.split(':');let o=pre==='H'?STATE.history:B();if(!path)return o;for(const p of path.split('.'))o=o==null?o:o[p];return o}
-function setPath(k,val){const [pre,path]=k.split(':');const ps=path.split('.');const last=ps.pop();let o=pre==='H'?STATE.history:B();for(const p of ps)o=o[p];o[last]=val}
+function secFor(o){if(!o)return 'liq';if(/^f(inc|cat|flow)$/.test(o.kind))return 'flow';if(o.kind==='safe')return 'liq';if(o.kind==='notours'||o.kind==='ours')return 'split';if(o.kind==='tv')return 'hist';if(o.id&&o.id.startsWith('kid'))return 'kids';if(o.cat)return 'lock';return 'liq'}
+function getPath(k){const [pre,path]=k.split(':');let o=pre==='H'?STATE.history:pre==='F'?flowData():B();if(!path)return o;for(const p of path.split('.'))o=o==null?o:o[p];return o}
+function setPath(k,val){const [pre,path]=k.split(':');const ps=path.split('.');const last=ps.pop();let o=pre==='H'?STATE.history:pre==='F'?flowData():B();for(const p of ps)o=o[p];o[last]=val}
 const inp=(k,v,o={})=>`<input data-k="${esc(k)}"${o.t?` data-t="${o.t}"`:''}${o.part?` data-part="${o.part}"`:''} class="${o.cls||''}" value="${esc(v??'')}"${o.ph?` placeholder="${esc(o.ph)}"`:''}${o.t==='n'?' inputmode="decimal"':''} aria-label="${esc(o.al||o.ph||'')}">`;
 const delB=(k,al)=>`<button class="del" type="button" data-act="del" data-k="${esc(k)}" aria-label="${esc(al||'מחיקה')}">✕</button>`;
 const addB=(k,tpl,t)=>`<button class="add" type="button" data-act="add" data-k="${esc(k)}" data-tpl="${esc(JSON.stringify(tpl))}">+ ${esc(t)}</button>`;
 function rowsEd(pre,path,rows,lk,ak,tpl,addT,notes=true){
   return rows.map((r,i)=>{const k=`${pre}:${path}.${i}`;return `<div class="erow">${inp(k+'.'+lk,first(r[lk]),{part:notes?'name':'',ph:'שם',al:'שם'})}${inp(k+'.'+ak,r[ak],{t:'n',cls:'amt',ph:'סכום',al:'סכום'})}${delB(k,'מחיקת '+first(r[lk]))}${notes?inp(k+'.'+lk,rest(r[lk]),{part:'notes',cls:'note',ph:'הערה (לא חובה)',al:'הערה'}):''}</div>`}).join('')+addB(`${pre}:${path}`,tpl,addT);
 }
-function sumText(id,b,c){return id==='liq'?`<span class="n">${esc(fmt(c.liqTotal))}</span>`:id==='lock'?`<span class="n">${esc(fmt(c.lockTotal))}</span>`:id==='kids'?`<span class="n">${esc(fmt(kidsTotal(b)))}</span>`:id==='split'?`<span class="n">${esc(fmt(c.inHand))}</span> ביד`:id==='maaser'?`תוספת <span class="n">${esc(fmt(c.adj))}</span>`:id==='hist'?`${D.history.length} חודשים`:''}
+function sumText(id,b,c){return id==='liq'?`<span class="n">${esc(fmt(c.liqTotal))}</span>`:id==='lock'?`<span class="n">${esc(fmt(c.lockTotal))}</span>`:id==='kids'?`<span class="n">${esc(fmt(kidsTotal(b)))}</span>`:id==='split'?`<span class="n">${esc(fmt(c.inHand))}</span> ביד`:id==='maaser'?`תוספת <span class="n">${esc(fmt(c.adj))}</span>`:id==='hist'?`${D.history.length} חודשים`:id==='flow'?(FV&&(FV.inc.length||FV.cats.length)?`נשאר <span class="n">${esc(fmt(FV.left))}</span>`:''):''}
 function updateSums(){const b=B();if(!b)return;const c=calc(b);$('eb').querySelectorAll('[data-sum]').forEach(s=>s.innerHTML=sumText(s.dataset.sum,b,c))}
 function sec(id,title,sub,body){return `<details class="sec" data-sec="${id}"${openSecs.has(id)?' open':''}><summary>${esc(title)}<span data-sum="${id}">${sumText(id,B(),calc(B()))}</span></summary><div class="sbody">${body}</div></details>`}
 function renderEditor(){
@@ -903,6 +1081,7 @@ function renderEditor(){
   h+=sec('split','מה הייעוד של הכספים',`<span class="n">${esc(fmt(c.inHand))}</span> ביד`,`<b>כספים לא שלנו</b>${grp(true)}${addB('B:buckets',{group:'כספים לא שלנו',label:'',amt:0},'מגירה')}<b>כספים שלנו</b>${grp(false)}${addB('B:buckets',{group:'כספים שלנו',label:'',amt:0},'מגירה')}<p class="muted">${Math.abs(c.gap)<1?'המגירות מסונכרנות עם החדר הנזיל.':c.gap>0?`יש במגירות ${esc(fmt(c.gap))} יותר ממה שבחדר הנזיל.`:`בחדר הנזיל יש ${esc(fmt(-c.gap))} שלא שובצו במגירות.`}</p>`);
   h+=sec('maaser','מעשרות',`תוספת <span class="n">${esc(fmt(c.adj))}</span>`,`<b>כבר משולם כל חודש (אדום)</b>${rowsEd('B','maaser.red',b.maaser.red,'label','amt',{label:'',amt:null},'תשלום קבוע',false)}<b>להוסיף החודש · 10% (ירוק)</b>${rowsEd('B','maaser.green',b.maaser.green,'label','amt',{label:'להוסיף ',amt:null},'הכנסה למעשר',false)}<label class="chk"><input type="checkbox" data-k="B:maaser.done" data-t="yn"${b.maaser.done==='כן'?' checked':''}> כבר עדכנתי את מגירת המעשרות החודש</label><p class="muted">ירוק × 2 פחות אדום = <span class="n">${esc(fmt(c.adj))}</span> · במגירה אחרי העדכון: <span class="n">${esc(fmt(c.mAfter))}</span></p>`);
   h+=sec('hist','היסטוריה (חדר המגמה)',`${D.history.length} חודשים`,`<p class="muted">חודשים שמנוהלים כאן נכנסים לגרף לבד. כאן אפשר להוסיף חודשים קודמים או לתקן אותם.</p><div class="erow h4"><b>חודש</b><b>כל ההון</b><b class="liqh">נזיל שלנו</b><span></span></div>`+(STATE.history||[]).map((x,i)=>`<div class="erow h4">${inp(`H:${i}.month`,x.month,{ph:'חודש',al:'חודש'})}${inp(`H:${i}.total`,x.total,{t:'n',cls:'amt',al:'כל ההון'})}${inp(`H:${i}.liquid`,x.liquid,{t:'n',cls:'amt',al:'נזיל שלנו'})}${delB(`H:${i}`)}${inp(`H:${i}.note`,x.note,{cls:'note',ph:'הערה (לא חובה)',al:'הערה'})}</div>`).join('')+addB('H:',{month:'',total:0,liquid:0,note:''},'חודש להיסטוריה'));
+  h+=sec('flow','הכנסות והוצאות (המתחם שמאחורי הבית)','',flowSec());
   h+=sec('data','ייבוא, גיבוי ופרטיות','',`<p class="muted">${privacyText()}</p>${importForm()}${bakForm()}${backupForm()}<button class="sbtn danger" type="button" data-act="wipe">מחיקת כל הנתונים שלי</button>`);
   eb.innerHTML=h;eb.scrollTop=sc;
 }
@@ -923,7 +1102,9 @@ function setup(){
 }
 
 function sync(force){
-  const sh=SpreadsheetApp.openById(SHEET_ID).getSheetByName(TAB);
+  const ss=SpreadsheetApp.openById(SHEET_ID);
+  syncFlow(ss,force);
+  const sh=ss.getSheetByName(TAB);
   const last=Math.min(Math.max(sh.getLastRow(),1),8000);
   const vals=sh.getRange(1,1,last,12).getDisplayValues();
   while(vals.length&&vals[vals.length-1].every(v=>v===''))vals.pop();
@@ -936,6 +1117,25 @@ function sync(force){
   const r=UrlFetchApp.fetch(url,{method:'patch',contentType:'application/json',payload:JSON.stringify(body),headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true});
   if(r.getResponseCode()!==200)throw new Error('Firestore '+r.getResponseCode()+': '+r.getContentText().slice(0,300));
   props.setProperty('hash',hash);
+}
+
+// הלשוניות של ההכנסות וההוצאות, למתחם שמאחורי הבית
+function tabVals(ss,name){
+  const s=ss.getSheetByName(name);if(!s)return [];
+  const r=Math.min(Math.max(s.getLastRow(),1),600),c=Math.min(Math.max(s.getLastColumn(),1),200);
+  const v=s.getRange(1,1,r,c).getDisplayValues().map(row=>{let i=row.length;while(i&&row[i-1]==='')i--;return row.slice(0,i)});
+  while(v.length&&!v[v.length-1].length)v.pop();return v;
+}
+function syncFlow(ss,force){
+  const exp=JSON.stringify(tabVals(ss,'פירוט הוצאות')),bal=JSON.stringify(tabVals(ss,'מאזן כספים'));
+  const hash=Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,exp+bal,Utilities.Charset.UTF_8));
+  const props=PropertiesService.getScriptProperties();
+  if(force!==true&&props.getProperty('hash2')===hash)return;
+  const url='https://firestore.googleapis.com/v1/projects/'+PROJECT+'/databases/(default)/documents/users/'+UID+'/docs/sheetflow';
+  const body={fields:{type:{stringValue:'sheetflow'},at:{integerValue:String(Date.now())},exp:{stringValue:exp},bal:{stringValue:bal}}};
+  const r=UrlFetchApp.fetch(url,{method:'patch',contentType:'application/json',payload:JSON.stringify(body),headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true});
+  if(r.getResponseCode()!==200)throw new Error('Firestore '+r.getResponseCode()+': '+r.getContentText().slice(0,300));
+  props.setProperty('hash2',hash);
 }
 `}
 const MANIFEST=`{
@@ -968,20 +1168,21 @@ $('eb').addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k)retu
   if(el.dataset.t==='n')v=num(el.value);else if(el.dataset.t==='b')v=el.checked;else if(el.dataset.t==='yn')v=el.checked?'כן':'';
   else if(el.dataset.part){const row=el.closest('.erow');const nm=row.querySelector('[data-part=name]').value.trim(),nt=row.querySelector('[data-part=notes]')?.value.trim();v=nm+(nt?'\n'+nt:'')}else v=el.value;
   if(el.dataset.t==='n'&&v==null&&el.value.trim()!=='')return;
-  setPath(k,v);if(k.startsWith('H:'))saveMeta();else saveCur();scheduleRebuild();updateSums();
+  setPath(k,v);if(k.startsWith('H:'))saveMeta();else if(k.startsWith('F:'))saveFlow();else saveCur();scheduleRebuild();updateSums();
   if(el.type==='checkbox')renderEditor();
 });
-$('eb').addEventListener('change',e=>{if(e.target.id==='emonth'){viewIdx=+e.target.value;rebuildAll();renderEditor()}else if(e.target.dataset.t==='n'||e.target.dataset.k)setTimeout(()=>{if(!$('eb').contains(document.activeElement)||document.activeElement.tagName!=='INPUT')renderEditor()},0)});
+$('eb').addEventListener('change',e=>{if(e.target.id==='fmode'){fmodeSet(e.target.value);rebuildAll();renderEditor()}else if(e.target.id==='emonth'){viewIdx=+e.target.value;rebuildAll();renderEditor()}else if(e.target.dataset.t==='n'||e.target.dataset.k)setTimeout(()=>{if(!$('eb').contains(document.activeElement)||document.activeElement.tagName!=='INPUT')renderEditor()},0)});
 $('eb').addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.sec){d.open?openSecs.add(d.dataset.sec):openSecs.delete(d.dataset.sec)}},true);
 $('eb').addEventListener('click',async e=>{const btn=e.target.closest('[data-act]');if(!btn)return;const a=btn.dataset.act,k=btn.dataset.k;
-  if(a==='add'){const arr=getPath(k);arr.push(JSON.parse(btn.dataset.tpl));k.startsWith('H:')?saveMeta():saveCur();scheduleRebuild(true);renderEditor();const ins=$('eb').querySelectorAll(`[data-k^="${CSS.escape(k.endsWith(':')?k:k+'.')}"]`);const last=ins[ins.length-1];if(last&&last.tagName==='INPUT'){const row=last.closest('.erow,.cat');(row?row.querySelector('input'):last).focus()}}
-  else if(a==='del'){const [pre,path]=k.split(':');const ps=path.split('.');const i=+ps.pop();const arr=getPath(pre+':'+ps.join('.'));if(btn.classList.contains('sbtn')&&!arm(btn,'בטוח? לחיצה נוספת מוחקת'))return;arr.splice(i,1);pre==='H'?saveMeta():saveCur();scheduleRebuild(true);renderEditor()}
+  if(a==='add'){const arr=getPath(k);arr.push(JSON.parse(btn.dataset.tpl));k.startsWith('H:')?saveMeta():k.startsWith('F:')?saveFlow():saveCur();scheduleRebuild(true);renderEditor();const ins=$('eb').querySelectorAll(`[data-k^="${CSS.escape(k.endsWith(':')?k:k+'.')}"]`);const last=ins[ins.length-1];if(last&&last.tagName==='INPUT'){const row=last.closest('.erow,.cat');(row?row.querySelector('input'):last).focus()}}
+  else if(a==='del'){const [pre,path]=k.split(':');const ps=path.split('.');const i=+ps.pop();const arr=getPath(pre+':'+ps.join('.'));if(btn.classList.contains('sbtn')&&!arm(btn,'בטוח? לחיצה נוספת מוחקת'))return;arr.splice(i,1);pre==='H'?saveMeta():pre==='F'?saveFlow():saveCur();scheduleRebuild(true);renderEditor()}
   else if(a==='newmonth'){const last=STATE.months[STATE.months.length-1];let s=seqOf(last.month);let label=s!=null?labelOf(s+1):'חודש חדש';const used=new Set(STATE.months.map(m=>key(m.month)));if(s!=null)while(used.has(key(label)))label=labelOf(++s+1);
     const nb=normBlock({...clone(last),id:newId(),month:label});nb.maaser.green=nb.maaser.green.map(x=>({...x,amt:null}));nb.maaser.done='';STATE.months.push(nb);derive();viewIdx=STATE.months.indexOf(nb);saveCur();rebuildAll();renderEditor();setSave('נפתח חודש חדש · עדכנו את הסכומים','ok')}
   else if(a==='delmonth'){if(STATE.months.length<2){setSave('אי אפשר למחוק את החודש היחיד','warn');return}if(!arm(btn,'בטוח? לחיצה נוספת מוחקת'))return;const b=B();STATE.months.splice(viewIdx,1);queueSave(b.id,null);viewIdx=Math.min(viewIdx,STATE.months.length-1);rebuildAll();renderEditor()}
   else if(a==='import'){await doImport($('csvFile').files[0],$('impMsg'));}
   else if(a==='export'){exportBackup()}
-  else if(a==='wipe'){if(!arm(btn,'למחוק הכל? לחיצה נוספת מוחקת'))return;for(const m of STATE.months)queueSave(m.id,null);queueSave('meta',null);STATE={months:[],history:[]};CHANGES=[];renderTodo();closeEditor();rebuildAll();showWelcome(MODE==='demo'?(COL?'empty':'signin'):'empty')}
+  else if(a==='flowstart'){if(MODE==='demo')STATE.flow=starterFlow();else FLOWDOC=starterFlow();saveFlow();rebuildAll();renderEditor()}
+  else if(a==='wipe'){if(!arm(btn,'למחוק הכל? לחיצה נוספת מוחקת'))return;for(const m of STATE.months)queueSave(m.id,null);queueSave('meta',null);if(FLOWDOC)queueSave('flow',null);FLOWDOC=null;STATE={months:[],history:[]};CHANGES=[];renderTodo();closeEditor();rebuildAll();showWelcome(MODE==='demo'?(COL?'empty':'signin'):'empty')}
 });
 $('closeE').addEventListener('click',closeEditor);
 $('undoE').addEventListener('click',()=>{if(!edSnap)return;const s=JSON.parse(edSnap);const curIds=new Set(STATE.months.map(m=>m.id));STATE.months=s.months.map(normBlock);STATE.history=s.history||[];
@@ -1085,11 +1286,11 @@ async function importFromSheet(url,msgEl){
 }
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act=importSheet]');if(!b)return;b.disabled=true;try{await importFromSheet($('sheetUrl').value,$('sheetMsg'))}finally{b.disabled=false}});
 function exportBackup(){
-  const blob=new Blob([JSON.stringify({app:'money-house',v:1,savedAt:new Date().toISOString(),months:STATE.months,history:STATE.history},null,1)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({app:'money-house',v:1,savedAt:new Date().toISOString(),months:STATE.months,history:STATE.history,flow:FLOWDOC},null,1)],{type:'application/json'});
   const a=document.createElement('a');const d=new Date();a.href=URL.createObjectURL(blob);a.download=`money-house-backup-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 document.addEventListener('change',async e=>{if(e.target.id!=='jsonFile')return;const f=e.target.files[0];const msg=$('bakMsg');if(!f)return;
-  try{const j=JSON.parse(await f.text());if(j.app!=='money-house'||!Array.isArray(j.months))throw 0;replaceAll(j.months.map(normBlock),Array.isArray(j.history)?j.history:[]);msg.textContent=`שוחזרו ${j.months.length} חודשים.`;msg.style.background='#e2f6e7'}
+  try{const j=JSON.parse(await f.text());if(j.app!=='money-house'||!Array.isArray(j.months))throw 0;replaceAll(j.months.map(normBlock),Array.isArray(j.history)?j.history:[]);if(j.flow&&typeof j.flow==='object'){FLOWDOC=normFlow(j.flow);saveFlow();rebuildAll()}msg.textContent=`שוחזרו ${j.months.length} חודשים.`;msg.style.background='#e2f6e7'}
   catch(err){msg.textContent='הקובץ הזה לא נראה כמו גיבוי של האפליקציה.';msg.style.background=''}e.target.value=''});
 
 /* ---------- automatic backup into a Google Sheets file that the app creates in the user's own Drive ---------- */
@@ -1213,6 +1414,7 @@ const GUIDE=[
  {go:'kids',cam:[1900,150,2500,850],at:[2320,330],t:'💡 <b>הרעיון שמאחורי פינת הילדים</b><br>• <b>2 השידות בכניסה</b> מראות <b>איפה הכסף של הילדים נמצא בפועל</b>: באיזו קופה הוא יושב.<br>• <b>הארוניות בפנים</b> מראות <b>כמה הצטבר עבור כל ילד</b> בנפרד.<br>זה אותו כסף בשתי תצוגות, ולכן הן תמיד מסונכרנות: סך הארוניות של הילדים שווה תמיד לסך שתי השידות בכניסה.<br>✍️ <b>צעד 4</b>: רושמים את הסכום של כל ילד בכל קופה.'},
  {go:'trend',at:[2330,1560],t:'📈 <b>חדר המגמה</b><br>בטלוויזיה יש גרף של <b>ההון של המשפחה לאורך זמן</b>: רואים אם אנחנו מתקדמים ומה קרה בכל חודש. על השטיח רשום ההון הנוכחי וכמה הוא השתנה מהחודש הקודם. לחיצה על הטלוויזיה פותחת את הגרף המלא.'},
  {go:'trend',at:[2330,1560],t:'✍️ <b>צעד 5</b><br>פעם בחודש מעדכנים את הסכומים בכל החדרים. כל עדכון מוסיף נקודה לגרף, וכך רואים את ההתקדמות לאורך זמן.'},
+ {go:'flow',at:[1650,-450],t:'💸 <b>מתחם ההכנסות וההוצאות</b> (מאחורי הבית)<br>• <b>חדר מקורות ההכנסה</b>: קופסה לכל מקור, כמו משכורת או דירה מושכרת. לשם נכנס הכסף בתחילת החודש.<br>• <b>חדר פירוט ההוצאות</b>: חפץ לכל קטגוריה. לחיצה עליו מראה את הפירוט.<br>• <b>החצים</b>: מה שנשאר ממשיך לחדר הנזיל ולחדר הנעול. הפקדות לקופות 🔒 לא נעלמות, הן עוברות לחדר הנעול.<br>בשלט אפשר לעבור בין <b>ממוצע חודשי</b> לחודש מסוים.'},
  {go:'locked',at:[1600,880],t:'🗃️ <b>רהיטים ומגירות</b><br>• <b>שידה</b>: קבוצה של חשבונות מאותו סוג. על הגג שלה: השם, הסכום הכולל, וכמה עלה (▲ ירוק) או ירד (▼ אדום) מהחודש הקודם.<br>• <b>מגירה</b>: חשבון אחד. לחיצה פותחת אותה: סכום, שינוי והערות.<br>• <b>ארונית</b>: רהיט עם דלת, לחשבון בודד או לילד. לחיצה פותחת את הדלת.'},
  {go:'all',at:[1500,1880],t:'🧭 <b>איך מסתובבים בבית</b><br>• גרירה באצבע מזיזה את המבט<br>• צביטה מקרבת ומרחיקה<br>• סיבוב בשתי אצבעות מסובב את כל הבית<br>• הכפתורים בתחתית המסך קופצים ישר לכל חדר<br>• כפתור "חזור" של הטלפון חוזר צעד אחורה'},
  {go:'all',at:[1500,1880],t:'📄 <b>מאיפה מגיעים הנתונים?</b><br>יש שתי דרכים, ובוחרים אחת:<br>1️⃣ <b>להטמיע קובץ נתונים קיים</b>: גיליון Google שכבר יש לכם.<br>2️⃣ <b>לבנות את הנתונים כאן, בתוך האפליקציה</b>.'},
@@ -1233,7 +1435,7 @@ function walkerMake(){if(WALK||!R3)return WALK;const tx=new THREE.TextureLoader(
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,alphaTest:.15}));const W=GH*339/560;sp.scale.set(W*K,GH*K,1);sp.center.set(.5,0);
   const sh=new THREE.Mesh(new THREE.CircleGeometry(W*.42*K,24),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.18,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.scale.y=.55;sh.position.y=.04;
   const g=new THREE.Group();g.add(sh,sp);R3.scene.add(g);WALK={g,sp,W,u:1500,v:1880,path:[],t:0,cheer:false};return WALK}
-function walkTo(at,cheer){const w=walkerMake();if(!w)return;w.g.visible=true;w.cheer=!!cheer;w.path=gpath([w.u,w.v],at);dirty=true}
+function walkTo(at,cheer){const w=walkerMake();if(!w)return;w.g.visible=true;w.cheer=!!cheer;if((w.v<0)!==(at[1]<0)){w.u=at[0];w.v=at[1];w.path=[]}else w.path=at[1]<0?[at]:gpath([w.u,w.v],at);dirty=true}
 function walkerHide(){if(WALK){WALK.g.visible=false;WALK.path=[];dirty=true}}
 function walkStep(dt,now){const w=WALK;if(!w||!w.g.visible)return;let moving=false;
   if(w.path.length){const [tu,tv]=w.path[0],du=tu-w.u,dv=tv-w.v,d=Math.hypot(du,dv),st=650*dt;moving=true;
@@ -1255,7 +1457,7 @@ function renderDock(){
   if(!D.cur){$('dock').innerHTML='';return}
   if(GIDX<0&&!renderDock.tried){renderDock.tried=true;let seen=null;try{seen=localStorage.getItem('guide.v1')}catch(e){}if(!seen)setTimeout(()=>{if(GIDX<0&&$('welcome').hidden!==false)startGuide()},1200)}
   const c=calc(D.cur),L=D.history[D.history.length-1];
-  $('dock').innerHTML=[['all','מרכז הבית',c.total],['liquid','נזילים',c.liqTotal],['split','ייעוד הכספים',c.notOursT+c.oursT],['locked','נעולים',c.lockTotal],['kids','פינת ילדים',kidsTotal(D.cur)],['trend','מגמה',L?L.liquid:c.oursT]].map(([k,l,v])=>`<button class="chipb${k===lastWhere?' here':''}" type="button" data-go="${k}"><b>${esc(l)}</b><span class="n">${esc(short(v))}</span></button>`).join('');
+  $('dock').innerHTML=[['all','מרכז הבית',c.total],...(FV&&(FV.inc.length||FV.cats.length)?[['income','הכנסות',FV.incT],['expense','הוצאות',FV.expT]]:[]),['liquid','נזילים',c.liqTotal],['split','ייעוד הכספים',c.notOursT+c.oursT],['locked','נעולים',c.lockTotal],['kids','פינת ילדים',kidsTotal(D.cur)],['trend','מגמה',L?L.liquid:c.oursT]].map(([k,l,v])=>`<button class="chipb${k===lastWhere?' here':''}" type="button" data-go="${k}"><b>${esc(l)}</b><span class="n">${esc(short(v))}</span></button>`).join('');
   if(GDEMO)status('הדגמה · בית לדוגמה בזמן ההדרכה','warn');else status(MODE==='live'?'הנתונים שלך · '+D.cur.month:MODE==='local'?'מקומי · '+D.cur.month:'הדגמה · נתונים לדוגמה',MODE==='demo'?'warn':'ok');
 }
 $('addBtn').addEventListener('click',()=>{const m=$('addMenu');m.hidden=!m.hidden;$('addBtn').setAttribute('aria-expanded',String(!m.hidden))});
@@ -1329,13 +1531,14 @@ function listen(col){
     if(MODE==='demo')return;
     const wasFirst=first;first=false;clearTimeout(slow);
     applySnapshot(qs);
+    if(SFDOC&&+SFDOC.at>(FLOWDOC&&+FLOWDOC.sheetAt||0)){try{applyFlowRows(JSON.parse(SFDOC.exp||'[]'),JSON.parse(SFDOC.bal||'[]'),+SFDOC.at)}catch(_){}}
     if(SHEETDOC&&+SHEETDOC.at>SHEETAT&&applySheetDoc(SHEETDOC))return;
     if(!STATE.months.length){rebuildAll();showWelcome('empty');return}
     hideWelcome();rebuildAll();renderTodo();if(wasFirst)goRoom('all');
   };
   unsub=col.onSnapshot(qs=>onQs(qs),err=>{clearTimeout(slow);if(IS_BLOCKED)return;showWelcome('error','אין גישה לנתונים ('+(err&&err.code||'שגיאה')+'). נסו להתנתק ולהתחבר שוב.');if(user&&err&&err.code==='permission-denied')checkBlocked(user)});
 }
-function stopListening(){if(unsub)unsub();unsub=null;COL=null;pending.clear();CHANGES=[];SHEETAT=0;PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{},layout:{rug:{},obj:{},deco:{}}};todoOpen=false;renderTodo();STATE={months:[],history:[]};viewIdx=-1;closePanelUI();if(edOpen)closeEditorUI();NAV.length=0;rebuildAll()}
+function stopListening(){if(unsub)unsub();unsub=null;COL=null;FLOWDOC=null;SFDOC=null;pending.clear();CHANGES=[];SHEETAT=0;PREFS={zones:{},slots:{},lbox:{},lrow:{},ctype:{},lsolo:{},layout:{rug:{},obj:{},deco:{}}};todoOpen=false;renderTodo();STATE={months:[],history:[]};viewIdx=-1;closePanelUI();if(edOpen)closeEditorUI();NAV.length=0;rebuildAll()}
 async function signIn(){
   const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
   try{await firebase.auth().signInWithPopup(p)}
