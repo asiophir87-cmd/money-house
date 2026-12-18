@@ -557,7 +557,7 @@ function clearRoot(){
   const root=R3.root;root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&!Array.isArray(o.material)&&o.material.map){o.material.map.dispose();o.material.dispose()}else if(Array.isArray(o.material))o.material.forEach(m=>{if(m.map){m.map.dispose();m.dispose()}})});
   root.clear();CLICK=[];WALLS=[];LABELS=[];MOVERS=[];GHOSTS=[];CARD=null;$('labels').innerHTML='';
 }
-function label(html,cls,u,v,z,objId){const el=document.createElement('div');el.className='lbl';el.innerHTML=`<div class="${cls}"${objId?` data-obj="${esc(objId)}" role="button" tabindex="0"`:''}>${html}</div>`;$('labels').appendChild(el);LABELS.push({el,p:new THREE.Vector3(u*K,z*K,v*K),plate:(!!objId&&!/\bfsign\b/.test(cls))||/\bzone\b/.test(cls),wide:/\bfx\b/.test(cls),obj:objId||null,on:null});return el}
+function label(html,cls,u,v,z,objId){const el=document.createElement('div');el.className='lbl';el.innerHTML=`<div class="${cls}"${objId?` data-obj="${esc(objId)}" role="button" tabindex="0"`:''}>${html}</div>`;$('labels').appendChild(el);LABELS.push({el,p:new THREE.Vector3(u*K,z*K,v*K),plate:(!!objId&&!/\bfsign\b/.test(cls))||/\bzone\b/.test(cls),wide:/\bfx\b/.test(cls),fs:/\bfsign\b/.test(cls)&&!/ריק/.test(cls),obj:objId||null,on:null});return el}
 function plateHTML(o){const d=o.delta,dc=d==null?'':Math.abs(d)<1?'#8b7b6b':d>0?'var(--up)':'var(--down)',ds=d==null?'':Math.abs(d)<1?'ללא שינוי':(d>0?'▲ ':'▼ ')+fmt(Math.abs(d));return `<b>${esc(o.short)}</b><strong>${esc(fmt(o.total))}</strong>${ds?`<i style="color:${dc}">${esc(ds)}</i>`:''}`}
 
 function build3D(){
@@ -687,6 +687,16 @@ const FICON=[[/גמל|השתלמות|פנסי|השקע|חיסכון|חסכון/,
 const ficon=n=>{for(const [rx,m,e] of FICON)if(rx.test(n))return [m,e];return ['gift','🎁']};
 function giftBox(g,w,h,col,rc){bx(g,-w/2,-w/2,0,w,w,h-18,col,{edges:true});bx(g,-w/2-6,-w/2-6,h-22,w+12,w+12,22,mix(col,.12),{edges:true});
   bx(g,-w/2-7,-w*.07,0,w+14,w*.14,h+2,rc);bx(g,-w*.07,-w/2-7,0,w*.14,w+14,h+2,rc);ball(g,-w*.13,0,h+w*.07,w*.11,rc);ball(g,w*.13,0,h+w*.07,w*.11,rc)}
+// an open box full of coins: the lid stands open at the back, so the money inside is seen from the front
+function coinBox(g,w,h,col,rc,seed=1){const t=9,dk=mix(col,-.18),R=k=>{const x=Math.sin(seed*91.7+k*37.3)*43758.5;return x-Math.floor(x)};
+  bx(g,-w/2,-w/2,0,w,w,t,dk);bx(g,-w/2,w/2-t,0,w,t,h,col,{edges:true});bx(g,-w/2,-w/2,0,w,t,h,col,{edges:true});bx(g,-w/2,-w/2+t,0,t,w-2*t,h,col,{edges:true});bx(g,w/2-t,-w/2+t,0,t,w-2*t,h,col,{edges:true});
+  bx(g,-w*.08,w/2-1,0,w*.16,3,h,rc);bx(g,-w/2-1,-w*.08,0,3,w*.16,h,rc);bx(g,w/2-2,-w*.08,0,3,w*.16,h,rc);
+  const lv=h*.82;bx(g,-w/2+t,-w/2+t,0,w-2*t,w-2*t,lv,'#d9a72c',{cast:false});
+  const cr=Math.max(13,w*.085),n=Math.round(w*w/(cr*cr*4.2));
+  for(let i=0;i<n;i++){const x=(R(i)-.5)*(w-2*t-2*cr),y=(R(i+50)-.5)*(w-2*t-2*cr);const c=cyl(g,x,y,lv+R(i+99)*14,cr,5,R(i+7)<.5?'#f6d55c':'#efc23f',{seg:18});c.rotation.set((R(i+3)-.5)*.5,0,(R(i+5)-.5)*.5)}
+  for(let i=0;i<3;i++){const c=cyl(g,(R(i+200)-.5)*w*.5,(R(i+300)-.3)*w*.35,0,cr,5,'#f6d55c',{seg:18});c.rotation.x=Math.PI/2-.25;c.position.y=(lv+cr*.7)*K}
+  const lid=new THREE.Group();lid.position.set(0,h*K,-w/2*K);g.add(lid);bx(lid,-w/2-5,0,0,w+10,w+6,16,mix(col,.12),{edges:true});bx(lid,-w*.08,-1,-1,w*.16,w+8,18,rc);lid.rotation.x=-1.95;
+  for(let i=0;i<4;i++){const c=cyl(g,w/2+cr*1.6,(i-1.5)*cr*.4,i*6,cr,5,'#f6d55c',{seg:18});void c}}
 function wheel(g,u,v,r,col='#2a2a2e'){const w=cyl(g,u,v,0,r,14,col,{seg:16});w.rotation.x=Math.PI/2;w.position.y=r*K;return w}
 function fmodel(g,kind,col){
   if(kind==='car'){bx(g,-115,-60,22,230,120,60,'#d9433b',{edges:true});bx(g,-65,-52,82,115,104,46,'#a9d6ec',{edges:true});bx(g,-69,-56,126,123,112,10,'#c83a33');for(const [a,b] of [[-72,-62],[72,-62],[-72,62],[72,62]])wheel(g,a,b,24);return 140}
@@ -723,7 +733,7 @@ function buildFlow3D(R){
   if(V){const ins=V.inc,mx=Math.max(1,...ins.map(x=>x.v)),n=ins.length,cols=n<=1?1:2,rows=Math.max(1,Math.ceil(n/cols));
     ins.forEach((x,i)=>{const cu=80+(i%cols+.5)*840/cols,cv=-1890+(Math.floor(i/cols)+.5)*880/rows,col=COLS[(i+2)%COLS.length];
       const w=Math.min(250,840/cols-80,880/rows-70,110+130*Math.sqrt(Math.max(0,x.v)/mx)),h=w*.85;const id='fi:'+i;
-      const g=new THREE.Group();g.position.set(cu*K,0,cv*K);g.userData.obj=id;R.add(g);giftBox(g,w,h,col,'#fff6dc');
+      const g=new THREE.Group();g.position.set(cu*K,0,cv*K);g.userData.obj=id;R.add(g);coinBox(g,w,h*.8,col,'#fff6dc',i+1);
       fobj(id,'finc',x.name,x.v,col,{i});label(`<b>💰 ${esc(x.name)}</b><strong>${esc(fmt(x.v))}</strong>${x.est?'<i>צפי (אין סכום בפועל)</i>':''}`,'plate fx',cu,cv,h+40,id)});
     const cs=V.cats.filter(c=>c.t||c.c.man),cm=Math.max(1,...cs.map(c=>c.t)),N=cs.length,rws=N<=4?1:N<=8?2:N<=12?3:Math.ceil(N/5),cls=Math.max(1,Math.ceil(N/rws));
     cs.forEach((c,i)=>{const cu=1080+(i%cls+.5)*1840/cls,cv=-1890+(Math.floor(i/cls)+.5)*880/rws,col=COLS[i%COLS.length],[kind,emo]=ficon(c.name);
@@ -734,7 +744,7 @@ function buildFlow3D(R){
       fobj(id,'fcat',emo+' '+c.name,c.t,col,{ci:c.ci});label(`<b>${emo} ${esc(c.name)}</b><strong>${esc(fmt(c.t))}</strong><i>${pct}% מההוצאות${lk?' · 🔒 חיסכון':''}</i>`,'plate fx'+(lk?' lockp':''),cu,cv,top+30,id)})}
   fobj('ff','fflow','לאן הולך הכסף שלנו',V?V.left:0,'#e0b53a',{});
   // the signs along the way
-  if(empty)label('💸 עוד אין כאן הכנסות והוצאות<small>לחיצה כאן להסבר ולהוספה</small>','sign fsign',1500,-300,330,'ff');
+  if(empty)label(SHEETAT?'💸 צריך לעדכן את קוד הסנכרון<small>לחיצה כאן להסבר</small>':'💸 עוד אין כאן הכנסות והוצאות<small>לחיצה כאן להסבר ולהוספה</small>','sign fsign',1500,-300,330,'ff');
   else{const a=V.act;
     label(`💰 נכנס ${esc(fmt(V.incT))}`,'sign flw in',-420,-1275,140);
     label(`נשאר ${esc(fmt(V.left))}${V.depT?`<small>מזה ${esc(fmt(V.depT))} הפקדות לחיסכון</small>`:''}`,'sign flw left',1650,-640,150);
@@ -751,7 +761,7 @@ function flowStep(dir){const V=FV;if(!V)return;const list=['avg',...V.ms.filter(
 function fbars(vals,col){const mx=Math.max(1,...vals.map(x=>x[1]||0));return `<div class="fbars" style="--c:${col}">${vals.map(([s,a])=>`<div title="${esc(labelOf(s)+': '+fmt(a||0))}"><small class="n">${a?esc(short(a)):''}</small><i style="height:${Math.round((a||0)/mx*100)}%"></i><span>${esc(HM[s%12].slice(0,3))}</span></div>`).join('')}</div>`}
 const fwin=V=>{const e=V.mode==='avg'?V.L:V.mode;return e==null?[]:Array.from({length:12},(_,i)=>e-11+i)};
 function flowPanel(o){const V=FV;
-  if(!V||(!V.inc.length&&!V.cats.length))return `<div class="box">כאן רואים איך הכסף זורם בכל חודש: כמה <b>נכנס</b> (חדר מקורות ההכנסה), כמה <b>יוצא לתשלומים</b> (חדר פירוט ההוצאות), ומה <b>נשאר</b> ועובר לחדר הנזיל ולחדר הנעול.\n\nאפשר להזין את ההכנסות וההוצאות בעריכה, או לסנכרן אותן מהגיליון: הלשוניות "פירוט הוצאות" ו"מאזן כספים".</div>${canEdit()?'<button class="tbtn main" type="button" data-fe="1">הוספת הכנסות והוצאות</button>':''}`;
+  if(!V||(!V.inc.length&&!V.cats.length))return (SHEETAT?`<div class="box"><b>הסנכרון מהגיליון פעיל, אבל הקוד שלו ישן ולא שולח את ההכנסות וההוצאות.</b>\nכדי לעדכן:\n1. לוחצים כאן על "העתקת הקוד".\n2. פותחים את Apps Script, מוחקים את הקוד הישן ומדביקים את החדש.\n3. שומרים, בוחרים למעלה את הפונקציה setup ולוחצים "הפעלה".\nתוך דקה הקופסאות והחפצים יופיעו במתחם.</div><div class="mbar"><button class="sbtn" type="button" data-copy="script">העתקת הקוד</button></div><div class="msg" id="copyMsg"></div>`:'')+`<div class="box">כאן רואים איך הכסף זורם בכל חודש: כמה <b>נכנס</b> (חדר מקורות ההכנסה), כמה <b>יוצא לתשלומים</b> (חדר פירוט ההוצאות), ומה <b>נשאר</b> ועובר לחדר הנזיל ולחדר הנעול.\n\nאפשר להזין את ההכנסות וההוצאות בעריכה, או לסנכרן אותן מהגיליון: הלשוניות "פירוט הוצאות" ו"מאזן כספים".</div>${canEdit()?'<button class="tbtn main" type="button" data-fe="1">הוספת הכנסות והוצאות</button>':''}`;
   const W=fwin(V),mlab=V.mode==='avg'?'בממוצע חודשי (12 החודשים האחרונים)':'ב'+V.label;
   if(o.kind==='finc'){const x=V.inc[o.i];if(!x)return '';const ms=Object.keys(x.x.m).filter(k=>x.x.m[k]!=null&&x.x.m[k]!=='').map(Number).sort((a,b)=>b-a);
     return `<div class="box"><div class="coins">${'<i></i>'.repeat(10)}</div>${esc(x.name)} מכניס ${mlab}: <b class="n">${esc(fmt(x.v))}</b>${x.est?'\n(זה הסכום הצפוי. אפשר לרשום סכום בפועל לחודש הזה בעריכה)':''}\nצפי חודשי: <span class="n">${esc(fmt(+x.x.exp||0))}</span> · <span class="n">${V.incT?Math.round(x.v/V.incT*100):0}%</span> מכל ההכנסות</div>${ms.length?`<div class="box" style="white-space:normal"><table><tr><th>חודש</th><th class="r">בפועל</th></tr>${ms.map(s=>`<tr><td>${esc(labelOf(s))}</td><td class="r"><span class="n">${esc(fmt(+x.x.m[s]))}</span></td></tr>`).join('')}</table></div>`:''}`}
@@ -917,7 +927,7 @@ function loop(now){
   // labels
   const W=renderer.domElement.clientWidth,H=renderer.domElement.clientHeight;const far=camera.position.distanceTo(controls.target);const v=new THREE.Vector3();
   for(const L of LABELS){v.copy(L.p);const dist=camera.position.distanceTo(L.p);v.project(camera);
-    const show=v.z<1&&v.x>-1.2&&v.x<1.2&&v.y>-1.3&&v.y<1.3&&(!L.plate||dist<(L.wide?(R3.camera.aspect<.8?150:90):R3.camera.aspect<.8?46:34)||far<30)&&!(CARD&&L.obj===CARD.id);
+    const show=v.z<1&&v.x>-1.2&&v.x<1.2&&v.y>-1.3&&v.y<1.3&&(!L.plate||dist<(L.wide?(R3.camera.aspect<.8?150:90):R3.camera.aspect<.8?46:34)||far<30)&&!(CARD&&L.obj===CARD.id)&&!(L.fs&&far<45);
     if(show!==L.on){L.on=show;L.el.style.display=show?'':'none'}
     if(!show)continue;const s=L.wide?Math.max(.6,Math.min(.95,24/dist)):Math.max(L.plate?.45:.6,Math.min(L.plate?.95:.9,(L.plate?15:26)/dist));
     L.el.style.transform=`translate(${((v.x+1)/2*W).toFixed(1)}px,${((1-v.y)/2*H).toFixed(1)}px) translate(-50%,-100%) scale(${s.toFixed(3)})`;L.el.style.zIndex=String(Math.round(10000-dist*50))}
