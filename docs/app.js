@@ -656,7 +656,7 @@ function mergeFlow(nf,old){if(!old)return nf;const ok=x=>key(x.name);
   for(const c of nf.cats){const oc=old.cats.find(x=>ok(x)===ok(c));if(!oc)continue;for(const s of c.subs){const os=oc.subs.find(x=>ok(x)===ok(s));if(os&&os.lock!=null)s.lock=os.lock;if(os&&os.u)s.u={...os.u}}for(const os of oc.subs)if(os.man&&!c.subs.some(x=>ok(x)===ok(os)))c.subs.push(os)}
   for(const oc of old.cats)if(oc.man&&!nf.cats.some(x=>ok(x)===ok(oc)))nf.cats.push(oc);
   for(const i of nf.income){const oi=old.income.find(x=>ok(x)===ok(i));if(oi&&oi.m)i.m={...oi.m};if(oi&&oi.u)i.u={...oi.u}}
-  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;
+  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;
   for(const oi of old.income)if(oi.man&&!nf.income.some(x=>ok(x)===ok(oi)))nf.income.push(oi);
   return nf}
 function applyFlowRows(expRows,balRows,at){const nf=flowFromSheet(expRows,balRows);if(!nf)return null;normFlow(nf);mergeFlow(nf,FLOWDOC);nf.sheetAt=at;FLOWDOC=nf;saveFlow();return nf}
@@ -841,14 +841,14 @@ const XFERRX=/העברה בין חשבונות|העברה לחשבון שלי|פ
 // a sheet: find the header row (a date, a description and an amount), then read the rows under it. A new header row further down starts another table
 function upSheet(rows,fname){const out=[];let C=null,card=false;
   const hdr=r=>{const H=(r||[]).map(x=>String(x??'').replace(/\s+/g,' ').trim());const f=(rx,no)=>H.findIndex((h,i)=>h&&h.length<40&&rx.test(h)&&!(no&&no.includes(i)));
-    const ds=f(/שם בית ה?עסק|בית ה?עסק|שם ה?עסק|תיאור|תאור|פירוט|הפעולה|סוג פעולה|פרטים|description/i);const dt=f(/תאריך חיוב|מועד חיוב/)>=0?f(/תאריך חיוב|מועד חיוב/):f(/תאריך|date/i);
+    const ds=f(/שם בית ה?עסק|בית ה?עסק|שם ה?עסק|תיאור|תאור|פירוט|הפעולה|סוג פעולה|פרטים|description/i);const dc=f(/תאריך ה?חיוב|מועד ה?חיוב/),dx=f(/תאריך ה?עסקה|תאריך ה?רכישה|תאריך ביצוע/),dg=f(/תאריך|date/i,[dc]),dt=dx>=0?dx:dg>=0?dg:dc;
     const chg=f(/סכום ה?חיוב|לחיוב|חיוב בש|סכום בש"?ח/),db=f(/^חובה|חובה$|^בחובה/),cr=f(/זכות/),am=chg>=0?chg:f(/סכום|amount/i,[db,cr]);
-    if(ds<0||dt<0||(am<0&&db<0&&cr<0))return null;return {ds,dt,am,db,cr,cat:f(/ענף|קטגוריה|category/i),card:chg>=0||/בית ה?עסק/.test(H[ds])}};
+    if(ds<0||dt<0||(am<0&&db<0&&cr<0))return null;return {ds,dt,dc:dc!==dt?dc:-1,am,db,cr,cat:f(/ענף|קטגוריה|category/i),card:chg>=0||/בית ה?עסק/.test(H[ds])}};
   for(const r of rows){const h=hdr(r);if(h){C=h;card=h.card;continue}if(!C||!r)continue;
-    const d=upDate(r[C.dt]),desc=String(r[C.ds]??'').replace(/\s+/g,' ').trim(),seq=upSeq(d);if(seq==null||!desc||/סה"?כ|סך הכל|total/i.test(desc))continue;
+    const d=upDate(r[C.dt]),dC=C.dc>=0?upDate(r[C.dc]):null,desc=String(r[C.ds]??'').replace(/\s+/g,' ').trim(),seq=upSeq(d);if(seq==null||!desc||/סה"?כ|סך הכל|total/i.test(desc))continue;
     let amt=null,dir='out';if(C.db>=0||C.cr>=0){const a=upNum(r[C.db]),b=upNum(r[C.cr]);if(a)amt=Math.abs(a);else if(b){amt=Math.abs(b);dir='in'}}
     if(amt==null&&C.am>=0){const a=upNum(r[C.am]);if(a==null||!a)continue;if(card)amt=a;else{amt=Math.abs(a);dir=a<0?'out':'in'}}
-    if(!amt)continue;out.push({seq,date:`${d.d}/${d.m}/${d.y}`,desc,amt:Math.round(amt*100)/100,dir,hint:C.cat>=0?String(r[C.cat]??'').trim():'',card})}
+    if(!amt)continue;out.push({seq,seqT:seq,seqC:dC?upSeq(dC):null,date:`${d.d}/${d.m}/${d.y}`,desc,amt:Math.round(amt*100)/100,dir,hint:C.cat>=0?String(r[C.cat]??'').trim():'',card})}
   const isCard=out.length&&out.filter(x=>x.card).length>out.length/2;
   return {kind:isCard?'credit':'bank',items:out.map(({card,...x})=>({...x,type:isCard?(x.amt<0?'refund':'expense'):null})),balances:[]}}
 async function upLocal(file){const XL=await loadXLSX();const buf=new Uint8Array(await file.arrayBuffer());let wb;
@@ -864,15 +864,18 @@ function fileB64(file){return new Promise((ok,no)=>{const fr=new FileReader();fr
 async function imgB64(file){const url=URL.createObjectURL(file);try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
   const s=Math.min(1,2000/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.86).split(',')[1]}finally{URL.revokeObjectURL(url)}}
 const AIERR={auth:'לא הצלחנו לאמת את החשבון שלך. נסו להתנתק ולהתחבר שוב.',blocked:'החשבון חסום.',limit:'הגעת למספר הקבצים המקסימלי החודש. אפשר להמשיך בחודש הבא.',glimit:'הגענו למכסה החודשית של כל המשתמשים. פנו למנהל האפליקציה.',nokey:'מנהל האפליקציה עוד לא סיים להגדיר את הבינה המלאכותית.',big:'הקובץ גדול מדי.',long:'הקובץ ארוך מדי לקריאה אחת. נסו לפצל אותו לכמה קבצים קטנים.',refused:'הבינה המלאכותית לא הסכימה לקרוא את הקובץ.',read:'לא הצלחנו לקרוא את הקובץ. אם הוא מוגן בסיסמה, פתחו אותו ושמרו עותק בלי סיסמה.',api:'שירות הבינה המלאכותית לא ענה כרגע. נסו שוב בעוד כמה דקות.'};
-async function upAI(file){const cfg=await aiCfg();if(!cfg)throw new Error(FB&&MODE==='live'?'קריאת PDF ותמונות עוד לא הופעלה על ידי מנהל האפליקציה. בינתיים אפשר להעלות קובצי אקסל או CSV (מורידים אותם מאתר הבנק או חברת האשראי).':'קריאת PDF ותמונות עובדת רק כשמחוברים עם חשבון Google.');
-  const isImg=/^image\//.test(file.type),data=isImg?await imgB64(file):await fileB64(file);const F=flowData()||{income:[],cats:[]};
-  const body=JSON.stringify({t:await firebase.auth().currentUser.getIdToken(),name:file.name,mime:isImg?'image/jpeg':'application/pdf',data,cats:F.cats.map(c=>({n:c.name,s:c.subs.map(s=>s.name)})),inc:F.income.map(i=>i.name)});
+const aiOff=()=>FB&&MODE==='live'?'קריאת PDF ותמונות עוד לא הופעלה על ידי מנהל האפליקציה. בינתיים אפשר להעלות קובצי אקסל או CSV (מורידים אותם מאתר הבנק או חברת האשראי).':'קריאת PDF ותמונות עובדת רק כשמחוברים עם חשבון Google.';
+async function upAI(file){const isImg=/^image\//.test(file.type);if(!await aiCfg())throw new Error(aiOff());return aiSend({name:file.name,mime:isImg?'image/jpeg':'application/pdf',data:isImg?await imgB64(file):await fileB64(file)})}
+// one document to the AI server: a PDF, a picture, or the text of an email
+async function aiSend(req){const cfg=await aiCfg();if(!cfg)throw new Error(aiOff());const F=flowData()||{income:[],cats:[]};
+  const body=JSON.stringify({t:await firebase.auth().currentUser.getIdToken(),...req,cats:F.cats.map(c=>({n:c.name,s:c.subs.map(s=>s.name)})),inc:F.income.map(i=>i.name)});
   let j;try{const r=await fetch(cfg.url,{method:'POST',body});j=await r.json()}catch(_){throw new Error('אין חיבור לשרת הבינה המלאכותית. בדקו את החיבור לאינטרנט ונסו שוב.')}
   if(!j||!j.ok)throw new Error(AIERR[j&&j.err]||'קריאת הקובץ נכשלה.');UP&&(UP.quota={used:j.used,limit:j.limit});
-  const d=j.data||{};const items=(d.items||[]).map(x=>{const dd=upDate(x.date);return {seq:upSeq(dd),date:dd?`${dd.d}/${dd.m}/${dd.y}`:String(x.date||''),desc:String(x.desc||'').trim(),amt:Math.round((+x.amount||0)*100)/100,dir:x.dir==='in'?'in':'out',type:x.type||null,aiCat:x.cat||'',aiSub:x.sub||''}}).filter(x=>x.seq!=null&&x.amt&&x.desc);
+  const d=j.data||{};const items=(d.items||[]).map(x=>{const dd=upDate(x.date),dc=x.cdate?upDate(x.cdate):null,sT=upSeq(dd),sC=dc?upSeq(dc):null;return {seq:sT??sC,seqT:sT,seqC:sC,date:dd?`${dd.d}/${dd.m}/${dd.y}`:String(x.date||''),desc:String(x.desc||'').trim(),amt:Math.round((+x.amount||0)*100)/100,dir:x.dir==='in'?'in':'out',type:x.type||null,aiCat:x.cat||'',aiSub:x.sub||''}}).filter(x=>x.seq!=null&&x.amt&&x.desc);
   if(d.kind==='payslip'){const pen=items.filter(x=>x.type==='pension'),sal=items.find(x=>x.type==='salary');const t=sum(pen.map(x=>x.amt));
-    if(sal&&t)items.push({seq:sal.seq,date:sal.date,desc:'הפרשות לפנסיה ולגמל מהמשכורת',amt:t,dir:'in',type:'salgross'})}
-  return {kind:d.kind||'other',items,balances:(d.balances||[]).filter(b=>+b.amount>0).map(b=>({name:String(b.name||'').trim(),company:String(b.company||'').trim(),product:b.product||'other',amt:Math.round(+b.amount),date:b.date||''}))}}
+    if(sal&&t)items.push({seq:sal.seq,seqT:sal.seqT,seqC:sal.seqC,date:sal.date,desc:'הפרשות לפנסיה ולגמל מהמשכורת',amt:t,dir:'in',type:'salgross'})}
+  const iv=d.invoice,inv=d.kind==='invoice'&&iv&&+iv.amount>0?{sup:String(iv.supplier||'').trim(),no:String(iv.consumer||'').replace(/[^\dA-Za-z-]/g,''),addr:String(iv.address||'').trim(),amt:Math.round(+iv.amount*100)/100,date:String(iv.date||''),period:String(iv.period||'').trim()}:null;
+  return {kind:d.kind||'other',items:inv?[]:items,invoice:inv,balances:(d.balances||[]).filter(b=>+b.amount>0).map(b=>({name:String(b.name||'').trim(),company:String(b.company||'').trim(),product:b.product||'other',amt:Math.round(+b.amount),date:b.date||''}))}}
 // classification: what the user approved before comes first, then the kind of row, then the names of businesses
 const UPG=[
   [/חברת החשמל|הוט אנרג|אנרג'י|electra power|סלקום אנרג|פרטנר אנרג|(^|\s)חשמל(\s|$)|electric/i,/קבוע|חשמל|דיור|בית/,'הוצאות קבועות','חשמל',/חשמל/],
@@ -907,7 +910,7 @@ const TAXRX=/מס הכנסה|רשות המסים|ביטוח לאומי|מע"?מ|
 const fcFind=(F,rx)=>F.cats.find(c=>rx.test(c.name));
 const enc=(c,s)=>'e:'+c+'|'+s;
 function expDest(F,catRx,nc,ns,srx,desc){const c=fcFind(F,catRx);if(!c)return enc(nc,ns);const w=mkOf(desc||'').split(' ')[0];const s=(w&&w.length>2&&c.subs.find(x=>x.name.includes(w)))||c.subs.find(x=>srx.test(x.name));return enc(c.name,s?s.name:ns)}
-function upSuggest(it,F,kind){const k=mkOf(it.desc);if(F.learn&&F.learn[k])return {d:F.learn[k],how:'learn'};
+function upBase(it,F,kind){const k=mkOf(it.desc);if(F.learn&&F.learn[k])return {d:F.learn[k],how:'learn'};
   const t=it.type,d=it.desc,h=it.hint||'';
   if(t==='card_bill'||(kind==='bank'&&it.dir==='out'&&CARDRX.test(d)))return {d:'s',how:'card'};
   if(t==='transfer'||XFERRX.test(d))return {d:'s',how:'xfer'};
@@ -922,6 +925,66 @@ function upSuggest(it,F,kind){const k=mkOf(it.desc);if(F.learn&&F.learn[k])retur
   if(h)for(const [hr,nm] of HINTS)if(hr.test(h)){const g=UPG.find(x=>x[3]===nm);if(g)return {d:expDest(F,g[1],g[2],g[3],g[4],d),how:'hint'}}
   if(h){const c=F.cats.find(x=>key(x.name)&&(key(h).includes(key(x.name))||key(x.name).includes(key(h))));if(c)return {d:enc(c.name,c.subs[0]?c.subs[0].name:h),how:'guess'}}
   return {d:enc((fcFind(F,/שונות|כללי/)||{}).name||'שונות',h||'שונות'),how:'guess'}}
+// the user's own rules (pasted text): business name -> row, and rules by amount. Kept only in the user's private data
+const rnorm=s=>String(s||'').toLowerCase().replace(/[^\u05d0-\u05eaa-z0-9]/g,'');
+function parseRules(txt){const L=String(txt||'').replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'').split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
+  const cond=[],list={};let cur=null,nl=0;const num=x=>+String(x).replace(/,/g,'');
+  const addL=(n,t)=>{const k=rnorm(n);if(k.length>=2&&!list[k]){list[k]={t};nl++}};
+  for(const l of L){if(/^כללים מותנים|^רשימת הברזל/.test(l)){cur=null;continue}if(/^\(?הערה/.test(l))continue;
+    const ar=l.split(/\s*(?:⬅️|⬅|←|<-)\s*/);
+    if(ar.length>1){const lhs=ar[0].trim(),t=ar.slice(1).join(' ').trim();if(!t)continue;
+      if(/:\s*$/.test(lhs)||!cur){addL(lhs.replace(/:\s*$/,''),t);continue}
+      const lt=lhs.match(/מתחת ל-?\s*(\d[\d,]*(?:\.\d+)?)/),ge=lhs.match(/(\d[\d,]*(?:\.\d+)?)\s*₪?\s*ומעלה|מעל\s*(\d[\d,]*(?:\.\d+)?)/);
+      if(lt)cur.lt={v:num(lt[1]),t};else if(ge)cur.ge={v:num(ge[1]||ge[2]),t};else if(/סכום אחר|כל סכום/.test(lhs))cur.other={t};
+      else{const v=(lhs.replace(/\([^)]*\)/g,' ').match(/\d[\d,]*(?:\.\d+)?/g)||[]).map(num).filter(x=>x>0);const v2=(lhs.match(/\(([^)]*)\)/)||['',''])[1].match(/\d[\d,]*\.\d+/g)||[];v.push(...v2.map(num));if(v.length)cur.amts.push({v,t})}
+      continue}
+    const m=l.match(/^(.+?):\s*(.*)$/);if(!m)continue;
+    if(!m[2]){const names=m[1].replace(/\([^)]*\)/g,' ').split(/\s+\/\s+/).map(x=>x.trim()).filter(x=>rnorm(x).length>=2);if(names.length){cur={names,amts:[]};cond.push(cur)}continue}
+    cur=null;const t=m[1].trim();for(const n of m[2].split(/\s*;\s*/))addL(n.replace(/\s*\((מופיע|כפי)[^)]*\)\s*$/,''),t)}
+  const C=cond.filter(c=>c.amts.length||c.lt||c.ge||c.other);
+  return {cond:C,list,n:nl+C.length,nl,nc:C.length}}
+function ruleHit(F,it){const R=F.rules;if(!R)return null;const d=rnorm(it.desc);if(d.length<2)return null;
+  const len=x=>{if(!x)return 0;if(d===x)return 1e3;if(x.length>=4&&d.startsWith(x))return x.length;if(d.length>=6&&x.startsWith(d))return d.length;return 0};
+  let cb=null,cl=0;for(const c of R.cond||[])for(const n of c.names){const l=len(rnorm(n));if(l>cl){cl=l;cb=c}}
+  if(cb){const a=Math.abs(it.amt);let x=(cb.amts||[]).find(x=>x.v.some(v=>Math.abs(v-a)<.006))||null;
+    if(!x&&cb.lt&&a<cb.lt.v)x=cb.lt;if(!x&&cb.ge&&a>=cb.ge.v)x=cb.ge;if(!x&&cb.other)x=typeof cb.other==='string'?{t:cb.other}:cb.other;if(x)return {t:x.t,d:x.d,slot:x,cond:true}}
+  const L=R.list||{};let bk='',bl=0;for(const k in L){const l=len(k);if(l>bl){bl=l;bk=k}}return bk?{...L[bk],rk:bk}:null}
+const rStrip=t=>String(t).replace(/\s*\([^)]*\)\s*$/,'').trim()||String(t).trim();
+// a rule's target is the name of a row. The names often differ a little from the rows in the house ("דלק" and "דלק + שמן"),
+// so the row whose words fit best is chosen; a name that fits nothing becomes a new row, in the category that fits it
+const RSTOP=new Set(['הוצאות','קבועות','תשלומים','על','של','את','עם','רחוב','בע','בעמ','נוספים','שונות','ltd','inc','us','il','com','www']);
+const rtok=s=>String(s||'').toLowerCase().replace(/[^\u05d0-\u05eaa-z0-9]+/g,' ').split(' ').filter(w=>(w.length>=2||/^\d+$/.test(w))&&!RSTOP.has(w));
+const teq=(a,b)=>a===b||(a.length>3&&/^[הובלמש]/.test(a)&&a.slice(1)===b)||(b.length>3&&/^[הובלמש]/.test(b)&&b.slice(1)===a)||(a.length>=4&&b.length>=4&&(a.startsWith(b)||b.startsWith(a)));
+const nNum=(L,hit)=>L.filter((w,i)=>!hit.has(i)&&!/^\d+$/.test(w)).length;
+function rowGuess(F,t,desc){const T=rtok(t),D=rtok(desc).slice(0,4),cp=T.filter(w=>!/^\d+$/.test(w)).length>1?1.5:.5;let best=null,bs=.99;
+  for(const c of F.cats){const CT=rtok(c.name);for(const s of c.subs){const ST=rtok(s.name);let pos=0,um=0;const hitS=new Set(),hitC=new Set();
+    for(const w of T){const i=ST.findIndex(x=>teq(w,x));if(i>=0){pos+=2;hitS.add(i);continue}const j=CT.findIndex(x=>teq(w,x));if(j>=0){pos+=1;hitC.add(j);continue}if(!/^\d+$/.test(w))um++}
+    if(pos<2)continue;
+    for(const w of D){const i=ST.findIndex(x=>teq(w,x));if(i>=0&&!hitS.has(i)){pos+=1.5;hitS.add(i)}const j=CT.findIndex(x=>teq(w,x));if(j>=0)hitC.add(j)}
+    const sc=pos-cp*nNum(CT,hitC)-.5*nNum(ST,hitS)-.5*um;if(sc>bs){bs=sc;best=enc(c.name,s.name)}}}
+  return best}
+function rowDest(F,t,desc){const t2=rStrip(t);
+  for(const n of [t,t2]){const k=key(n);for(const c of F.cats){const s=c.subs.find(x=>key(x.name)===k);if(s)return enc(c.name,s.name)}}
+  for(const n of [t,t2]){const c=F.cats.find(x=>key(x.name)===key(n));if(c){const s=c.subs.find(x=>key(x.name)===key(n))||(c.subs.length===1?c.subs[0]:null);return enc(c.name,s?s.name:t2)}}
+  const g=rowGuess(F,t2,desc);if(g)return g;
+  for(const z of [t2,desc||''])for(const [rx,crx,nc] of UPG)if(rx.test(z)){const c=fcFind(F,crx);return enc(c?c.name:nc,t2)}
+  return enc((fcFind(F,/שונות|כללי/)||{}).name||'שונות',t2)}
+function rulesMissing(F){const R=F.rules;if(!R)return [];const T=new Set();for(const c of R.cond||[]){for(const a of c.amts)T.add(a.t);c.lt&&T.add(c.lt.t);c.ge&&T.add(c.ge.t);c.other&&T.add(c.other.t||c.other)}for(const k in R.list||{})R.list[k].t&&T.add(R.list[k].t);
+  return [...T].filter(t=>!/^(להתעלם|לבירור)/.test(t)&&!upExists(F,rowDest(F,t,''))).map(rStrip)}
+function upSuggest(it,F,kind){const rh=it.type==='salgross'?null:ruleHit(F,it);
+  if(rh){if(rh.d)return {d:rh.d,how:'rules',rk:rh.rk,slot:rh.slot,split:true};const t=rh.t;
+    if(/^להתעלם/.test(t))return {d:'s',how:'ignore',rk:rh.rk,slot:rh.slot,split:true};
+    if(/^לבירור/.test(t)){const b=upBase(it,F,kind);return {...b,how:'check',note:t,rk:rh.rk,slot:rh.slot,split:true}}
+    return {d:rowDest(F,t,it.desc),how:'rules',rk:rh.rk,slot:rh.slot,split:true}}
+  return upBase(it,F,kind)}
+// bills (electricity, gas, water, city tax): the consumer number on the bill says which property it is for
+const FAMS=[['elec',/חשמל|electric|אנרג/i],['gas',/גז(?![א-ת])|gas/i],['water',/(^|\s)מי(\s|-)|מים|תאגיד|water/i],['city',/עירי|ארנונה|מועצה|municipal/i]];
+const famOf=s=>{for(const [f,rx] of FAMS)if(rx.test(s||''))return f;return ''};
+const dayOf=s=>{const d=upDate(s);return d?Date.UTC(+d.y,+d.m-1,+d.d)/864e5:null};
+const invSave=(v,F)=>{const m=invMap(v,F);if(m)return m;return v.hit&&/^(rules|learn)$/.test(v.hit.how)&&v.hit.sd.startsWith('e:')?v.hit.sd:''};
+function invMap(v,F){if(v.map)return v.map;const p=v.no&&(F.props||[]).find(x=>x.fam===v.fam&&x.no===v.no);return p?p.row:''}
+function invHit(it){if(!UP||it.dir!=='out')return null;const f=famOf(it.desc);if(!f)return null;const a=Math.abs(it.amt),di=dayOf(it.date);
+  return UP.invs.find(v=>v.fam===f&&Math.abs(v.amt-a)<.011&&(di==null||v.day==null||Math.abs(di-v.day)<=50))||null}
 const gsum=g=>Math.round(sum(g.items.map(x=>x.v))*(g.dest.startsWith('i:')?-100:100))/100;
 const destLabel=d=>d==='s'?'🚫 לא להכניס':d.startsWith('i:')?'💰 '+d.slice(2):'🧾 '+d.slice(2).replace('|',' › ');
 // pension report balances go to the locked room of the month that is open in the house
@@ -932,21 +995,32 @@ function balSuggest(b){const m=B();if(!m)return 's';const prx=PRODRX[b.product]|
   if(bs>=2)return best;const ci=m.holdings.findIndex(c=>!isLiq(c)&&prx.test(c.cat));return ci>=0?'n:'+ci:'nc'}
 function balName(b){return [PRODN[b.product]||'',b.company].filter(Boolean).join(' ')||b.name||'חיסכון'}
 // the dialog
+const UPMON='upload.month';const upMode=()=>{try{return localStorage.getItem(UPMON)==='chg'?'chg':'tx'}catch(_){return 'tx'}};
+// the month of a card purchase: the day of the purchase. Installments and purchases charged much later go by the charge date
+function pickSeq(it){const t=it.seqT,c=it.seqC;if(c==null||t==null)return t??c??it.seq;if(upMode()==='chg')return c;return c-t>1?c:t}
 function openUpload(){if(!canEdit()){toast(B()?'אי אפשר לערוך כרגע':'צריך קודם נתונים בבית');return}closeAddUI();
-  UP={files:[],groups:[],bals:[],busy:0,hashes:[],quota:null,mode:'rep'};const el=document.createElement('div');el.id='addDlg';el.className='addwrap';
+  UP={files:[],raw:[],invs:[],over:{},groups:[],bals:[],busy:0,hashes:[],quota:null,mode:'rep',view:'main',mail:null,nid:0};const el=document.createElement('div');el.id='addDlg';el.className='addwrap';
   el.innerHTML=`<div class="adlg fixed updlg" role="dialog" aria-modal="true" aria-label="העלאת קבצים"><h3>📄 העלאת קבצים</h3><div id="upBody"></div></div>`;document.body.appendChild(el);
   const t=navTop();if(!(t&&t.t==='dlg'))navPush({t:'dlg'});el.addEventListener('click',upClick);el.addEventListener('change',upChange);upRender()}
 function upRender(){const b=$('upBody');if(!b||!UP)return;const F=flowData()||{income:[],cats:[]};
+  if(UP.view==='rules'){b.innerHTML=rulesView(F);return}if(UP.view==='mail'){b.innerHTML=mailView(F);return}
   const files=UP.files.map(f=>`<li class="${f.st}">${f.st==='wait'?'⏳':f.st==='ok'?'✅':'⚠️'} <b>${esc(f.name)}</b>${f.msg?`<small>${esc(f.msg)}</small>`:''}</li>`).join('');
-  let h=`<p class="muted">מעלים פירוט חיובי אשראי, דף חשבון בנק, תלוש משכורת או דוח פנסיה, גמל או השתלמות. האפליקציה מסדרת כל שורה במקום המתאים בבית, ואת/ה מאשר/ת לפני שמשהו נשמר.</p>
-  <label class="tbtn main upick">➕ בחירת קבצים<input type="file" id="upFile" multiple accept=".xlsx,.xls,.csv,.txt,.pdf,image/*" hidden></label>
-  <p class="muted" style="font-size:12.5px">📊 אקסל ו-CSV נקראים כאן במכשיר, בחינם. 📄 PDF ותמונות נשלחים לקריאה לבינה מלאכותית (Anthropic), והאפליקציה לא שומרת את הקובץ עצמו${UP.quota?` (השתמשת ב-${UP.quota.used} מתוך ${UP.quota.limit} קבצים החודש)`:''}.</p>${files?`<ul class="uplist">${files}</ul>`:''}`;
-  if(UP.groups.length||UP.bals.length){const opts=upOpts(F);const n=sum(UP.groups.map(g=>g.items.length)),ms=[...new Set(UP.groups.flatMap(g=>g.items.map(x=>x.seq)))].sort((a,b)=>a-b);
+  const R=F.rules,nR=R?Object.keys(R.list||{}).length+(R.cond||[]).length:0;
+  let h=`<p class="muted">מעלים פירוט חיובי אשראי, דף חשבון בנק, תלוש משכורת, דוח פנסיה, גמל או השתלמות, או חשבונית (חשמל, גז, מים, ארנונה). האפליקציה מסדרת כל שורה במקום המתאים בבית, ואת/ה מאשר/ת לפני שמשהו נשמר.</p>
+  <div class="uptools"><label class="tbtn main upick">➕ בחירת קבצים<input type="file" id="upFile" multiple accept=".xlsx,.xls,.csv,.txt,.pdf,image/*" hidden></label><button type="button" class="sbtn" data-up="mail">📧 חשבוניות מהמייל</button><button type="button" class="sbtn" data-up="rules">📋 הכללים שלי${nR?` (${nR})`:''}</button></div>
+  <p class="muted" style="font-size:12.5px">📊 אקסל ו-CSV נקראים כאן במכשיר, בחינם. 📄 PDF, תמונות ומיילים נשלחים לקריאה לבינה מלאכותית (Anthropic), והאפליקציה לא שומרת את הקובץ עצמו${UP.quota?` (השתמשת ב-${UP.quota.used} מתוך ${UP.quota.limit} קבצים החודש)`:''}.</p>${files?`<ul class="uplist">${files}</ul>`:''}`;
+  if(UP.groups.length||UP.bals.length||UP.invs.length){const opts=upOpts(F);const n=sum(UP.groups.map(g=>g.items.length)),ms=[...new Set(UP.groups.flatMap(g=>g.items.map(x=>x.seq)))].sort((a,b)=>a-b);
     const tot=d=>sum(UP.groups.filter(g=>g.dest===d||(d==='in'?g.dest.startsWith('i:'):d==='out'?g.dest.startsWith('e:'):false)).map(gsum));
-    h+=`<div class="upsum">נמצאו <b>${n}</b> שורות${ms.length?` · ${esc(ms.map(labelOf).join(', '))}`:''}<br>💰 הכנסות: <b class="n">${esc(fmt(tot('in')))}</b> · 🧾 הוצאות: <b class="n">${esc(fmt(tot('out')))}</b></div>
-    <p class="muted" style="font-size:12.5px">לכל שורה כבר נבחר המקום שאליו היא נכנסת. אפשר לשנות בכל רשימה. ⚠️ מסמן ניחוש, כדאי לבדוק אותו. מה שתאשר/י ייזכר, ובפעם הבאה העסק הזה ייכנס לאותו מקום.</p>`;
-    const why={dup:'המשכורת הזאת כבר מופיעה בדף הבנק, אז היא לא נספרת פעמיים',card:'תשלום של כרטיס אשראי: כדי לא לספור פעמיים, את הפירוט מעלים מקובץ האשראי',xfer:'העברה בין החשבונות שלך: הכסף נשאר בבית',learn:'כמו שאישרת בפעם הקודמת',guess:'ניחוש, כדאי לבדוק'};
-    h+=`<div class="upgroups">${UP.groups.map((g,i)=>`<div class="upg${g.how==='guess'?' guess':''}${g.dest==='s'?' skip':''}"><div class="ugh"><b>${g.how==='guess'?'⚠️ ':''}${esc(g.label)}</b><span class="n">${esc(fmt(gsum(g)))}</span></div><small>${g.items.length>1?g.items.length+' פעמים · ':''}${esc([...new Set(g.items.map(x=>labelOf(x.seq)))].join(', '))}${g.hint?' · '+esc(g.hint):''}${why[g.how]&&(!/^(card|xfer|dup)$/.test(g.how)||g.dest==='s')?' · '+esc(why[g.how]):''}</small><select data-ug="${i}" aria-label="לאן נכנס ${esc(g.label)}">${opts.replace(`value="${esc(g.dest)}"`,`value="${esc(g.dest)}" selected`)}</select></div>`).join('')}</div>`;
+    if(UP.groups.length)h+=`<div class="upsum">נמצאו <b>${n}</b> שורות${ms.length?` · ${esc(ms.map(labelOf).join(', '))}`:''}<br>💰 הכנסות: <b class="n">${esc(fmt(tot('in')))}</b> · 🧾 הוצאות: <b class="n">${esc(fmt(tot('out')))}</b></div>`;
+    if(UP.raw.some(x=>x.r.items.some(i=>i.seqC!=null&&i.seqT!=null&&i.seqC!==i.seqT))){const m=upMode();h+=`<div class="upconf"><b>לאיזה חודש נכנסת כל עסקה באשראי?</b><label class="chk"><input type="radio" name="upmon" value="tx"${m==='tx'?' checked':''}> לפי תאריך העסקה (מומלץ: כך רואים מתי הכסף הוצא)</label><label class="chk"><input type="radio" name="upmon" value="chg"${m==='chg'?' checked':''}> לפי תאריך החיוב בכרטיס</label><small>עסקאות בתשלומים נכנסות תמיד לחודש החיוב.</small></div>`}
+    if(UP.groups.length)h+=`<p class="muted" style="font-size:12.5px">לכל שורה כבר נבחר המקום שאליו היא נכנסת. אפשר לשנות בכל רשימה. ⚠️ מסמן שורה שכדאי לבדוק. מה שתאשר/י ייזכר, ובפעם הבאה העסק הזה ייכנס לאותו מקום.</p>`;
+    const why={dup:'המשכורת הזאת כבר מופיעה בדף הבנק, אז היא לא נספרת פעמיים',card:'תשלום של כרטיס אשראי: כדי לא לספור פעמיים, את הפירוט מעלים מקובץ האשראי',xfer:'העברה בין החשבונות שלך: הכסף נשאר בבית',learn:'כמו שאישרת בפעם הקודמת',guess:'ניחוש, כדאי לבדוק',rules:'לפי הכללים שלך',ignore:'לפי הכללים שלך: לא להכניס',inv:'✓ לפי חשבונית'};
+    const wy=g=>g.how==='check'?'לבדוק: '+(g.note.replace(/^לבירור\s*/,'')||'לפי הכללים שלך'):why[g.how]&&(!/^(card|xfer|dup)$/.test(g.how)||g.dest==='s')?why[g.how]:'';
+    const warn=g=>g.how==='guess'||g.how==='check';
+    h+=`<div class="upgroups">${UP.groups.map((g,i)=>`<div class="upg${warn(g)?' guess':''}${g.dest==='s'?' skip':''}"><div class="ugh"><b>${warn(g)?'⚠️ ':''}${esc(g.label)}</b><span class="n">${esc(fmt(gsum(g)))}</span></div><small>${g.items.length>1?g.items.length+' פעמים · ':''}${esc([...new Set(g.items.map(x=>labelOf(x.seq)))].join(', '))}${g.hint?' · '+esc(g.hint):''}${wy(g)?' · '+esc(wy(g)):''}</small><select data-ug="${i}" aria-label="לאן נכנס ${esc(g.label)}">${opts.replace(`value="${esc(g.dest)}"`,`value="${esc(g.dest)}" selected`)}</select></div>`).join('')}</div>`;
+    if(UP.invs.length){const eo=expOpts(F);h+=`<h4 class="uph">🧾 חשבוניות <small>(מספר הצרכן אומר לאיזה נכס החשבון שייך)</small></h4>`+UP.invs.map((v,i)=>{const sv=invSave(v,F),cur=sv||(v.hit&&v.hit.sd&&v.hit.sd.startsWith('e:')?v.hit.sd:'');const sq=upSeq(upDate(v.date));
+      return `<div class="upg${sv?'':' guess'}"><div class="ugh"><b>${esc(v.sup||'חשבונית')}</b><span class="n">${esc(fmt(v.amt))}</span></div><small>${v.no?'מספר צרכן '+esc(v.no):'אין בחשבונית מספר צרכן'}${v.addr?' · '+esc(v.addr):''}${v.period?' · '+esc(v.period):v.date?' · '+esc(v.date):''}</small><small>${!sv&&cur?'⚠️ כדאי לבחור לאיזו שורה היא שייכת. ':''}${v.hit?'✓ נמצא החיוב שלה: '+esc(v.hit.desc)+', '+esc(v.hit.date):'לא נמצא חיוב באותו סכום בקבצים שהועלו'}</small>
+      <select data-ui="${i}" aria-label="לאיזו שורה שייכת החשבונית">${('<option value="">לבחור לאיזו שורה היא שייכת…</option>'+eo).replace(`value="${esc(cur)}"`,`value="${esc(cur)}" selected`)}</select>${!v.hit&&sq!=null?`<label class="chk"><input type="checkbox" data-uia="${i}"${v.add?' checked':''}> להכניס את הסכום הזה ל${esc(labelOf(sq))}</label>`:''}${v.no&&sv?'<small>השיוך יישמר: בפעם הבאה חשבון עם מספר הצרכן הזה ייכנס לאותה שורה.</small>':''}</div>`}).join('')}
     if(UP.bals.length){const m=B();h+=`<h4 class="uph">🔒 יתרות לחדר הכספים הנעולים <small>(יעודכן בחודש ${esc(m?m.month:'')})</small></h4>`+UP.bals.map((b,i)=>`<div class="upg"><div class="ugh"><b>${esc(balName(b))}</b><span class="n">${esc(fmt(b.amt))}</span></div>${b.date?`<small>נכון ל-${esc(b.date)}</small>`:''}<select data-ub="${i}">${balOpts(b).replace(`value="${esc(b.dest)}"`,`value="${esc(b.dest)}" selected`)}</select></div>`).join('')}
     const conf=upConflicts();if(conf)h+=`<div class="upconf"><b>בחלק מהחודשים כבר יש סכומים באותן שורות</b> (${esc(conf)}).<label class="chk"><input type="radio" name="upmode" value="rep"${UP.mode==='rep'?' checked':''}> להחליף אותם בסכומים מהקבצים (מומלץ אם אלה אותן הוצאות)</label><label class="chk"><input type="radio" name="upmode" value="add"${UP.mode==='add'?' checked':''}> להוסיף לסכומים הקיימים (אם אלה הוצאות אחרות)</label></div>`;
     h+=`<div class="abtn"><button type="button" class="main" data-up="ok"${UP.busy?' disabled':''}>✓ אישור והכנסה לבית</button><button type="button" data-up="cancel">ביטול</button></div>`}
@@ -956,6 +1030,9 @@ function upOpts(F){const L=[],seen=new Set(),add=(v,t)=>{if(seen.has(v))return;s
   let h='<optgroup label="הכנסות">';F.income.forEach(i=>add('i:'+i.name,'💰 '+i.name));for(const g of UP.groups)if(g.dest.startsWith('i:'))add(g.dest,destLabel(g.dest)+(F.income.some(i=>'i:'+i.name===g.dest)?'':' (חדש)'));add('newi','➕ מקור הכנסה חדש…');h+=L.splice(0).join('')+'</optgroup><optgroup label="הוצאות">';
   F.cats.forEach(c=>c.subs.forEach(s=>add(enc(c.name,s.name),'🧾 '+c.name+' › '+s.name+(subLock(c,s)?' 🔒':''))));for(const g of UP.groups)if(g.dest.startsWith('e:'))add(g.dest,destLabel(g.dest)+(upExists(F,g.dest)?'':' (חדש)'));add('newe','➕ שורת הוצאה חדשה…');
   return h+L.join('')+'</optgroup><option value="s">🚫 לא להכניס</option>'}
+function expOpts(F){const L=[],seen=new Set(),add=(v,t)=>{if(seen.has(v))return;seen.add(v);L.push(`<option value="${esc(v)}">${esc(t)}</option>`)};
+  F.cats.forEach(c=>c.subs.forEach(s=>add(enc(c.name,s.name),c.name+' › '+s.name)));for(const g of UP.groups)if(g.dest.startsWith('e:'))add(g.dest,g.dest.slice(2).replace('|',' › ')+(upExists(F,g.dest)?'':' (חדש)'));for(const v of UP.invs)if(v.map)add(v.map,v.map.slice(2).replace('|',' › ')+(upExists(F,v.map)?'':' (חדש)'));
+  return L.join('')+'<option value="newe">➕ שורה חדשה…</option>'}
 const upExists=(F,d)=>{const [c,s]=d.slice(2).split('|');const cc=F.cats.find(x=>x.name===c);return !!(cc&&cc.subs.some(x=>x.name===s))};
 function balOpts(b){const m=B();if(!m)return '<option value="s">🚫 לא להכניס</option>';let h='';
   m.holdings.forEach((c,ci)=>{if(isLiq(c))return;h+=`<optgroup label="${esc(c.cat)}">`+c.rows.map((r,ri)=>`<option value="h:${ci}:${ri}">עדכון: ${esc(first(r.loc))} (${esc(fmt(r.amt))})</option>`).join('')+`<option value="n:${ci}">➕ מגירה חדשה ב${esc(c.cat)}</option></optgroup>`});
@@ -965,17 +1042,28 @@ function upConflicts(){const F=flowData();if(!F)return '';const L=new Set();
 function upRow(F,d,make,lock){if(d.startsWith('i:')){const n=d.slice(2);let r=F.income.find(x=>x.name===n);if(!r&&make){r={name:n,exp:0,m:{},man:true,newr:true};F.income.push(r)}return r}
   const [cn,sn]=d.slice(2).split('|');let c=F.cats.find(x=>x.name===cn);if(!c){if(!make)return null;c={name:cn,man:true,subs:[]};F.cats.push(c)}
   let s=c.subs.find(x=>x.name===sn);if(!s&&make){s={name:sn,man:true,m:{}};if(lock)s.lock=true;c.subs.push(s)}return s}
+function newExpDest(def){const F=flowData()||{cats:[]};const c=(prompt('באיזו קטגוריה? (שם קיים או חדש)'+(F.cats.length?'\nקיימות: '+F.cats.map(x=>x.name).join(', '):''),'')||'').trim();if(!c)return '';const s=(prompt('שם השורה בקטגוריה '+c,def||'')||'').trim();return s?enc(c,s):''}
 async function upClick(e){const el=$('addDlg');if(e.target===el||e.target.closest('[data-up=cancel]')){UP=null;closeAdd();return}
-  if(e.target.closest('[data-up=ok]'))upApply()}
+  const a=e.target.closest('[data-up]');if(!a)return;const k=a.dataset.up;
+  if(k==='ok')upApply();else if(k==='rules'||k==='back'){UP.view=k==='rules'?'rules':'main';upRender()}
+  else if(k==='rimp')rulesImport();else if(k==='rclr')rulesClear();
+  else if(k==='mail'){UP.view='mail';if(!UP.mail||UP.mail.st==='err')mailSearch();else upRender()}
+  else if(k==='msearch')mailSearch();else if(k==='mread')mailRead()}
 function upChange(e){const t=e.target;
   if(t.id==='upFile'){const fs=[...t.files];t.value='';upFiles(fs);return}
   if(t.name==='upmode'){UP.mode=t.value;return}
+  if(t.name==='upmon'){try{localStorage.setItem(UPMON,t.value)}catch(_){}upRegroup();upRender();return}
+  if(t.dataset.um!=null){const m=UP.mail&&UP.mail.list[+t.dataset.um];if(m)m.sel=t.checked;return}
   if(t.dataset.ub!=null){UP.bals[+t.dataset.ub].dest=t.value;return}
+  if(t.dataset.uia!=null){UP.invs[+t.dataset.uia].add=t.checked;upRegroup();upRender();return}
+  if(t.dataset.ui!=null){const v=UP.invs[+t.dataset.ui];let d=t.value;if(d==='newe'){d=newExpDest(v.sup);if(!d){upRender();return}}v.map=d;upRegroup();upRender();return}
   if(t.dataset.ug!=null){const g=UP.groups[+t.dataset.ug];let v=t.value;
     if(v==='newi'){const n=(prompt('שם מקור ההכנסה החדש','')||'').trim();if(!n){upRender();return}v='i:'+n}
-    else if(v==='newe'){const F=flowData()||{cats:[]};const c=(prompt('באיזו קטגוריה? (שם קיים או חדש)'+(F.cats.length?'\nקיימות: '+F.cats.map(x=>x.name).join(', '):''),'')||'').trim();if(!c){upRender();return}const s=(prompt('שם השורה בקטגוריה '+c,g.label)||'').trim();if(!s){upRender();return}v=enc(c,s)}
-    g.dest=v;g.how='user';upRender()}}
+    else if(v==='newe'){v=newExpDest(g.label);if(!v){upRender();return}}
+    UP.over[g.k]=v;upRegroup();upRender()}}
 async function fhash(file){try{const b=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());return [...new Uint8Array(b)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('')}catch(_){return file.name+':'+file.size}}
+const KINDN={credit:'פירוט אשראי',bank:'דף חשבון בנק',payslip:'תלוש משכורת',pension:'דוח חיסכון',invoice:'חשבונית',other:'מסמך'};
+const upSay=r=>`${KINDN[r.kind]||'מסמך'}${r.invoice?' · '+fmt(r.invoice.amt):r.items.length?' · '+r.items.length+' שורות':''}${r.balances.length?' · '+r.balances.length+' יתרות':''}`;
 async function upFiles(fs){if(!UP)return;const F0=flowData()||{};
   for(const file of fs){const f={name:file.name,st:'wait',msg:''};UP.files.push(f);UP.busy++;upRender();
     try{if(file.size>UPMAX)throw new Error('הקובץ גדול מדי (עד 15MB).');const hsh=await fhash(file);
@@ -984,32 +1072,105 @@ async function upFiles(fs){if(!UP)return;const F0=flowData()||{};
       if(/^(xlsx|xls|csv|txt|xlsm|ods)$/.test(ext)){f.msg='קורא את הקובץ…';upRender();r=await upLocal(file)}
       else if(ext==='pdf'||/^image\//.test(file.type)){f.msg='הבינה המלאכותית קוראת את הקובץ (עד דקה)…';upRender();r=await upAI(file)}
       else throw new Error('סוג קובץ לא מוכר. אפשר להעלות: אקסל, CSV, PDF או תמונה.');
-      if(!r.items.length&&!r.balances.length)throw new Error(ext==='pdf'||/^image/.test(file.type)?'לא נמצאו בקובץ סכומים.':'לא נמצאה בקובץ טבלה עם תאריך, תיאור וסכום.');
-      UP.hashes.push(hsh);upAdd(r,file.name,hsh);const KN={credit:'פירוט אשראי',bank:'דף חשבון בנק',payslip:'תלוש משכורת',pension:'דוח חיסכון',other:'מסמך'};
-      f.st='ok';f.msg=`${KN[r.kind]||'מסמך'} · ${r.items.length} שורות${r.balances.length?' · '+r.balances.length+' יתרות':''}`}
+      if(!r.items.length&&!r.balances.length&&!r.invoice)throw new Error(ext==='pdf'||/^image/.test(file.type)?'לא נמצאו בקובץ סכומים.':'לא נמצאה בקובץ טבלה עם תאריך, תיאור וסכום.');
+      UP.hashes.push(hsh);upAdd(r,file.name);f.st='ok';f.msg=upSay(r)}
     catch(err){f.st='err';f.msg=err&&err.message||'שגיאה בקריאת הקובץ'}
     UP.busy--;upRender()}}
-function upAdd(r,fname,h){const F=flowData()||{income:[],cats:[]};
-  for(const it of r.items){const s=upSuggest(it,F,r.kind),k=it.type==='salgross'?'#salgross':mkOf(it.desc);let g=UP.groups.find(x=>x.k===k);
-    if(!g){g={k,label:it.desc,items:[],dest:s.d,how:s.how,lock:!!s.lock,hint:it.hint||'',src:r.kind,sal:it.type==='salary'};UP.groups.push(g)}
-    const v=it.dir==='in'?-it.amt:it.amt;g.items.push({...it,v,file:fname})}
-  for(const b of r.balances){b.dest=balSuggest(b);UP.bals.push(b)}
-  for(const g of UP.groups)if(g.src==='payslip'&&g.sal&&g.how!=='user'&&g.dest!=='s'&&UP.groups.some(o=>o!==g&&o.src==='bank'&&o.dest===g.dest&&o.items.some(x=>g.items.some(y=>y.seq===x.seq)))){g.dest='s';g.how='dup'}
-  UP.groups.sort((a,b)=>(a.dest==='s')-(b.dest==='s')||(b.how==='guess')-(a.how==='guess')||Math.abs(gsum(b))-Math.abs(gsum(a)))}
+function upAdd(r,fname){if(!UP)return;UP.raw.push({r,fname});for(const b of r.balances){b.dest=balSuggest(b);UP.bals.push(b)}
+  if(r.invoice){const v=r.invoice;UP.invs.push({...v,id:++UP.nid,fam:famOf(v.sup)||famOf(fname),day:dayOf(v.date),file:fname,map:'',add:false,hit:null})}
+  upRegroup()}
+// all the rows of all the files, grouped by business. Runs again after every change, so rules, bills and choices stay in step
+function upRegroup(){const F=flowData()||{income:[],cats:[]};const G=[];for(const v of UP.invs)v.hit=null;
+  for(const {r,fname} of UP.raw)for(const it0 of r.items){const it={...it0,seq:pickSeq(it0)};if(it.seq==null)continue;
+    let s=upSuggest(it,F,r.kind);const v=invHit(it);if(v){if(!v.hit)v.hit={desc:it.desc,date:it.date,sd:s.d,how:s.how};const m=invMap(v,F);if(m)s={d:m,how:'inv',split:true,no:v.no}}
+    const mk=it.type==='salgross'?'#salgross':mkOf(it.desc),k=s.split?mk+'#'+s.d+'#'+(s.how==='check'?'c':''):mk;let g=G.find(x=>x.k===k);
+    if(!g){g={k,mk,label:it.desc,items:[],dest:s.d,how:s.how,note:s.note||'',rk:s.rk||'',slot:s.slot||null,nol:!!s.split,lock:!!s.lock,hint:it.hint||'',src:r.kind,sal:it.type==='salary'};G.push(g)}
+    g.items.push({...it,v:it.dir==='in'?-it.amt:it.amt,file:fname})}
+  for(const v of UP.invs){const m=invMap(v,F),sq=upSeq(upDate(v.date));if(v.add&&!v.hit&&m&&sq!=null)G.push({k:'#inv'+v.id,mk:'',label:v.sup+(v.no?' · '+v.no:''),items:[{seq:sq,date:v.date,desc:v.sup,amt:v.amt,dir:'out',v:v.amt,file:v.file}],dest:m,how:'inv',note:'',rk:'',nol:true,lock:false,hint:'',src:'invoice'})}
+  for(const g of G){const o=UP.over[g.k];if(o){g.dest=o;g.how='user'}}
+  for(const g of G)if(g.src==='payslip'&&g.sal&&g.how!=='user'&&g.dest!=='s'&&G.some(o=>o!==g&&o.src==='bank'&&o.dest===g.dest&&o.items.some(x=>g.items.some(y=>y.seq===x.seq)))){g.dest='s';g.how='dup'}
+  const w=g=>g.how==='guess'||g.how==='check';
+  G.sort((a,b)=>(a.dest==='s')-(b.dest==='s')||w(b)-w(a)||Math.abs(gsum(b))-Math.abs(gsum(a)));UP.groups=G}
 function upApply(){if(!UP||UP.busy)return;const F=ensureFlow();F.learn=F.learn||{};const add=UP.mode==='add';let nr=0,nb=0;
-  for(const g of UP.groups){if(g.k!=='#salgross')F.learn[g.k]=g.dest;if(g.dest==='s')continue;const inc=g.dest.startsWith('i:');
+  for(const g of UP.groups){
+    if(g.how==='user'&&g.slot&&F.rules){if(!/^לבירור/.test(g.slot.t||''))g.slot.d=g.dest}
+    else if(g.how==='user'&&g.rk&&F.rules&&F.rules.list&&F.rules.list[g.rk])F.rules.list[g.rk]={...F.rules.list[g.rk],d:g.dest};
+    else if(!g.nol&&!g.rk&&!g.slot&&g.mk&&g.k!=='#salgross')F.learn[g.mk]=g.dest;
+    if(g.dest==='s')continue;const inc=g.dest.startsWith('i:');
     const r=upRow(F,g.dest,true,g.lock||PENRX.test(g.dest)||LOCKRX.test(g.dest));if(!r)continue;r.u=r.u&&typeof r.u==='object'?r.u:{};
     const per={};for(const it of g.items){const v=inc?-it.v:it.v;per[it.seq]=(per[it.seq]||0)+v}
     for(const s in per){const v=Math.round(per[s]*100)/100;const base=r.u[s]!=null?+r.u[s]:add?(+r.m[s]||0):0;r.u[s]=Math.round((base+v)*100)/100;nr++}
     if(r.newr){delete r.newr;const vs=Object.values(r.u).map(Number);r.exp=Math.round(sum(vs)/vs.length)}}
   for(const k in F.learn)if(!k)delete F.learn[k];
+  for(const v of UP.invs){const row=invSave(v,F);if(!v.no||!row||!row.startsWith('e:'))continue;
+    F.props=(F.props||[]).filter(p=>!(p.fam===v.fam&&p.no===v.no));F.props.push({fam:v.fam,no:v.no,sup:v.sup,addr:v.addr,row});upRow(F,row,true)}
   F.upl=(F.upl||[]).concat(UP.hashes.map(h=>({h,at:Date.now()}))).slice(-300);normFlow(F);saveFlow();
   const m=B();if(m&&UP.bals.some(b=>b.dest!=='s')){for(const b of UP.bals){if(b.dest==='s')continue;const [t,a,c]=b.dest.split(':');
       if(t==='h'){const row=m.holdings[+a]&&m.holdings[+a].rows[+c];if(row){row.amt=b.amt;nb++}}
       else if(t==='n'){const cat=m.holdings[+a];if(cat){cat.rows.push({loc:balName(b),amt:b.amt});nb++}}
       else{const nm=PRODN[b.product]||'חיסכון';let cat=m.holdings.find(x=>!isLiq(x)&&x.cat===nm);if(!cat){cat={cat:nm,kidFund:false,rows:[]};m.holdings.push(cat)}cat.rows.push({loc:balName(b),amt:b.amt});nb++}}
     saveCur()}
-  UP=null;closeAdd();rebuildAll();if(edOpen)renderEditor();toast(`✓ נכנסו ${nr} סכומים${nb?` ו-${nb} יתרות לחדר הנעול`:''}`,5000);setTimeout(()=>goRoom(nb&&!nr?'locked':'expense'),80)}
+  UP=null;closeAdd();rebuildAll();if(edOpen)renderEditor();toast(nr||nb?`✓ נכנסו ${nr} סכומים${nb?` ו-${nb} יתרות לחדר הנעול`:''}`:'✓ נשמר',5000);if(nr||nb)setTimeout(()=>goRoom(nb&&!nr?'locked':'expense'),80)}
+// the rules screen
+function rulesView(F){const R=F.rules,nc=R?(R.cond||[]).length:0,nl=R?Object.keys(R.list||{}).length:0,miss=R?rulesMissing(F):[];
+  return `<h4 class="uph">📋 הכללים שלי</h4><p class="muted">כאן מדביקים רשימת כללים: איזה עסק נכנס לאיזו שורה בבית, וגם כללים לפי סכום (למשל חשבון חשמל של כל דירה). הכללים נשמרים רק בחשבון שלך, וקודמים לכל ניחוש.</p>
+  ${R?`<div class="upsum">✓ פעילים <b>${nl}</b> עסקים ו-<b>${nc}</b> כללים לפי סכום${R.at?' · יובאו ב-'+esc(new Date(R.at).toLocaleDateString('he-IL')):''}</div>`:''}
+  ${miss.length?`<p class="muted" style="font-size:13px">שורות מהכללים שעוד אין בבית. הן ייווצרו כשיגיע חיוב שלהן: ${esc(miss.join(' · '))}</p>`:''}
+  <textarea id="rulesTxt" rows="7" style="width:100%;font:inherit;font-size:14px;border:2px solid #d9c6ad;border-radius:10px;padding:6px" placeholder="מדביקים כאן את הכללים…"></textarea>
+  <p class="muted" style="font-size:12.5px">צורת הכתיבה: בכל שורה שם השורה בבית, נקודתיים, ואחריהם העסקים מופרדים בנקודה-פסיק (;). כלל לפי סכום: שם העסק ונקודתיים, ומתחתיו שורות כמו "148.46 ⬅️ גז דירה", "מתחת ל-100 ⬅️ אוכל בחוץ", "סכום אחר ⬅️ לבירור". "להתעלם" = לא להכניס. "לבירור" = לסמן לבדיקה. ייבוא חדש מחליף את הכללים הקודמים.</p>
+  <div class="msg" id="rulesMsg">${esc(UP.rmsg||'')}</div>
+  <div class="abtn"><button type="button" class="main" data-up="rimp">ייבוא הכללים</button>${R?'<button type="button" data-up="rclr">מחיקת הכללים</button>':''}<button type="button" data-up="back">חזרה</button></div>`}
+function rulesImport(){const t=($('rulesTxt')||{}).value||'';const P=parseRules(t);
+  if(!P.n){const m=$('rulesMsg');if(m)m.textContent='לא נמצאו כללים בטקסט. כל שורה צריכה להיות: שם השורה בבית, נקודתיים, ואחריהם שמות העסקים.';return}
+  const F=ensureFlow();F.rules={cond:P.cond,list:P.list,at:Date.now()};saveFlow();upRegroup();UP.rmsg=`✓ יובאו ${P.nl} עסקים ו-${P.nc} כללים לפי סכום.`;upRender();UP.rmsg=''}
+function rulesClear(){if(!confirm('למחוק את כל הכללים?'))return;const F=ensureFlow();delete F.rules;saveFlow();upRegroup();upRender()}
+// bills straight from Gmail: search, choose, and the AI reads each one (its PDF, or the text of the email)
+const GMAIL='https://gmail.googleapis.com/gmail/v1/users/me/',mailToken=force=>gToken('https://www.googleapis.com/auth/gmail.readonly',force);
+const canMail=()=>!!(FB&&MODE==='live'&&user);
+async function gmail(path,tok){const r=await fetch(GMAIL+path,{headers:{Authorization:'Bearer '+tok}});if(r.ok)return r.json();let t='';try{t=await r.text()}catch(_){}
+  const e=new Error('gmail');e.status=r.status;e.off=/SERVICE_DISABLED|has not been used|is disabled|accessNotConfigured/i.test(t);throw e}
+async function gmailT(path){let tok=await mailToken();try{return await gmail(path,tok)}catch(e){if(e.status!==401)throw e;tok=await mailToken(true);return gmail(path,tok)}}
+function mailQuery(F){const ms=UP.raw.flatMap(x=>x.r.items.map(pickSeq)).filter(x=>x!=null);let a,b;
+  if(ms.length){a=Math.min(...ms)-1;b=Math.max(...ms)+2}else{const n=new Date();b=n.getFullYear()*12+n.getMonth()+1;a=b-3}
+  const ds=s=>`${Math.floor(s/12)}/${String(s%12+1).padStart(2,'0')}/01`;
+  const W=new Set(['חשבונית','"חשבון חשמל"','"חברת החשמל"','פזגז','"פז גז"','סופרגז','אמישראגז','"מי שבע"','"חשבון מים"','ארנונה','עיריית','"חשבון תקופתי"','invoice']);
+  for(const c of (F.rules&&F.rules.cond)||[])for(const n of c.names){const x=n.replace(/["'״׳*]/g,'').trim().split(' ').slice(0,3).join(' ');if(x.length>2&&famOf(x))W.add('"'+x+'"')}
+  return `after:${ds(a)} before:${ds(b)} (${[...W].join(' OR ')})`}
+const mailErr=e=>e&&e.off?'off':e&&(e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request')?'cancel':e&&e.code==='auth/popup-blocked'?'popup':'fail';
+async function mailSearch(){if(!UP)return;UP.view='mail';if(!canMail()){UP.mail={st:'err',err:'nouser',list:[]};upRender();return}
+  const cfg=await aiCfg();if(!cfg){UP.mail={st:'err',err:'noai',list:[]};upRender();return}if((+cfg.v||1)<2){UP.mail={st:'err',err:'oldai',list:[]};upRender();return}
+  UP.mail={st:'load',list:[]};upRender();const F=flowData()||{};
+  try{const j=await gmailT('messages?maxResults=40&q='+encodeURIComponent(mailQuery(F)));const ids=(j.messages||[]).map(x=>x.id);const L=[];
+    for(let i=0;i<ids.length;i+=8)L.push(...await Promise.all(ids.slice(i,i+8).map(id=>gmailT(`messages/${id}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date`).catch(()=>null))));
+    const hd=(m,n)=>((m.payload&&m.payload.headers)||[]).find(x=>x.name.toLowerCase()===n.toLowerCase())?.value||'';
+    UP.mail={st:'list',list:L.filter(Boolean).map(m=>{const subj=hd(m,'Subject')||'(בלי נושא)',from=hd(m,'From').replace(/<[^>]*>/,'').replace(/"/g,'').trim(),done=(F.upl||[]).some(x=>x.h==='gm:'+m.id)||UP.hashes.includes('gm:'+m.id);
+      const dt=new Date(+m.internalDate||Date.parse(hd(m,'Date')));return {id:m.id,subj,from,date:isNaN(dt)?'':dt.toLocaleDateString('he-IL'),snip:String(m.snippet||'').slice(0,110),done,sel:!done&&!!(famOf(subj+' '+from)||/חשבונית|invoice|חשבון תקופתי/i.test(subj))}})}}
+  catch(e){UP.mail={st:'err',err:mailErr(e),list:[]}}
+  upRender()}
+function mailView(F){const M=UP.mail||{st:'load',list:[]};const pid=(window.FIREBASE_CONFIG||{}).projectId||'';
+  let h=`<h4 class="uph">📧 חשבוניות מהמייל</h4><p class="muted">האפליקציה מחפשת ב-Gmail שלך חשבונות חשמל, גז, מים וארנונה מהחודשים של הקבצים שהועלו (או משלושת החודשים האחרונים). מסמנים אילו מיילים לקרוא, והבינה המלאכותית קוראת את החשבונית שבכל אחד. רק המיילים שמסומנים נשלחים לקריאה.</p>`;
+  const E={nouser:'חיפוש במייל עובד רק כשמחוברים עם חשבון Google.',noai:'קריאת מיילים עוד לא הופעלה על ידי מנהל האפליקציה.',oldai:'מנהל האפליקציה צריך לעדכן את קוד השרת של הבינה המלאכותית (בתפריט החשבון: הגדרת בינה מלאכותית).',
+    off:'הגישה ל-Gmail עוד לא הופעלה בפרויקט של האפליקציה. מנהל האפליקציה צריך להפעיל אותה פעם אחת:',cancel:'החיבור ל-Gmail בוטל. אפשר לנסות שוב.',popup:'הדפדפן חסם את חלון ההתחברות. צריך לאפשר חלונות קופצים ולנסות שוב.',fail:'החיפוש במייל נכשל. נסו שוב בעוד רגע.'};
+  if(M.st==='load')h+=`<p>⏳ מחפש במייל…</p>`;
+  else if(M.st==='err')h+=`<div class="upconf">${esc(E[M.err]||E.fail)}${M.err==='off'&&pid?` <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com?project=${encodeURIComponent(pid)}" target="_blank" rel="noopener">להפעלת Gmail API</a> (בעמוד שנפתח לוחצים <b>Enable</b> (פירוש: "הפעלה"), ואחרי דקה מנסים שוב)`:''}</div>`;
+  else if(!M.list.length)h+=`<p class="muted">לא נמצאו מיילים עם חשבונות בחודשים האלה.</p>`;
+  else h+=`<div class="upgroups mailist">${M.list.map((m,i)=>`<label class="upg chk${m.done?' skip':''}"><input type="checkbox" data-um="${i}"${m.sel?' checked':''}${m.done?' disabled':''}><span><b>${esc(m.subj)}</b><small style="display:block">${esc(m.from)}${m.date?' · '+esc(m.date):''}${m.done?' · נקרא כבר':''}</small><small style="display:block">${esc(m.snip)}</small></span></label>`).join('')}</div>`;
+  return h+`<div class="abtn">${M.list.some(m=>!m.done)?'<button type="button" class="main" data-up="mread">קריאת המיילים שסומנו</button>':''}${M.st!=='load'?'<button type="button" data-up="msearch">חיפוש מחדש</button>':''}<button type="button" data-up="back">חזרה</button></div>`}
+const b64u=s=>{s=String(s||'').replace(/-/g,'+').replace(/_/g,'/');return s+'='.repeat((4-s.length%4)%4)};
+const u8txt=s=>{try{const b=atob(b64u(s));return new TextDecoder('utf-8').decode(Uint8Array.from(b,c=>c.charCodeAt(0)))}catch(_){return ''}};
+const htmlTxt=h=>{try{const d=new DOMParser().parseFromString(String(h).replace(/<(br|\/p|\/div|\/tr|\/td|\/li|\/h\d)\b[^>]*>/gi,'$&\n'),'text/html');d.querySelectorAll('script,style').forEach(x=>x.remove());return (d.body&&d.body.textContent||'').replace(/[ \t\u00a0]+/g,' ').replace(/\n\s*\n+/g,'\n').trim()}catch(_){return ''}};
+async function mailRead(){if(!UP||!UP.mail)return;const sel=UP.mail.list.filter(m=>m.sel&&!m.done);if(!sel.length){toast('לא סומן אף מייל');return}UP.view='main';
+  for(const m of sel){const f={name:'📧 '+m.subj,st:'wait',msg:'הבינה המלאכותית קוראת את המייל…'};UP.files.push(f);UP.busy++;upRender();
+    try{const full=await gmailT(`messages/${m.id}?format=full`);const P=[];const walk=p=>{if(!p)return;P.push(p);(p.parts||[]).forEach(walk)};walk(full.payload);
+      const pdf=P.find(p=>(/pdf/i.test(p.mimeType||'')||/\.pdf$/i.test(p.filename||''))&&p.body&&(p.body.attachmentId||p.body.data));let req;
+      if(pdf){if((pdf.body.size||0)>UPMAX)throw new Error('הקובץ שבמייל גדול מדי.');const d=pdf.body.data||(await gmailT(`messages/${m.id}/attachments/${pdf.body.attachmentId}`)).data;req={name:pdf.filename||'invoice.pdf',mime:'application/pdf',data:b64u(d)}}
+      else{const tp=P.find(p=>p.mimeType==='text/plain'&&p.body&&p.body.data),hp=P.find(p=>p.mimeType==='text/html'&&p.body&&p.body.data);const t=tp?u8txt(tp.body.data):hp?htmlTxt(u8txt(hp.body.data)):full.snippet||'';
+        req={name:m.subj,mime:'text/plain',data:('נושא: '+m.subj+'\nמאת: '+m.from+'\nתאריך: '+m.date+'\n\n'+t).slice(0,30000)}}
+      const r=await aiSend(req);m.done=true;
+      if(!r.items.length&&!r.balances.length&&!r.invoice)throw new Error('לא נמצאה במייל חשבונית או סכומים.');
+      UP.hashes.push('gm:'+m.id);upAdd(r,f.name);f.st='ok';f.msg=upSay(r)}
+    catch(err){f.st='err';f.msg=err&&err.status?'לא הצלחנו לקרוא את המייל מ-Gmail.':err&&err.message||'שגיאה בקריאת המייל'}
+    UP.busy--;upRender()}}
 // admin: the AI server is a small Google Apps Script web app that holds the key. The app keeps only its address (appinfo/ai)
 function aiServerScript(){const c=window.FIREBASE_CONFIG||{};return `// "הכסף שלנו" - שרת הבינה המלאכותית לקריאת קבצים (PDF ותמונות)
 // המפתח של Anthropic נשמר רק כאן, ב-Script Properties, בשם ANTHROPIC_KEY. הוא אף פעם לא נשלח לאפליקציה.
@@ -1021,7 +1182,7 @@ var ALL_USERS_MONTH = 2000; // תקרה חודשית לכל המשתמשים י�
 
 function doGet() {
   var key = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_KEY');
-  return out_({ ok: true, server: 'money-house-ai', key: !!key });
+  return out_({ ok: true, server: 'money-house-ai', v: 2, key: !!key });
 }
 
 function doPost(e) {
@@ -1037,7 +1198,7 @@ function doPost(e) {
     if (q.err) return out_({ ok: false, err: q.err });
     var res = ask_(key, req);
     if (res.err) { give_(who.uid); return out_({ ok: false, err: res.err }); }
-    return out_({ ok: true, data: res.data, used: q.used, limit: PER_USER_MONTH });
+    return out_({ ok: true, v: 2, data: res.data, used: q.used, limit: PER_USER_MONTH });
   } catch (err) {
     return out_({ ok: false, err: 'read', msg: String(err).slice(0, 200) });
   }
@@ -1081,33 +1242,39 @@ function give_(uid) {
   } finally { lock.releaseLock(); }
 }
 
-var SCHEMA = { type: 'object', additionalProperties: false, required: ['kind', 'items', 'balances'], properties: {
-  kind: { type: 'string', enum: ['credit', 'bank', 'payslip', 'pension', 'other'] },
-  items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['date', 'desc', 'amount', 'dir', 'type', 'cat', 'sub'], properties: {
-    date: { type: 'string' }, desc: { type: 'string' }, amount: { type: 'number' },
+var SCHEMA = { type: 'object', additionalProperties: false, required: ['kind', 'items', 'balances', 'invoice'], properties: {
+  kind: { type: 'string', enum: ['credit', 'bank', 'payslip', 'pension', 'invoice', 'other'] },
+  items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['date', 'cdate', 'desc', 'amount', 'dir', 'type', 'cat', 'sub'], properties: {
+    date: { type: 'string' }, cdate: { type: 'string' }, desc: { type: 'string' }, amount: { type: 'number' },
     dir: { type: 'string', enum: ['in', 'out'] },
     type: { type: 'string', enum: ['salary', 'income', 'tax', 'pension', 'saving', 'expense', 'refund', 'card_bill', 'transfer'] },
     cat: { type: 'string' }, sub: { type: 'string' } } } },
   balances: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'company', 'product', 'amount', 'date'], properties: {
     name: { type: 'string' }, company: { type: 'string' },
     product: { type: 'string', enum: ['pension', 'gemel', 'hishtalmut', 'investment_gemel', 'insurance_savings', 'other'] },
-    amount: { type: 'number' }, date: { type: 'string' } } } } } };
+    amount: { type: 'number' }, date: { type: 'string' } } } },
+  invoice: { type: 'object', additionalProperties: false, required: ['supplier', 'consumer', 'address', 'amount', 'date', 'period'], properties: {
+    supplier: { type: 'string' }, consumer: { type: 'string' }, address: { type: 'string' }, amount: { type: 'number' }, date: { type: 'string' }, period: { type: 'string' } } } } };
 
 function ask_(key, req) {
   var cats = (req.cats || []).map(function (c) { return '- ' + c.n + ': ' + (c.s || []).join(', '); }).join('\\n') || '(none yet)';
   var inc = (req.inc || []).join(', ') || '(none yet)';
   var prompt = 'Read this Israeli household financial document and return its data as JSON.\\n' +
-    'kind: credit = credit card statement, bank = bank account statement, payslip = salary slip, pension = pension/gemel/hishtalmut report.\\n' +
-    'items: every money movement. date as YYYY-MM-DD (for credit cards use the charge date if shown, else the purchase date). desc = the business or action name exactly as written (Hebrew). amount = positive number in shekels (for installments use the amount charged this month). dir = out (money leaves) or in (money arrives).\\n' +
+    'kind: credit = credit card statement, bank = bank account statement, payslip = salary slip, pension = pension/gemel/hishtalmut report, invoice = a utility or municipal bill (electricity, gas, water, arnona and similar).\\n' +
+    'The document may be the text of an email. If it is an advertisement or has no financial data, return kind other with no items.\\n' +
+    'items: every money movement. date as YYYY-MM-DD: the purchase or transaction date. cdate: for credit cards the charge date as YYYY-MM-DD when it is shown separately, else an empty string. desc = the business or action name exactly as written (Hebrew). amount = positive number in shekels (for installments use the amount charged this month). dir = out (money leaves) or in (money arrives).\\n' +
     'type: salary (net pay), income (other income), tax (income tax, national insurance, VAT, municipal tax), pension (deposit to pension/gemel/hishtalmut), saving (deposit to savings), expense, refund (money returned for a purchase), card_bill (a bank line paying a credit card bill), transfer (between the family\\'s own accounts).\\n' +
     'For a payslip return only: the net pay as one salary item, and one pension item per fund for the employee plus employer deposits to pension, gemel and hishtalmut (dir out). Do not return taxes deducted from the salary.\\n' +
+    'For an invoice return items as an empty list and fill invoice: supplier = the company name in Hebrew, consumer = the consumer, customer, contract or account number exactly as written, address = the address of the property served, amount = the total to pay in shekels, date = the issue or payment date as YYYY-MM-DD, period = the billing period as written. For any other kind return invoice with empty strings and amount 0.\\n' +
     'For a pension/gemel/hishtalmut report return the current balance of each fund in balances (company = the fund company in Hebrew, date = the balance date), and items only for deposits shown.\\n' +
     'cat and sub: for expenses choose the best existing category and row from this list, or suggest a short new Hebrew name if nothing fits. Leave empty for income.\\n' + cats + '\\n' +
     'Existing income sources: ' + inc + '\\n' +
     'Do not invent data. Skip totals and summary lines.';
   var block = /^image\\//.test(req.mime)
     ? { type: 'image', source: { type: 'base64', media_type: req.mime, data: req.data } }
-    : { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: req.data } };
+    : req.mime === 'text/plain'
+      ? { type: 'document', source: { type: 'text', media_type: 'text/plain', data: String(req.data).slice(0, 60000) } }
+      : { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: req.data } };
   var body = { model: MODEL, max_tokens: 16000, output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
     messages: [{ role: 'user', content: [block, { type: 'text', text: prompt }] }] };
   var r = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', { method: 'post', contentType: 'application/json',
@@ -1129,10 +1296,10 @@ function openAiSetup(){closeAddUI();const el=document.createElement('div');el.id
     const c=e.target.closest('[data-ai=copy]');if(c){try{await navigator.clipboard.writeText(aiServerScript());c.textContent='הקוד הועתק ✓'}catch(_){const ta=$('aiCode');ta.hidden=false;ta.select()}return}
     const s=e.target.closest('[data-ai=save]');if(s){const u=$('aiUrl').value.trim(),msg=$('aiMsg');if(!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u)){msg.textContent='הכתובת צריכה להתחיל ב-https://script.google.com/';return}
       s.disabled=true;msg.textContent='בודק את השרת…';try{const r=await fetch(u);const j=await r.json();if(!j||j.server!=='money-house-ai')throw 0;
-        await INFO().doc('ai').set({url:u,at:Date.now()});AICFG={url:u};msg.textContent=j.key?'✓ מעולה! השרת עובד והמפתח מוגדר. מעכשיו כל המשתמשים יכולים להעלות PDF ותמונות.':'השרת נשמר ועובד, אבל עוד חסר בו המפתח (צעד 3).'}
+        await INFO().doc('ai').set({url:u,v:+j.v||1,at:Date.now()});AICFG={url:u,v:+j.v||1};msg.textContent=(+j.v||1)<2?'השרת עובד, אבל זה הקוד הישן: הוא לא יודע לקרוא מיילים וחשבוניות. צריך להעתיק שוב את הקוד, להדביק במקום הקוד הקודם, ולפרסם גרסה חדשה (ראו למעלה).':j.key?'✓ מעולה! השרת עובד והמפתח מוגדר. מעכשיו כל המשתמשים יכולים להעלות PDF, תמונות וחשבוניות מהמייל.':'השרת נשמר ועובד, אבל עוד חסר בו המפתח (צעד 3).'}
       catch(err){msg.textContent=err&&err.code==='permission-denied'?'אין הרשאה לשמור. צריך לעדכן את כללי האבטחה מתוך מאגר הנרשמים.':'לא הצלחנו להתחבר לשרת. בדקו שבחרתם "Anyone" (פירוש: "כל אחד") בצעד 5, ושהעתקתם את כל הכתובת.'}s.disabled=false}});
-  let cur='';Promise.resolve().then(()=>INFO().doc('ai').get()).then(d=>{cur=d&&d.exists&&d.data().url||''}).catch(()=>{}).then(()=>{const b=$('aiBody');if(!b)return;
-    b.innerHTML=`<p class="muted">${cur?'✓ השרת כבר מוגדר. אפשר להחליף אותו כאן.':'פעם אחת בלבד: מקימים שרת קטן וחינמי ב-Google Apps Script. הוא שומר את המפתח בצורה פרטית, וכך כל המשתמשים יכולים לקרוא קבצים בלי שהמפתח ייחשף.'}</p>
+  let cur='',cv=0;Promise.resolve().then(()=>INFO().doc('ai').get()).then(d=>{const x=d&&d.exists&&d.data()||{};cur=x.url||'';cv=+x.v||1}).catch(()=>{}).then(()=>{const b=$('aiBody');if(!b)return;
+    b.innerHTML=`${cur&&cv<2?`<div class="upconf"><b>יש קוד שרת חדש</b> (קורא גם חשבוניות ומיילים). פעם אחת: לוחצים כאן למטה "העתקת קוד השרת", נכנסים לפרויקט ב-script.google.com, מוחקים את הקוד הישן ומדביקים את החדש, שומרים. אחר כך <b>Deploy</b> (פירוש: "פרסום") ← <b>Manage deployments</b> (פירוש: "ניהול פרסומים") ← סמל העיפרון ← ב-<b>Version</b> (פירוש: "גרסה") בוחרים <b>New version</b> (פירוש: "גרסה חדשה") ← <b>Deploy</b>. הכתובת נשארת אותה כתובת. בסוף לוחצים כאן "שמירה ובדיקה".</div>`:''}<p class="muted">${cur?'✓ השרת כבר מוגדר. אפשר להחליף אותו כאן.':'פעם אחת בלבד: מקימים שרת קטן וחינמי ב-Google Apps Script. הוא שומר את המפתח בצורה פרטית, וכך כל המשתמשים יכולים לקרוא קבצים בלי שהמפתח ייחשף.'}</p>
     <ol class="aisteps"><li><b>מפתח מ-Anthropic:</b> נכנסים ל-console.anthropic.com ונרשמים. ב-<b>Billing</b> (פירוש: "חיוב") טוענים סכום קטן, למשל 5 דולר. ב-<b>Limits</b> (פירוש: "מגבלות") אפשר לקבוע תקרת הוצאה חודשית. ב-<b>API Keys</b> (פירוש: "מפתחות") לוחצים <b>Create Key</b> (פירוש: "יצירת מפתח") ומעתיקים אותו.</li>
     <li><b>פרויקט חדש:</b> נכנסים ל-script.google.com, לוחצים <b>New project</b> (פירוש: "פרויקט חדש"), מוחקים את מה שכתוב שם ומדביקים את הקוד:<br><button type="button" class="sbtn" data-ai="copy">העתקת קוד השרת</button><textarea id="aiCode" hidden rows="5" dir="ltr">${esc(aiServerScript())}</textarea> ואז שומרים (סמל הדיסקט).</li>
     <li><b>שמירת המפתח:</b> בתפריט הצד לוחצים על גלגל השיניים <b>Project Settings</b> (פירוש: "הגדרות הפרויקט"). למטה, ב-<b>Script Properties</b> (פירוש: "מאפייני הסקריפט"), לוחצים <b>Add script property</b> (פירוש: "הוספת מאפיין"). בשם כותבים <b dir="ltr">ANTHROPIC_KEY</b>, בערך מדביקים את המפתח, ולוחצים <b>Save</b> (פירוש: "שמירה").</li>
@@ -1141,6 +1308,7 @@ function openAiSetup(){closeAddUI();const el=document.createElement('div');el.id
     <li>מעתיקים את ה-<b>Web app URL</b> (פירוש: "כתובת האפליקציה") ומדביקים כאן:</li></ol>
     <label class="af"><span>כתובת השרת</span><input id="aiUrl" type="url" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(cur)}"></label>
     <div class="abtn"><button type="button" class="main" data-ai="save">שמירה ובדיקה</button><button type="button" data-ai="close">סגירה</button></div><div class="msg" id="aiMsg"></div>
+    <p class="muted" style="font-size:12.5px">📧 לקריאת חשבוניות ישר מהמייל צריך גם להפעיל פעם אחת את הגישה ל-Gmail: <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com?project=${encodeURIComponent((window.FIREBASE_CONFIG||{}).projectId||'')}" target="_blank" rel="noopener">להפעלת Gmail API</a>, ובעמוד שנפתח לוחצים <b>Enable</b> (פירוש: "הפעלה").</p>
     <p class="muted" style="font-size:12.5px">עלות משוערת עם Haiku: אגורה עד שתיים לכל קובץ. כל משתמש מוגבל ל-30 קבצים בחודש, וכל המשתמשים יחד ל-2,000 (אפשר לשנות בראש הקוד).</p>`})}
 function demoFlow(){const s1=seqOf('נובמבר 26');const M=(base,vary,ph=0)=>{const m={};for(let k=0;k<12;k++){const v=Math.round(base*(1+vary*Math.sin(k*1.7+ph)));if(v>0)m[s1-11+k]=v}return m};const S=(name,m,x)=>({name,m,...x});
   return {type:'flow',v:1,income:[{name:'משכורת הורה א׳',exp:14500,m:{}},{name:'משכורת הורה ב׳',exp:11800,m:{}},{name:'שכירות מדירה מושכרת',exp:3400,m:{}}],
