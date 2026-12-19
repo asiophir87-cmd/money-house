@@ -6,7 +6,7 @@
 /* עדכון אוטומטי: האתר בודק כל דקה (וגם בכל חזרה אליו) אם עלתה גרסה חדשה.
    אם כן, הוא שומר קודם את כל מה שבאמצע (window.__beforeUpdate באפליקציה) ואז נטען מחדש בגרסה החדשה,
    גם אם הוא פתוח באמצע עבודה. בכל עדכון קוד מעלים את המספר כאן ואת docs/version.txt לאותו מספר. */
-(function(){var V='54';window.APP_V=V;var busy=false,going=false;
+(function(){var V='55';window.APP_V=V;var busy=false,going=false;
 function go(t){if(going)return;going=true;
   var d=document.createElement('div');d.textContent='מתעדכן לגרסה חדשה…';d.style.cssText='position:fixed;z-index:99;left:50%;top:14px;transform:translateX(-50%);background:#3a2a1c;color:#fff8ec;padding:8px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)';
   (document.body||document.documentElement).appendChild(d);
@@ -304,6 +304,8 @@ body.guiding #addFab,body.guiding #todo,body.guiding #cam{display:none!important
 .fbars{display:flex;align-items:flex-end;gap:3px;height:96px;direction:ltr;margin-top:6px}.fbars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
 .fbars i{width:100%;background:var(--c,#c49a24);border-radius:3px 3px 0 0;min-height:1px}.fbars span{font-size:9px;opacity:.75}.fbars small{font-size:8px;opacity:.8;white-space:nowrap}
 .erow .chk.fl{grid-column:1/-1;font-size:13px}
+body.editmode .plate.fin strong{border-bottom:2px dashed #8a5a32;cursor:text}body.editmode .plate.fin strong::after{content:" ✎";font-size:.75em;opacity:.7}body.editmode .plate.fin strong.editing{border:0}body.editmode .plate.fin strong.editing::after{content:none}
+.fxb{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}.fxb button{border:1.5px solid #c9a27a;background:#fff8ec;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}.fxb button.dang{border-color:#e3a1a1;color:#b3261e}.fxb button.armed{background:#b3261e;color:#fff}.fxb.main{margin:12px 0}
 </style>
 </head>
 <body>
@@ -316,7 +318,7 @@ body.guiding #addFab,body.guiding #todo,body.guiding #cam{display:none!important
 <div class="acctMenu" id="acctMenu" hidden></div>
 <div class="toprow" id="toprow"><span class="pill"><span class="dot" id="syncdot"></span><span id="synctxt">טוען…</span></span><span class="where" id="where">כל הבית</span></div>
 <div id="todo" hidden></div><div id="guide" hidden></div>
-<div id="addFab" hidden><div id="addMenu" hidden role="menu"><button type="button" role="menuitem" data-add="cab">🗄️ הוסף ארונית חדשה</button><button type="button" role="menuitem" data-add="dresser">🗃️ הוסף שידה חדשה</button><button type="button" role="menuitem" data-add="drawer">➕ הוסף מגירה בשידה קיימת</button><button type="button" role="menuitem" data-add="layout">🛋️ סידור הבית (הזזה, סיבוב וגודל)</button><button type="button" role="menuitem" data-add="backup">☁️ גיבוי לגוגל שיטס</button><button type="button" role="menuitem" data-add="video">🎬 סרטון הסבר על האפליקציה</button><button type="button" role="menuitem" data-add="guide">🎓 הדרכה: מה יש בבית?</button></div><button type="button" id="addBtn" aria-expanded="false" aria-controls="addMenu">➕ הוספת אלמנטים</button></div>
+<div id="addFab" hidden><div id="addMenu" hidden role="menu"><button type="button" role="menuitem" data-add="cab">🗄️ הוסף ארונית חדשה</button><button type="button" role="menuitem" data-add="dresser">🗃️ הוסף שידה חדשה</button><button type="button" role="menuitem" data-add="drawer">➕ הוסף מגירה בשידה קיימת</button><button type="button" role="menuitem" data-add="finc">💰 הוסף מקור הכנסה</button><button type="button" role="menuitem" data-add="fcat">🧾 הוסף קטגוריית הוצאה</button><button type="button" role="menuitem" data-add="fsub">➕ הוסף שורת הוצאה בקטגוריה</button><button type="button" role="menuitem" data-add="layout">🛋️ סידור הבית (הזזה, סיבוב וגודל)</button><button type="button" role="menuitem" data-add="backup">☁️ גיבוי לגוגל שיטס</button><button type="button" role="menuitem" data-add="video">🎬 סרטון הסבר על האפליקציה</button><button type="button" role="menuitem" data-add="guide">🎓 הדרכה: מה יש בבית?</button></div><button type="button" id="addBtn" aria-expanded="false" aria-controls="addMenu">➕ הוספת אלמנטים</button></div>
 <div id="layBar" hidden><div id="layTxt"></div><div id="layBtns"></div></div><div id="placeBar" hidden><span id="placeTxt"></span><button type="button" data-pb="cancel">ביטול</button></div>
 <div id="editBar" hidden><span>✎ מצב עריכה</span><div><button type="button" data-eb="adv">עוד אפשרויות</button><button type="button" data-eb="done" class="main">סיום</button></div></div>
 <div class="hint" id="hint">אצבע אחת מזיזה · צביטה לזום · סיבוב בשתי אצבעות מסובב את הבית</div>
@@ -341,6 +343,6 @@ body.guiding #addFab,body.guiding #todo,body.guiding #cam{display:none!important
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=54"></script>
+<script src="app.js?v=55"></script>
 </body>
 </html>
