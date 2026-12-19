@@ -650,12 +650,13 @@ function flowFromSheet(expRows,balRows){const cats=parseExpTab(expRows),{inc,exp
   const ck=s=>key(s).replace(/^הוצאות/,'');
   for(const e of exp){const k=ck(e.name);if(cats.some(c=>{const x=ck(c.name);return x&&k&&(x.includes(k)||k.includes(x))}))continue;cats.push({name:e.name,subs:[{name:e.name,avg:e.avg,m:{}}]})}
   return {type:'flow',v:1,income:inc,cats}}
-function normFlow(F){if(!F)return null;F.income=Array.isArray(F.income)?F.income:[];F.cats=Array.isArray(F.cats)?F.cats:[];for(const i of F.income)if(!i.m||typeof i.m!=='object')i.m={};for(const c of F.cats){c.subs=Array.isArray(c.subs)?c.subs:[];for(const s of c.subs)if(!s.m||typeof s.m!=='object')s.m={}}return F}
+function normFlow(F){if(!F)return null;F.income=Array.isArray(F.income)?F.income:[];F.cats=Array.isArray(F.cats)?F.cats:[];const U=r=>{if(r.u&&typeof r.u==='object')for(const k in r.u)if(r.u[k]!=null&&r.u[k]!=='')r.m[k]=r.u[k]};for(const i of F.income){if(!i.m||typeof i.m!=='object')i.m={};U(i)}for(const c of F.cats){c.subs=Array.isArray(c.subs)?c.subs:[];for(const s of c.subs){if(!s.m||typeof s.m!=='object')s.m={};U(s)}}return F}
 // a new copy from the sheet keeps what was set here: the 🔒 marks, actual incomes, and rows that were added by hand
 function mergeFlow(nf,old){if(!old)return nf;const ok=x=>key(x.name);
-  for(const c of nf.cats){const oc=old.cats.find(x=>ok(x)===ok(c));if(!oc)continue;for(const s of c.subs){const os=oc.subs.find(x=>ok(x)===ok(s));if(os&&os.lock!=null)s.lock=os.lock}for(const os of oc.subs)if(os.man&&!c.subs.some(x=>ok(x)===ok(os)))c.subs.push(os)}
+  for(const c of nf.cats){const oc=old.cats.find(x=>ok(x)===ok(c));if(!oc)continue;for(const s of c.subs){const os=oc.subs.find(x=>ok(x)===ok(s));if(os&&os.lock!=null)s.lock=os.lock;if(os&&os.u)s.u={...os.u}}for(const os of oc.subs)if(os.man&&!c.subs.some(x=>ok(x)===ok(os)))c.subs.push(os)}
   for(const oc of old.cats)if(oc.man&&!nf.cats.some(x=>ok(x)===ok(oc)))nf.cats.push(oc);
-  for(const i of nf.income){const oi=old.income.find(x=>ok(x)===ok(i));if(oi&&oi.m)i.m={...oi.m}}
+  for(const i of nf.income){const oi=old.income.find(x=>ok(x)===ok(i));if(oi&&oi.m)i.m={...oi.m};if(oi&&oi.u)i.u={...oi.u}}
+  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;
   for(const oi of old.income)if(oi.man&&!nf.income.some(x=>ok(x)===ok(oi)))nf.income.push(oi);
   return nf}
 function applyFlowRows(expRows,balRows,at){const nf=flowFromSheet(expRows,balRows);if(!nf)return null;normFlow(nf);mergeFlow(nf,FLOWDOC);nf.sheetAt=at;FLOWDOC=nf;saveFlow();return nf}
@@ -717,7 +718,7 @@ function farrow(R,pts,col,w=56,head=true){for(let i=0;i<pts.length-1;i++){const 
 // an element of the complex: clickable, and movable and turnable in "arranging the house" (kept in PREFS.layout.deco)
 function fplace(R,lid,cu,cv,id,build){decoG(R,lid,cu,cv,inner=>{const g=new THREE.Group();g.position.set(cu*K,0,cv*K);g.userData.obj=id;inner.add(g);build(g)});return decoAt(lid,cu,cv)}
 // an amount of the complex that can be changed in place: the monthly average, or the amount of the month shown
-const fref=(obj,field)=>{const V=FV,avg=!V||V.mode==='avg',md=V&&V.mode;return {flow:true,get amt(){const x=avg?obj[field]:obj.m[md];return x==null||x===''?null:+x},set amt(v){if(avg)obj[field]=v;else obj.m[md]=v}}};
+const fref=(obj,field)=>{const V=FV,avg=!V||V.mode==='avg',md=V&&V.mode;return {flow:true,get amt(){const x=avg?obj[field]:obj.m[md];return x==null||x===''?null:+x},set amt(v){if(avg)obj[field]=v;else{obj.m[md]=v;if(obj.u)delete obj.u[md]}}}};
 const fobj=(id,kind,title,total,color,x)=>{const o={id,kind,title,total,color,delta:null,...x};FOBJ.push(o);return o};
 function buildFlow3D(R){
   FOBJ=[];const V=FV=computeFlow();
@@ -787,7 +788,7 @@ function flowStep(dir){const V=FV;if(!V)return;const list=['avg',...V.ms.filter(
 function fbars(vals,col){const mx=Math.max(1,...vals.map(x=>x[1]||0));return `<div class="fbars" style="--c:${col}">${vals.map(([s,a])=>`<div title="${esc(labelOf(s)+': '+fmt(a||0))}"><small class="n">${a?esc(short(a)):''}</small><i style="height:${Math.round((a||0)/mx*100)}%"></i><span>${esc(HM[s%12].slice(0,3))}</span></div>`).join('')}</div>`}
 const fwin=V=>{const e=V.mode==='avg'?V.L:V.mode;return e==null?[]:Array.from({length:12},(_,i)=>e-11+i)};
 function flowPanel(o){const V=FV;
-  if(!V||(!V.inc.length&&!V.cats.length))return (SHEETAT?`<div class="box"><b>הסנכרון מהגיליון פעיל, אבל הקוד שלו ישן ולא שולח את ההכנסות וההוצאות.</b>\nכדי לעדכן:\n1. לוחצים כאן על "העתקת הקוד".\n2. פותחים את Apps Script, מוחקים את הקוד הישן ומדביקים את החדש.\n3. שומרים, בוחרים למעלה את הפונקציה setup ולוחצים "הפעלה".\nתוך דקה הקופסאות והחפצים יופיעו במתחם.</div><div class="mbar"><button class="sbtn" type="button" data-copy="script">העתקת הקוד</button></div><div class="msg" id="copyMsg"></div>`:'')+`<div class="box">כאן רואים איך הכסף זורם בכל חודש: כמה <b>נכנס</b> (חדר מקורות ההכנסה), כמה <b>יוצא לתשלומים</b> (חדר פירוט ההוצאות), ומה <b>נשאר</b> ועובר לחדר הנזיל ולחדר הנעול.\n\nאפשר להזין את ההכנסות וההוצאות בעריכה, או לסנכרן אותן מהגיליון: הלשוניות "פירוט הוצאות" ו"מאזן כספים".</div>${canEdit()?'<button class="tbtn main" type="button" data-fe="1">הוספת הכנסות והוצאות</button>':''}${canEdit()?flowImportForm():''}`;
+  if(!V||(!V.inc.length&&!V.cats.length))return (SHEETAT?`<div class="box"><b>הסנכרון מהגיליון פעיל, אבל הקוד שלו ישן ולא שולח את ההכנסות וההוצאות.</b>\nכדי לעדכן:\n1. לוחצים כאן על "העתקת הקוד".\n2. פותחים את Apps Script, מוחקים את הקוד הישן ומדביקים את החדש.\n3. שומרים, בוחרים למעלה את הפונקציה setup ולוחצים "הפעלה".\nתוך דקה הקופסאות והחפצים יופיעו במתחם.</div><div class="mbar"><button class="sbtn" type="button" data-copy="script">העתקת הקוד</button></div><div class="msg" id="copyMsg"></div>`:'')+`<div class="box">כאן רואים איך הכסף זורם בכל חודש: כמה <b>נכנס</b> (חדר מקורות ההכנסה), כמה <b>יוצא לתשלומים</b> (חדר פירוט ההוצאות), ומה <b>נשאר</b> ועובר לחדר הנזיל ולחדר הנעול.\n\nאפשר להזין את ההכנסות וההוצאות בעריכה, או לסנכרן אותן מהגיליון: הלשוניות "פירוט הוצאות" ו"מאזן כספים".</div>${canEdit()?'<div class="fxb main"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button></div>':''}${canEdit()?'<button class="tbtn main" type="button" data-fe="1">הוספת הכנסות והוצאות</button>':''}${canEdit()?flowImportForm():''}`;
   const W=fwin(V),mlab=V.mode==='avg'?'בממוצע חודשי (12 החודשים האחרונים)':'ב'+V.label;
   if(o.kind==='finc'){const x=V.inc[o.i];if(!x)return '';const ms=Object.keys(x.x.m).filter(k=>x.x.m[k]!=null&&x.x.m[k]!=='').map(Number).sort((a,b)=>b-a);
     return `<div class="box"><div class="coins">${'<i></i>'.repeat(10)}</div>${esc(x.name)} מכניס ${mlab}: <b class="n${canEdit()?' ed':''}"${edAttr(fref(x.x,'exp'))}>${esc(fmt(x.v))}</b>${x.est?'\n(זה הסכום הצפוי. אפשר לרשום סכום בפועל לחודש הזה בעריכה)':''}\nצפי חודשי: <span class="n">${esc(fmt(+x.x.exp||0))}</span> · <span class="n">${V.incT?Math.round(x.v/V.incT*100):0}%</span> מכל ההכנסות</div>${ms.length?`<div class="box" style="white-space:normal"><table><tr><th>חודש</th><th class="r">בפועל</th></tr>${ms.map(s=>`<tr><td>${esc(labelOf(s))}</td><td class="r"><span class="n">${esc(fmt(+x.x.m[s]))}</span></td></tr>`).join('')}</table></div>`:''}${canEdit()?`<div class="fxb main"><button type="button" data-fx="ren:inc:${o.i}">✏️ שינוי שם</button><button type="button" class="dang" data-fx="del:inc:${o.i}">🗑 מחיקת מקור ההכנסה</button></div>`:''}`}
@@ -797,13 +798,13 @@ function flowPanel(o){const V=FV;
   const a=V.act,gap=a?V.left-(a.liq+a.lock):null;
   return `<div class="box">${mlab}</div><div class="calc"><div class="row"><span>💰 נכנס (כל מקורות ההכנסה)</span><span class="n up">${esc(fmt(V.incT))}</span></div><div class="row"><span>🧾 יוצא לתשלומים</span><span class="n down">${esc(sgn(-V.spent))}</span></div>${V.depT?`<div class="row"><span>🔒 הפקדות לחיסכון (נשאר שלנו)</span><span class="n">${esc(fmt(V.depT))}</span></div>`:''}<div class="row tot"><span>נשאר לנו ועובר לבית</span><span class="n">${esc(fmt(V.left))}</span></div></div>
   ${a?`<div class="calc"><div class="row"><span><b>מה קרה בפועל בבית ב${esc(a.month)}</b></span><span></span></div><div class="row"><span>💧 החדר הנזיל</span><span class="n">${esc(sgn(a.liq))}</span></div><div class="row"><span>🔒 החדר הנעול</span><span class="n">${esc(sgn(a.lock))}</span></div><div class="row tot"><span>סה״כ השינוי בבית</span><span class="n">${esc(sgn(a.liq+a.lock))}</span></div><div class="row"><span>פער בין החישוב למה שקרה בפועל</span><span class="n">${esc(sgn(-gap))}</span></div></div><div class="box">${Math.abs(gap)<1?'החישוב תואם בדיוק את השינוי בבית ✓':'הפער נוצר בדרך כלל מ: עליות וירידות בקופות ובהשקעות, הוצאות שלא נרשמו, הכנסות נוספות (למשל מענק או החזר), או הפקדות של המעסיק לפנסיה ולהשתלמות שלא עוברות דרך המשכורת.'}</div>`:`<div class="box">כדי לראות כמה באמת עבר לכל חדר, צריך בבית את החודש הזה ואת החודש שלפניו.</div>`}
-  <div class="split2"><div class="comp green"><h4>הכנסות</h4>${V.inc.map(x=>`<div><span>${esc(x.name)}</span><span>${esc(fmt(x.v))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.incT))}</span></div></div><div class="comp red"><h4>הוצאות</h4>${V.cats.map(c=>`<div><span>${esc(c.name)}${c.lockT?' 🔒':''}</span><span>${esc(fmt(c.t))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.expT))}</span></div></div></div>`}
+  <div class="split2"><div class="comp green"><h4>הכנסות</h4>${V.inc.map(x=>`<div><span>${esc(x.name)}</span><span>${esc(fmt(x.v))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.incT))}</span></div></div><div class="comp red"><h4>הוצאות</h4>${V.cats.map(c=>`<div><span>${esc(c.name)}${c.lockT?' 🔒':''}</span><span>${esc(fmt(c.t))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.expT))}</span></div></div></div>${canEdit()?'<div class="fxb main"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button></div>':''}`}
 // the editor section
 function flowImportForm(){return FB&&MODE==='live'?`<div class="opt"><h3>מהגיליון</h3><p class="muted">הסנכרון האוטומטי שולח עכשיו גם את הלשוניות "פירוט הוצאות" ו"מאזן כספים". אם הסנכרון הוגדר לפני העדכון הזה, מעתיקים שוב את הקוד (בחלק "ייבוא, גיבוי ופרטיות") ומדביקים אותו ב-Apps Script במקום הקוד הישן. אפשר גם לייבא פעם אחת עכשיו:</p><label class="f">קישור לגיליון<input type="url" id="flowUrl" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/..." value="${esc(localStorage.getItem('money-house:sheet')||'')}"></label><button class="tbtn main" type="button" data-act="importFlow">ייבוא ההכנסות וההוצאות מהגיליון</button><div class="msg" id="flowMsg"></div></div>`:''}
 function flowSec(){const F=flowData(),V=FV;
-  if(!F)return `<p class="muted">כאן מזינים את ההכנסות וההוצאות החודשיות, והן מופיעות במתחם שמאחורי הבית.</p><button class="sbtn" type="button" data-act="flowstart">להתחיל עם קטגוריות בסיסיות</button>`+flowImportForm();
+  if(!F)return `<p class="muted">כאן מזינים את ההכנסות וההוצאות החודשיות, והן מופיעות במתחם שמאחורי הבית.</p>${canEdit()?'<div class="fxb main"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button></div>':''}<button class="sbtn" type="button" data-act="flowstart">להתחיל עם קטגוריות בסיסיות</button>`+flowImportForm();
   const mode=V?V.mode:'avg',ms=V?V.ms:[],avg=mode==='avg';
-  let h=`<p class="muted">${F.sheetAt?'הנתונים מגיעים מהגיליון (עדכון אחרון: '+esc(new Date(F.sheetAt).toLocaleString('he-IL'))+'). סכום שמשנים כאן יוחלף בסנכרון הבא. סימוני 🔒 ושורות שנוספו כאן נשמרים.':'הנתונים נשמרים כאן באפליקציה.'}</p>
+  let h=`${canEdit()?'<div class="fxb main" style="margin-bottom:8px"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button></div>':''}<p class="muted">${F.sheetAt?'הנתונים מגיעים מהגיליון (עדכון אחרון: '+esc(new Date(F.sheetAt).toLocaleString('he-IL'))+'). סכום שמשנים כאן יוחלף בסנכרון הבא. סימוני 🔒 ושורות שנוספו כאן נשמרים.':'הנתונים נשמרים כאן באפליקציה.'}</p>
   <label class="f">הסכומים שמוצגים ונערכים<select id="fmode">${['avg',...ms.slice().reverse()].map(s=>`<option value="${s}"${s===mode?' selected':''}>${s==='avg'?'ממוצע חודשי (12 החודשים האחרונים)':esc(labelOf(s))}</option>`).join('')}</select></label>
   ${avg?'<p class="muted">בממוצע: שדה ריק = חישוב אוטומטי מהחודשים (המספר האפור). מספר שרושמים קובע את הממוצע ידנית.</p>':''}<b>💰 מקורות הכנסה</b>`;
   h+=F.income.map((x,i)=>`<div class="erow">${inp(`F:income.${i}.name`,x.name,{ph:'שם',al:'מקור הכנסה'})}${inp(avg?`F:income.${i}.exp`:`F:income.${i}.m.${mode}`,avg?x.exp:x.m[mode],{t:'n',cls:'amt',ph:avg?'סכום':String(x.exp||0),al:avg?'צפי חודשי':'בפועל'})}${delB(`F:income.${i}`,'מחיקת '+x.name)}</div>`).join('')+addB('F:income',{name:'',exp:0,m:{},man:true},'מקור הכנסה');
@@ -821,7 +822,322 @@ async function importFlow(url,msgEl){const say=(t,ok)=>{msgEl.textContent=t;msgE
   const j=await r.json(),vr=j.valueRanges||[];const nf=applyFlowRows((vr[0]||{}).values||[],(vr[1]||{}).values||[],Date.now());
   if(!nf){say('לא מצאנו בלשוניות את המבנה המוכר (עמודה "קטגוריה" וחודשים בשורה הראשונה).');return}
   localStorage.setItem('money-house:sheet',url.trim());rebuildAll();renderEditor();say(`יובאו ${nf.income.length} מקורות הכנסה ו-${nf.cats.length} קטגוריות הוצאה.`,true)}
+document.addEventListener('click',e=>{if(e.target.closest('[data-upl]'))openUpload()});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act=importFlow]');if(!b)return;b.disabled=true;try{await importFlow($('flowUrl').value,$('flowMsg'))}finally{b.disabled=false}});
+/* ---------- uploading files: credit card and bank statements, payslips, pension reports. Excel and CSV are read here in the browser; PDF and pictures go to the AI server the admin set up. Nothing enters the house before the user approves ---------- */
+const UPMAX=15e6;let XLSXP=null,AICFG=null,UP=null;
+const loadXLSX=()=>XLSXP||(XLSXP=new Promise((ok,no)=>{if(window.XLSX)return ok(window.XLSX);const s=document.createElement('script');s.src='vendor/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{XLSXP=null;no(new Error('xlsx'))};document.head.appendChild(s)}));
+function upDate(v){if(v==null||v==='')return null;
+  if(typeof v==='number'){if(v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return {y:d.getUTCFullYear(),m:d.getUTCMonth()+1,d:d.getUTCDate()}}return null}
+  const s=String(v).trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return {y:+m[1],m:+m[2],d:+m[3]};
+  m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2}|\d{4})\b/);if(m){let y=+m[3];if(y<100)y+=2000;return {y,m:+m[2],d:+m[1]}}
+  m=s.match(/^(\d{1,2})[\/.\-](\d{4})$/);if(m)return {y:+m[2],m:+m[1],d:1};return null}
+const upSeq=d=>d&&d.m>=1&&d.m<=12&&d.y>1990&&d.y<2100?d.y*12+d.m-1:null;
+function upNum(v){if(v==null||v==='')return null;if(typeof v==='number')return isFinite(v)?v:null;let s=String(v).replace(/[₪$€,\s\u200e\u200f\u202a-\u202e]/g,'');let neg=false;
+  if(/^\(.*\)$/.test(s)){neg=true;s=s.slice(1,-1)}if(/-$/.test(s)){neg=true;s=s.slice(0,-1)}if(!/^-?\d+(\.\d+)?$/.test(s))return null;const x=+s;return neg?-x:x}
+const mkOf=d=>String(d||'').toLowerCase().replace(/\d+/g,' ').replace(/[^\u05d0-\u05eaa-z&' ]/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,3).join(' ')||String(d||'').trim();
+const CARDRX=/ויזה|visa|ישראכרט|isracard|מסטרקרד|מאסטרקארד|mastercard|(^|\s)כאל(\s|$)|\bcal\b|מקס איט|max\b|לאומי קארד|אמריקן אקספרס|amex|דיינרס|diners|כרטיס(י)? אשראי|חיוב כרטיס|חיוב לכרטיס/i;
+const XFERRX=/העברה בין חשבונות|העברה לחשבון שלי|פיקדון|פקדון|הפקדה לחיסכון|תכנית חיסכון|העברה מחשבון/;
+// a sheet: find the header row (a date, a description and an amount), then read the rows under it. A new header row further down starts another table
+function upSheet(rows,fname){const out=[];let C=null,card=false;
+  const hdr=r=>{const H=(r||[]).map(x=>String(x??'').replace(/\s+/g,' ').trim());const f=(rx,no)=>H.findIndex((h,i)=>h&&h.length<40&&rx.test(h)&&!(no&&no.includes(i)));
+    const ds=f(/שם בית ה?עסק|בית ה?עסק|שם ה?עסק|תיאור|תאור|פירוט|הפעולה|סוג פעולה|פרטים|description/i);const dt=f(/תאריך חיוב|מועד חיוב/)>=0?f(/תאריך חיוב|מועד חיוב/):f(/תאריך|date/i);
+    const chg=f(/סכום ה?חיוב|לחיוב|חיוב בש|סכום בש"?ח/),db=f(/^חובה|חובה$|^בחובה/),cr=f(/זכות/),am=chg>=0?chg:f(/סכום|amount/i,[db,cr]);
+    if(ds<0||dt<0||(am<0&&db<0&&cr<0))return null;return {ds,dt,am,db,cr,cat:f(/ענף|קטגוריה|category/i),card:chg>=0||/בית ה?עסק/.test(H[ds])}};
+  for(const r of rows){const h=hdr(r);if(h){C=h;card=h.card;continue}if(!C||!r)continue;
+    const d=upDate(r[C.dt]),desc=String(r[C.ds]??'').replace(/\s+/g,' ').trim(),seq=upSeq(d);if(seq==null||!desc||/סה"?כ|סך הכל|total/i.test(desc))continue;
+    let amt=null,dir='out';if(C.db>=0||C.cr>=0){const a=upNum(r[C.db]),b=upNum(r[C.cr]);if(a)amt=Math.abs(a);else if(b){amt=Math.abs(b);dir='in'}}
+    if(amt==null&&C.am>=0){const a=upNum(r[C.am]);if(a==null||!a)continue;if(card)amt=a;else{amt=Math.abs(a);dir=a<0?'out':'in'}}
+    if(!amt)continue;out.push({seq,date:`${d.d}/${d.m}/${d.y}`,desc,amt:Math.round(amt*100)/100,dir,hint:C.cat>=0?String(r[C.cat]??'').trim():'',card})}
+  const isCard=out.length&&out.filter(x=>x.card).length>out.length/2;
+  return {kind:isCard?'credit':'bank',items:out.map(({card,...x})=>({...x,type:isCard?(x.amt<0?'refund':'expense'):null})),balances:[]}}
+async function upLocal(file){const XL=await loadXLSX();const buf=new Uint8Array(await file.arrayBuffer());let wb;
+  if(/\.(csv|txt)$/i.test(file.name)){let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(_){t=new TextDecoder('windows-1255').decode(buf)}wb=XL.read(t.replace(/^\ufeff/,''),{type:'string',raw:true})}
+  else wb=XL.read(buf,{type:'array',cellDates:false});
+  const all={kind:'bank',items:[],balances:[]};let nc=0;
+  for(const n of wb.SheetNames){const rows=XL.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''});const r=upSheet(rows,file.name);if(r.kind==='credit')nc+=r.items.length;all.items.push(...r.items)}
+  if(nc>all.items.length/2){all.kind='credit';for(const x of all.items)x.type=x.dir==='in'||x.amt<0?'refund':'expense'}
+  return all}
+// AI for PDF and pictures: the admin's server holds the key; the app only knows its address
+async function aiCfg(){if(AICFG)return AICFG;if(!(FB&&MODE==='live'&&user))return null;try{const d=await INFO().doc('ai').get();const x=d&&d.exists&&d.data();if(x&&x.url)AICFG=x}catch(_){}return AICFG}
+function fileB64(file){return new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]||'');fr.onerror=()=>no(fr.error);fr.readAsDataURL(file)})}
+async function imgB64(file){const url=URL.createObjectURL(file);try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
+  const s=Math.min(1,2000/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.86).split(',')[1]}finally{URL.revokeObjectURL(url)}}
+const AIERR={auth:'לא הצלחנו לאמת את החשבון שלך. נסו להתנתק ולהתחבר שוב.',blocked:'החשבון חסום.',limit:'הגעת למספר הקבצים המקסימלי החודש. אפשר להמשיך בחודש הבא.',glimit:'הגענו למכסה החודשית של כל המשתמשים. פנו למנהל האפליקציה.',nokey:'מנהל האפליקציה עוד לא סיים להגדיר את הבינה המלאכותית.',big:'הקובץ גדול מדי.',long:'הקובץ ארוך מדי לקריאה אחת. נסו לפצל אותו לכמה קבצים קטנים.',refused:'הבינה המלאכותית לא הסכימה לקרוא את הקובץ.',read:'לא הצלחנו לקרוא את הקובץ. אם הוא מוגן בסיסמה, פתחו אותו ושמרו עותק בלי סיסמה.',api:'שירות הבינה המלאכותית לא ענה כרגע. נסו שוב בעוד כמה דקות.'};
+async function upAI(file){const cfg=await aiCfg();if(!cfg)throw new Error(FB&&MODE==='live'?'קריאת PDF ותמונות עוד לא הופעלה על ידי מנהל האפליקציה. בינתיים אפשר להעלות קובצי אקסל או CSV (מורידים אותם מאתר הבנק או חברת האשראי).':'קריאת PDF ותמונות עובדת רק כשמחוברים עם חשבון Google.');
+  const isImg=/^image\//.test(file.type),data=isImg?await imgB64(file):await fileB64(file);const F=flowData()||{income:[],cats:[]};
+  const body=JSON.stringify({t:await firebase.auth().currentUser.getIdToken(),name:file.name,mime:isImg?'image/jpeg':'application/pdf',data,cats:F.cats.map(c=>({n:c.name,s:c.subs.map(s=>s.name)})),inc:F.income.map(i=>i.name)});
+  let j;try{const r=await fetch(cfg.url,{method:'POST',body});j=await r.json()}catch(_){throw new Error('אין חיבור לשרת הבינה המלאכותית. בדקו את החיבור לאינטרנט ונסו שוב.')}
+  if(!j||!j.ok)throw new Error(AIERR[j&&j.err]||'קריאת הקובץ נכשלה.');UP&&(UP.quota={used:j.used,limit:j.limit});
+  const d=j.data||{};const items=(d.items||[]).map(x=>{const dd=upDate(x.date);return {seq:upSeq(dd),date:dd?`${dd.d}/${dd.m}/${dd.y}`:String(x.date||''),desc:String(x.desc||'').trim(),amt:Math.round((+x.amount||0)*100)/100,dir:x.dir==='in'?'in':'out',type:x.type||null,aiCat:x.cat||'',aiSub:x.sub||''}}).filter(x=>x.seq!=null&&x.amt&&x.desc);
+  if(d.kind==='payslip'){const pen=items.filter(x=>x.type==='pension'),sal=items.find(x=>x.type==='salary');const t=sum(pen.map(x=>x.amt));
+    if(sal&&t)items.push({seq:sal.seq,date:sal.date,desc:'הפרשות לפנסיה ולגמל מהמשכורת',amt:t,dir:'in',type:'salgross'})}
+  return {kind:d.kind||'other',items,balances:(d.balances||[]).filter(b=>+b.amount>0).map(b=>({name:String(b.name||'').trim(),company:String(b.company||'').trim(),product:b.product||'other',amt:Math.round(+b.amount),date:b.date||''}))}}
+// classification: what the user approved before comes first, then the kind of row, then the names of businesses
+const UPG=[
+  [/סלקום|פרטנר|partner|הוט\b|hot\b|בזק|\byes\b|גולן טלקום|רמי לוי תקשורת|פלאפון|pelephone|אקספון|xfone|019|012 |013 |וואלה מובייל|we4g|cellcom/i,/תקשורת|סלול|אינטרנט|טלפון/,'תקשורת','סלולר ואינטרנט',/סלול|אינטרנט|טלפון|תקשורת/],
+  [/netflix|נטפליקס|spotify|ספוטיפיי|youtube|יוטיוב|apple\.com|icloud|google|disney|דיסני|amazon prime|chatgpt|openai|anthropic|claude/i,/תקשורת|מנוי/,'תקשורת','מנויים',/מנוי|סטרימ/],
+  [/מכבי|כללית|מאוחדת|לאומית|סופר.?פארם|super.?pharm|\bbe\b|גוד פארם|בית מרקחת|רופא|מרפא|קופת חולים|אופטי|שיניים|דנטל|פיזיותרפ/i,/בריאות|רפוא/,'בריאות','רפואה ותרופות',/רפוא|תרופ|פארם/],
+  [/ביטוח רכב|ביטוח חובה|מקיף רכב/,/רכב|תחבור/,'רכב','ביטוח רכב',/ביטוח/],
+  [/ביטוח|הראל|מגדל|הפניקס|כלל ביטוח|מנורה|איילון|aig|שירביט|wesure|ליברה|libra/i,/ביטוח|בריאות/,'ביטוחים','ביטוחים',/ביטוח/],
+  [/(^|\s)פז(\s|$)|דלק|סונול|דור אלון|\bten\b|טן |yellow|ילו |סדש|תדלוק|דלקן/i,/רכב|תחבור/,'רכב','דלק',/דלק/],
+  [/פנגו|pango|סלופארק|cellopark|חני|כביש 6|כביש חוצה|דרך ארץ|מנהרות הכרמל|נתיבי איילון/i,/רכב|תחבור/,'רכב','חניה וכבישי אגרה',/חני|כביש|אגרה/],
+  [/מוסך|צמיג|רישוי|טסט|מכון רישוי|חלפים|ליסינג/,/רכב|תחבור/,'רכב','טיפולים ורישוי',/טיפול|מוסך|רישוי/],
+  [/רב.?קו|rav.?kav|רכבת ישראל|אגד|(^|\s)דן(\s|$)|מטרופולין|אפיקים|קווים|gett|גט טקסי|יאנגו|yango|uber|מונית|מוניות|בירד|bird|lime/i,/רכב|תחבור/,'רכב','תחבורה ציבורית ומוניות',/תחבור|ציבור|מונית/],
+  [/איקאה|ikea|\bace\b|אייס|הום סנטר|home center|ביתילי|נעמן|מקס סטוק|max stock|ksp|\bbug\b|באג|ebay|איביי|aliexpress|עלי אקספרס|amazon|אמזון|temu|טמו|שקם אלקטריק|מחסני חשמל|אלקטרה|טמבור|ריהוט/i,/קניות|בית/,'קניות','לבית וקניות אונליין',/בית|אונליין|כלי/],
+  [/חברת החשמל|חשמל|electric/i,/קבוע|חשמל|דיור|בית/,'הוצאות קבועות','חשמל',/חשמל/],
+  [/תאגיד|מי אביבים|מי שבע|הגיחון|מי כרמל|מי רעננה|מים /,/קבוע|מים|דיור|בית/,'הוצאות קבועות','מים',/מים/],
+  [/סופרגז|אמישראגז|פזגז|דור גז|גז /,/קבוע|גז|דיור|בית/,'הוצאות קבועות','גז',/גז/],
+  [/ארנונה|עיריי|עיריית|מועצה/,/קבוע|ארנונה|דיור|בית/,'הוצאות קבועות','ארנונה',/ארנונה/],
+  [/ועד בית|ועד הבית/,/קבוע|דיור|בית/,'הוצאות קבועות','ועד בית',/ועד/],
+  [/שכר דירה|שכירות|משכנתא|משכנתה/,/תשלומים על|דירה|דיור|משכנת|נכס|קבוע/,'הוצאות קבועות','שכר דירה / משכנתא',/דירה|משכנת|שכירות/],
+  [/גן |גנון|מעון|צהרון|בית ספר|בי"ס|ביה"ס|חוג|קייטנ|שמרטף|משרד החינוך|אגרת|תלבושת|טויס|toys|בייבי|baby|שילב|ספרים|סטימצקי|צומת ספרים/i,/ילד|גן|חינוך|חוג/,'ילדים וחינוך','גן, בית ספר וחוגים',/גן|חוג|חינוך|ספר/],
+  [/זארה|zara|קסטרו|castro|פוקס|fox|h&m|רנואר|גולף|תמנון|אמריקן איגל|נעלי|shein|שיין|terminal x|טרמינל|nike|נייקי|adidas|אדידס|הודיס|מנגו|mango|ביגוד|אופנה|next/i,/ביגוד|קניות/,'קניות','ביגוד והנעלה',/ביגוד|בגד|נעל/],
+  [/מלון|hotel|booking|בוקינג|airbnb|אל על|el al|ישראייר|ארקיע|wizz|ryanair|טיסה|טיסות|נופש|צימר|איסתא|issta|expedia/i,/הוואי|פנאי|חופש|נופש/,'פנאי וחופשות','חופשות',/חופש|נופש|טיס/],
+  [/מסעד|קפה|cafe|coffee|ארומה|aroma|גרג|מקדונלד|mcdonald|בורגר|burger|פיצ|pizza|דומינו|wolt|וולט|תן ביס|10bis|סושי|שווארמ|פלאפל|גלידה|יס פלאנט|סינמה|cinema|הופעה|כרטיסים|eventim|פאב/i,/הוואי|פנאי|חופש|בילוי|מסעד/,'פנאי וחופשות','אוכל בחוץ ובילויים',/אוכל|מסעד|בחוץ|בילוי/],
+  [/שופרסל|רמי לוי|יוחננוף|ויקטורי|מגה |אושר עד|טיב טעם|יינות ביתן|חצי חינם|סופר|מכולת|מרכול|קרפור|carrefour|am:pm|ampm|פרש מרקט|זול ובגדול|קשת טעמים|ירקות|פירות|מאפי|קצבי|נתיב החסד|סטופ מרקט|מעדני/i,/קניות|סופר|מזון|מכולת/,'קניות','סופר ומזון',/סופר|מזון|מכולת/],
+  [/תרומ|צדקה|מעשר|עמותה|ע"ר|ישיבת|בית כנסת|כולל |קופת העיר|נדרים פלוס/,/מעשר|תרומ|צדק/,'מעשרות ותרומות','תרומות',/תרומ|מעשר|צדק/],
+  [/עמלה|עמלת|דמי ניהול חשבון|ריבית חובה|דמי כרטיס/,/בנק|עמל/,'בנק ועמלות','עמלות וריביות',/עמל|ריבית/],
+  [/משיכת מזומן|כספומט|\batm\b|משיכה מבנקט/i,/מזומן/,'מזומן','משיכות מזומן',/מזומן/]];
+const TAXRX=/מס הכנסה|רשות המסים|ביטוח לאומי|מע"?מ|מס רכישה|מס שבח|מקדמות מס/,SALRX=/משכורת|שכר עבודה|^שכר|salary|משכ'/i,PENRX=/פנסי|גמל|השתלמות|מבטחים|מקפת|אלטשולר|מיטב|מור גמל|אנליסט|ילין|פסגות|הלמן|אינפיניטי|מנורה.*פנסי|הראל.*פנסי|מגדל.*(פנסי|גמל)|כלל.*(פנסי|גמל)|הפניקס.*(פנסי|גמל)/;
+const fcFind=(F,rx)=>F.cats.find(c=>rx.test(c.name));
+const enc=(c,s)=>'e:'+c+'|'+s;
+function expDest(F,catRx,nc,ns,srx){const c=fcFind(F,catRx);if(!c)return enc(nc,ns);const s=c.subs.find(x=>srx.test(x.name));return enc(c.name,s?s.name:ns)}
+function upSuggest(it,F,kind){const k=mkOf(it.desc);if(F.learn&&F.learn[k])return {d:F.learn[k],how:'learn'};
+  const t=it.type,d=it.desc,h=it.hint||'';
+  if(t==='card_bill'||(kind==='bank'&&it.dir==='out'&&CARDRX.test(d)))return {d:'s',how:'card'};
+  if(t==='transfer'||XFERRX.test(d))return {d:'s',how:'xfer'};
+  if(t==='salgross'||t==='salary'||(it.dir==='in'&&SALRX.test(d))){const i=F.income.find(x=>/משכורת|שכר/.test(x.name));return {d:'i:'+(i?i.name:'משכורת'),how:'rule'}}
+  if(t==='tax'||TAXRX.test(d)){if(it.dir==='in'&&!t)return {d:'i:'+((F.income.find(x=>/קצב|ביטוח לאומי/.test(x.name))||{}).name||'קצבאות והחזרים'),how:'rule'};const c=fcFind(F,/מיסים|(^|\s)מס(\s|$)/)||F.cats.find(x=>/^תשלומים\s*$/.test(x.name));return {d:c?enc(c.name,(c.subs.find(x=>/מיס|מס/.test(x.name))||{name:'מיסים'}).name):enc('תשלומים','מיסים'),how:'rule'}}
+  if(t==='pension'||t==='saving'||(it.dir==='out'&&PENRX.test(d))){const co=mkOf(d).split(' ')[0],L=F.cats.filter(c=>LOCKRX.test(c.name)||c.subs.some(s=>subLock(c,s)));const c=L.find(c=>co&&(c.name.includes(co)||c.subs.some(s=>s.name.includes(co))))||L.find(c=>/^(חיסכון|חסכון|פנסי|הפקדות)/.test(c.name));const nm=(d.match(PENRX)||[''])[0]?d.replace(/\d+/g,'').trim().slice(0,30):'הפקדות';
+    if(c){const s=c.subs.find(x=>key(x.name)===key(nm))||c.subs.find(x=>subLock(c,x)&&mkOf(x.name).split(' ')[0]===mkOf(nm).split(' ')[0]);return {d:enc(c.name,s?s.name:nm),how:'rule',lock:true}}return {d:enc('חיסכון ופנסיה',nm),how:'rule',lock:true}}
+  if(it.dir==='in'&&kind!=='credit'&&t!=='refund'){if(/קצבת ילדים|קצבת ילד|גמלת ילד/.test(d))return {d:'i:'+((F.income.find(x=>/קצב/.test(x.name))||{}).name||'קצבת ילדים'),how:'rule'};
+    return {d:'i:'+((F.income.find(x=>/אחר/.test(x.name))||{}).name||'הכנסות אחרות'),how:'guess'}}
+  for(const [rx,crx,nc,ns,srx] of UPG)if(rx.test(d))return {d:expDest(F,crx,nc,ns,srx),how:'rule'};
+  if(it.aiCat){const c=F.cats.find(x=>key(x.name)===key(it.aiCat));const s=c&&c.subs.find(x=>key(x.name)===key(it.aiSub));return {d:enc(c?c.name:it.aiCat,s?s.name:(it.aiSub||it.aiCat)),how:'ai'}}
+  for(const [rx,crx,nc,ns,srx] of UPG)if(h&&rx.test(h))return {d:expDest(F,crx,nc,ns,srx),how:'rule'};
+  if(h){const c=F.cats.find(x=>key(x.name)&&(key(h).includes(key(x.name))||key(x.name).includes(key(h))));if(c)return {d:enc(c.name,c.subs[0]?c.subs[0].name:h),how:'guess'}}
+  return {d:enc((fcFind(F,/שונות|כללי/)||{}).name||'שונות',h||'שונות'),how:'guess'}}
+const gsum=g=>Math.round(sum(g.items.map(x=>x.v))*(g.dest.startsWith('i:')?-100:100))/100;
+const destLabel=d=>d==='s'?'🚫 לא להכניס':d.startsWith('i:')?'💰 '+d.slice(2):'🧾 '+d.slice(2).replace('|',' › ');
+// pension report balances go to the locked room of the month that is open in the house
+const PRODN={pension:'קרן פנסיה',gemel:'קופת גמל',hishtalmut:'קרן השתלמות',investment_gemel:'קופת גמל להשקעה',insurance_savings:'ביטוח מנהלים',other:'חיסכון'};
+const PRODRX={pension:/פנסי/,gemel:/גמל/,hishtalmut:/השתלמות/,investment_gemel:/גמל.*השקע|השקע/,insurance_savings:/מנהלים|ביטוח/,other:/חיסכון|חסכון/};
+function balSuggest(b){const m=B();if(!m)return 's';const prx=PRODRX[b.product]||PRODRX.other,co=mkOf(b.company||b.name).split(' ')[0];let best=null,bs=0;
+  m.holdings.forEach((c,ci)=>{if(isLiq(c))return;c.rows.forEach((r,ri)=>{const t=c.cat+' '+r.loc;let s=0;if(co&&t.includes(co))s+=2;if(prx.test(t))s+=1;if(s>bs){bs=s;best='h:'+ci+':'+ri}})});
+  if(bs>=2)return best;const ci=m.holdings.findIndex(c=>!isLiq(c)&&prx.test(c.cat));return ci>=0?'n:'+ci:'nc'}
+function balName(b){return [PRODN[b.product]||'',b.company].filter(Boolean).join(' ')||b.name||'חיסכון'}
+// the dialog
+function openUpload(){if(!canEdit()){toast(B()?'אי אפשר לערוך כרגע':'צריך קודם נתונים בבית');return}closeAddUI();
+  UP={files:[],groups:[],bals:[],busy:0,hashes:[],quota:null,mode:'rep'};const el=document.createElement('div');el.id='addDlg';el.className='addwrap';
+  el.innerHTML=`<div class="adlg fixed updlg" role="dialog" aria-modal="true" aria-label="העלאת קבצים"><h3>📄 העלאת קבצים</h3><div id="upBody"></div></div>`;document.body.appendChild(el);
+  const t=navTop();if(!(t&&t.t==='dlg'))navPush({t:'dlg'});el.addEventListener('click',upClick);el.addEventListener('change',upChange);upRender()}
+function upRender(){const b=$('upBody');if(!b||!UP)return;const F=flowData()||{income:[],cats:[]};
+  const files=UP.files.map(f=>`<li class="${f.st}">${f.st==='wait'?'⏳':f.st==='ok'?'✅':'⚠️'} <b>${esc(f.name)}</b>${f.msg?`<small>${esc(f.msg)}</small>`:''}</li>`).join('');
+  let h=`<p class="muted">מעלים פירוט חיובי אשראי, דף חשבון בנק, תלוש משכורת או דוח פנסיה, גמל או השתלמות. האפליקציה מסדרת כל שורה במקום המתאים בבית, ואת/ה מאשר/ת לפני שמשהו נשמר.</p>
+  <label class="tbtn main upick">➕ בחירת קבצים<input type="file" id="upFile" multiple accept=".xlsx,.xls,.csv,.txt,.pdf,image/*" hidden></label>
+  <p class="muted" style="font-size:12.5px">📊 אקסל ו-CSV נקראים כאן במכשיר, בחינם. 📄 PDF ותמונות נשלחים לקריאה לבינה מלאכותית (Anthropic), והאפליקציה לא שומרת את הקובץ עצמו${UP.quota?` (השתמשת ב-${UP.quota.used} מתוך ${UP.quota.limit} קבצים החודש)`:''}.</p>${files?`<ul class="uplist">${files}</ul>`:''}`;
+  if(UP.groups.length||UP.bals.length){const opts=upOpts(F);const n=sum(UP.groups.map(g=>g.items.length)),ms=[...new Set(UP.groups.flatMap(g=>g.items.map(x=>x.seq)))].sort((a,b)=>a-b);
+    const tot=d=>sum(UP.groups.filter(g=>g.dest===d||(d==='in'?g.dest.startsWith('i:'):d==='out'?g.dest.startsWith('e:'):false)).map(gsum));
+    h+=`<div class="upsum">נמצאו <b>${n}</b> שורות${ms.length?` · ${esc(ms.map(labelOf).join(', '))}`:''}<br>💰 הכנסות: <b class="n">${esc(fmt(tot('in')))}</b> · 🧾 הוצאות: <b class="n">${esc(fmt(tot('out')))}</b></div>
+    <p class="muted" style="font-size:12.5px">לכל שורה כבר נבחר המקום שאליו היא נכנסת. אפשר לשנות בכל רשימה. ⚠️ מסמן ניחוש, כדאי לבדוק אותו. מה שתאשר/י ייזכר, ובפעם הבאה העסק הזה ייכנס לאותו מקום.</p>`;
+    const why={dup:'המשכורת הזאת כבר מופיעה בדף הבנק, אז היא לא נספרת פעמיים',card:'תשלום של כרטיס אשראי: כדי לא לספור פעמיים, את הפירוט מעלים מקובץ האשראי',xfer:'העברה בין החשבונות שלך: הכסף נשאר בבית',learn:'כמו שאישרת בפעם הקודמת',guess:'ניחוש, כדאי לבדוק'};
+    h+=`<div class="upgroups">${UP.groups.map((g,i)=>`<div class="upg${g.how==='guess'?' guess':''}${g.dest==='s'?' skip':''}"><div class="ugh"><b>${g.how==='guess'?'⚠️ ':''}${esc(g.label)}</b><span class="n">${esc(fmt(gsum(g)))}</span></div><small>${g.items.length>1?g.items.length+' פעמים · ':''}${esc([...new Set(g.items.map(x=>labelOf(x.seq)))].join(', '))}${g.hint?' · '+esc(g.hint):''}${why[g.how]&&(!/^(card|xfer|dup)$/.test(g.how)||g.dest==='s')?' · '+esc(why[g.how]):''}</small><select data-ug="${i}" aria-label="לאן נכנס ${esc(g.label)}">${opts.replace(`value="${esc(g.dest)}"`,`value="${esc(g.dest)}" selected`)}</select></div>`).join('')}</div>`;
+    if(UP.bals.length){const m=B();h+=`<h4 class="uph">🔒 יתרות לחדר הכספים הנעולים <small>(יעודכן בחודש ${esc(m?m.month:'')})</small></h4>`+UP.bals.map((b,i)=>`<div class="upg"><div class="ugh"><b>${esc(balName(b))}</b><span class="n">${esc(fmt(b.amt))}</span></div>${b.date?`<small>נכון ל-${esc(b.date)}</small>`:''}<select data-ub="${i}">${balOpts(b).replace(`value="${esc(b.dest)}"`,`value="${esc(b.dest)}" selected`)}</select></div>`).join('')}
+    const conf=upConflicts();if(conf)h+=`<div class="upconf"><b>בחלק מהחודשים כבר יש סכומים באותן שורות</b> (${esc(conf)}).<label class="chk"><input type="radio" name="upmode" value="rep"${UP.mode==='rep'?' checked':''}> להחליף אותם בסכומים מהקבצים (מומלץ אם אלה אותן הוצאות)</label><label class="chk"><input type="radio" name="upmode" value="add"${UP.mode==='add'?' checked':''}> להוסיף לסכומים הקיימים (אם אלה הוצאות אחרות)</label></div>`;
+    h+=`<div class="abtn"><button type="button" class="main" data-up="ok"${UP.busy?' disabled':''}>✓ אישור והכנסה לבית</button><button type="button" data-up="cancel">ביטול</button></div>`}
+  else h+=`<div class="abtn"><button type="button" data-up="cancel">סגירה</button></div>`;
+  b.innerHTML=h}
+function upOpts(F){const L=[],seen=new Set(),add=(v,t)=>{if(seen.has(v))return;seen.add(v);L.push(`<option value="${esc(v)}">${esc(t)}</option>`)};
+  let h='<optgroup label="הכנסות">';F.income.forEach(i=>add('i:'+i.name,'💰 '+i.name));for(const g of UP.groups)if(g.dest.startsWith('i:'))add(g.dest,destLabel(g.dest)+(F.income.some(i=>'i:'+i.name===g.dest)?'':' (חדש)'));add('newi','➕ מקור הכנסה חדש…');h+=L.splice(0).join('')+'</optgroup><optgroup label="הוצאות">';
+  F.cats.forEach(c=>c.subs.forEach(s=>add(enc(c.name,s.name),'🧾 '+c.name+' › '+s.name+(subLock(c,s)?' 🔒':''))));for(const g of UP.groups)if(g.dest.startsWith('e:'))add(g.dest,destLabel(g.dest)+(upExists(F,g.dest)?'':' (חדש)'));add('newe','➕ שורת הוצאה חדשה…');
+  return h+L.join('')+'</optgroup><option value="s">🚫 לא להכניס</option>'}
+const upExists=(F,d)=>{const [c,s]=d.slice(2).split('|');const cc=F.cats.find(x=>x.name===c);return !!(cc&&cc.subs.some(x=>x.name===s))};
+function balOpts(b){const m=B();if(!m)return '<option value="s">🚫 לא להכניס</option>';let h='';
+  m.holdings.forEach((c,ci)=>{if(isLiq(c))return;h+=`<optgroup label="${esc(c.cat)}">`+c.rows.map((r,ri)=>`<option value="h:${ci}:${ri}">עדכון: ${esc(first(r.loc))} (${esc(fmt(r.amt))})</option>`).join('')+`<option value="n:${ci}">➕ מגירה חדשה ב${esc(c.cat)}</option></optgroup>`});
+  return h+`<option value="nc">➕ שידה חדשה: ${esc(PRODN[b.product]||'חיסכון')}</option><option value="s">🚫 לא להכניס</option>`}
+function upConflicts(){const F=flowData();if(!F)return '';const L=new Set();
+  for(const g of UP.groups){if(g.dest==='s')continue;const r=upRow(F,g.dest,false);if(!r)continue;for(const it of g.items)if(r.m[it.seq]!=null&&r.m[it.seq]!==''&&!(r.u&&r.u[it.seq]!=null))L.add(labelOf(it.seq))}return [...L].join(', ')}
+function upRow(F,d,make,lock){if(d.startsWith('i:')){const n=d.slice(2);let r=F.income.find(x=>x.name===n);if(!r&&make){r={name:n,exp:0,m:{},man:true,newr:true};F.income.push(r)}return r}
+  const [cn,sn]=d.slice(2).split('|');let c=F.cats.find(x=>x.name===cn);if(!c){if(!make)return null;c={name:cn,man:true,subs:[]};F.cats.push(c)}
+  let s=c.subs.find(x=>x.name===sn);if(!s&&make){s={name:sn,man:true,m:{}};if(lock)s.lock=true;c.subs.push(s)}return s}
+async function upClick(e){const el=$('addDlg');if(e.target===el||e.target.closest('[data-up=cancel]')){UP=null;closeAdd();return}
+  if(e.target.closest('[data-up=ok]'))upApply()}
+function upChange(e){const t=e.target;
+  if(t.id==='upFile'){const fs=[...t.files];t.value='';upFiles(fs);return}
+  if(t.name==='upmode'){UP.mode=t.value;return}
+  if(t.dataset.ub!=null){UP.bals[+t.dataset.ub].dest=t.value;return}
+  if(t.dataset.ug!=null){const g=UP.groups[+t.dataset.ug];let v=t.value;
+    if(v==='newi'){const n=(prompt('שם מקור ההכנסה החדש','')||'').trim();if(!n){upRender();return}v='i:'+n}
+    else if(v==='newe'){const F=flowData()||{cats:[]};const c=(prompt('באיזו קטגוריה? (שם קיים או חדש)'+(F.cats.length?'\nקיימות: '+F.cats.map(x=>x.name).join(', '):''),'')||'').trim();if(!c){upRender();return}const s=(prompt('שם השורה בקטגוריה '+c,g.label)||'').trim();if(!s){upRender();return}v=enc(c,s)}
+    g.dest=v;g.how='user';upRender()}}
+async function fhash(file){try{const b=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());return [...new Uint8Array(b)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('')}catch(_){return file.name+':'+file.size}}
+async function upFiles(fs){if(!UP)return;const F0=flowData()||{};
+  for(const file of fs){const f={name:file.name,st:'wait',msg:''};UP.files.push(f);UP.busy++;upRender();
+    try{if(file.size>UPMAX)throw new Error('הקובץ גדול מדי (עד 15MB).');const hsh=await fhash(file);
+      if((F0.upl||[]).some(x=>x.h===hsh)||UP.hashes.includes(hsh))throw new Error('הקובץ הזה כבר הועלה, ולכן הוא לא נקרא שוב, כדי לא לספור פעמיים.');
+      const ext=(file.name.match(/\.([a-z0-9]+)$/i)||['',''])[1].toLowerCase();let r;
+      if(/^(xlsx|xls|csv|txt|xlsm|ods)$/.test(ext)){f.msg='קורא את הקובץ…';upRender();r=await upLocal(file)}
+      else if(ext==='pdf'||/^image\//.test(file.type)){f.msg='הבינה המלאכותית קוראת את הקובץ (עד דקה)…';upRender();r=await upAI(file)}
+      else throw new Error('סוג קובץ לא מוכר. אפשר להעלות: אקסל, CSV, PDF או תמונה.');
+      if(!r.items.length&&!r.balances.length)throw new Error(ext==='pdf'||/^image/.test(file.type)?'לא נמצאו בקובץ סכומים.':'לא נמצאה בקובץ טבלה עם תאריך, תיאור וסכום.');
+      UP.hashes.push(hsh);upAdd(r,file.name,hsh);const KN={credit:'פירוט אשראי',bank:'דף חשבון בנק',payslip:'תלוש משכורת',pension:'דוח חיסכון',other:'מסמך'};
+      f.st='ok';f.msg=`${KN[r.kind]||'מסמך'} · ${r.items.length} שורות${r.balances.length?' · '+r.balances.length+' יתרות':''}`}
+    catch(err){f.st='err';f.msg=err&&err.message||'שגיאה בקריאת הקובץ'}
+    UP.busy--;upRender()}}
+function upAdd(r,fname,h){const F=flowData()||{income:[],cats:[]};
+  for(const it of r.items){const s=upSuggest(it,F,r.kind),k=it.type==='salgross'?'#salgross':mkOf(it.desc);let g=UP.groups.find(x=>x.k===k);
+    if(!g){g={k,label:it.desc,items:[],dest:s.d,how:s.how,lock:!!s.lock,hint:it.hint||'',src:r.kind,sal:it.type==='salary'};UP.groups.push(g)}
+    const v=it.dir==='in'?-it.amt:it.amt;g.items.push({...it,v,file:fname})}
+  for(const b of r.balances){b.dest=balSuggest(b);UP.bals.push(b)}
+  for(const g of UP.groups)if(g.src==='payslip'&&g.sal&&g.how!=='user'&&g.dest!=='s'&&UP.groups.some(o=>o!==g&&o.src==='bank'&&o.dest===g.dest&&o.items.some(x=>g.items.some(y=>y.seq===x.seq)))){g.dest='s';g.how='dup'}
+  UP.groups.sort((a,b)=>(a.dest==='s')-(b.dest==='s')||(b.how==='guess')-(a.how==='guess')||Math.abs(gsum(b))-Math.abs(gsum(a)))}
+function upApply(){if(!UP||UP.busy)return;const F=ensureFlow();F.learn=F.learn||{};const add=UP.mode==='add';let nr=0,nb=0;
+  for(const g of UP.groups){if(g.k!=='#salgross')F.learn[g.k]=g.dest;if(g.dest==='s')continue;const inc=g.dest.startsWith('i:');
+    const r=upRow(F,g.dest,true,g.lock||PENRX.test(g.dest)||LOCKRX.test(g.dest));if(!r)continue;r.u=r.u&&typeof r.u==='object'?r.u:{};
+    const per={};for(const it of g.items){const v=inc?-it.v:it.v;per[it.seq]=(per[it.seq]||0)+v}
+    for(const s in per){const v=Math.round(per[s]*100)/100;const base=r.u[s]!=null?+r.u[s]:add?(+r.m[s]||0):0;r.u[s]=Math.round((base+v)*100)/100;nr++}
+    if(r.newr){delete r.newr;const vs=Object.values(r.u).map(Number);r.exp=Math.round(sum(vs)/vs.length)}}
+  for(const k in F.learn)if(!k)delete F.learn[k];
+  F.upl=(F.upl||[]).concat(UP.hashes.map(h=>({h,at:Date.now()}))).slice(-300);normFlow(F);saveFlow();
+  const m=B();if(m&&UP.bals.some(b=>b.dest!=='s')){for(const b of UP.bals){if(b.dest==='s')continue;const [t,a,c]=b.dest.split(':');
+      if(t==='h'){const row=m.holdings[+a]&&m.holdings[+a].rows[+c];if(row){row.amt=b.amt;nb++}}
+      else if(t==='n'){const cat=m.holdings[+a];if(cat){cat.rows.push({loc:balName(b),amt:b.amt});nb++}}
+      else{const nm=PRODN[b.product]||'חיסכון';let cat=m.holdings.find(x=>!isLiq(x)&&x.cat===nm);if(!cat){cat={cat:nm,kidFund:false,rows:[]};m.holdings.push(cat)}cat.rows.push({loc:balName(b),amt:b.amt});nb++}}
+    saveCur()}
+  UP=null;closeAdd();rebuildAll();if(edOpen)renderEditor();toast(`✓ נכנסו ${nr} סכומים${nb?` ו-${nb} יתרות לחדר הנעול`:''}`,5000);setTimeout(()=>goRoom(nb&&!nr?'locked':'expense'),80)}
+// admin: the AI server is a small Google Apps Script web app that holds the key. The app keeps only its address (appinfo/ai)
+function aiServerScript(){const c=window.FIREBASE_CONFIG||{};return `// "הכסף שלנו" - שרת הבינה המלאכותית לקריאת קבצים (PDF ותמונות)
+// המפתח של Anthropic נשמר רק כאן, ב-Script Properties, בשם ANTHROPIC_KEY. הוא אף פעם לא נשלח לאפליקציה.
+var FIREBASE_API_KEY = '${c.apiKey||''}';
+var FIREBASE_PROJECT = '${c.projectId||''}';
+var MODEL = 'claude-haiku-5-5';
+var PER_USER_MONTH = 30;   // כמה קבצים כל משתמש יכול לקרוא בחודש
+var ALL_USERS_MONTH = 2000; // תקרה חודשית לכל המשתמשים יחד
+
+function doGet() {
+  var key = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_KEY');
+  return out_({ ok: true, server: 'money-house-ai', key: !!key });
+}
+
+function doPost(e) {
+  try {
+    var req = JSON.parse(e.postData.contents);
+    var key = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_KEY');
+    if (!key) return out_({ ok: false, err: 'nokey' });
+    var who = verify_(req.t);
+    if (!who) return out_({ ok: false, err: 'auth' });
+    if (blocked_(who.uid, req.t)) return out_({ ok: false, err: 'blocked' });
+    if (!req.data || req.data.length > 20000000) return out_({ ok: false, err: 'big' });
+    var q = take_(who.uid);
+    if (q.err) return out_({ ok: false, err: q.err });
+    var res = ask_(key, req);
+    if (res.err) { give_(who.uid); return out_({ ok: false, err: res.err }); }
+    return out_({ ok: true, data: res.data, used: q.used, limit: PER_USER_MONTH });
+  } catch (err) {
+    return out_({ ok: false, err: 'read', msg: String(err).slice(0, 200) });
+  }
+}
+
+function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+// בדיקה שהבקשה הגיעה ממשתמש מחובר של האפליקציה
+function verify_(idToken) {
+  if (!idToken) return null;
+  var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, {
+    method: 'post', contentType: 'application/json', payload: JSON.stringify({ idToken: idToken }), muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return null;
+  var u = (JSON.parse(r.getContentText()).users || [])[0];
+  return u && u.localId ? { uid: u.localId, email: u.email || '' } : null;
+}
+function blocked_(uid, idToken) {
+  var r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + FIREBASE_PROJECT + '/databases/(default)/documents/blocked/' + uid, {
+    headers: { Authorization: 'Bearer ' + idToken }, muteHttpExceptions: true });
+  return r.getResponseCode() === 200;
+}
+
+// מכסות: לכל משתמש ולכולם יחד, לפי חודש
+function take_(uid) {
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var p = PropertiesService.getScriptProperties(), m = Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyyMM');
+    var ku = 'u_' + m + '_' + uid, ka = 'all_' + m;
+    var nu = Number(p.getProperty(ku) || 0), na = Number(p.getProperty(ka) || 0);
+    if (nu >= PER_USER_MONTH) return { err: 'limit' };
+    if (na >= ALL_USERS_MONTH) return { err: 'glimit' };
+    p.setProperty(ku, String(nu + 1)); p.setProperty(ka, String(na + 1));
+    return { used: nu + 1 };
+  } finally { lock.releaseLock(); }
+}
+function give_(uid) {
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var p = PropertiesService.getScriptProperties(), m = Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyyMM');
+    ['u_' + m + '_' + uid, 'all_' + m].forEach(function (k) { var n = Number(p.getProperty(k) || 0); if (n > 0) p.setProperty(k, String(n - 1)); });
+  } finally { lock.releaseLock(); }
+}
+
+var SCHEMA = { type: 'object', additionalProperties: false, required: ['kind', 'items', 'balances'], properties: {
+  kind: { type: 'string', enum: ['credit', 'bank', 'payslip', 'pension', 'other'] },
+  items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['date', 'desc', 'amount', 'dir', 'type', 'cat', 'sub'], properties: {
+    date: { type: 'string' }, desc: { type: 'string' }, amount: { type: 'number' },
+    dir: { type: 'string', enum: ['in', 'out'] },
+    type: { type: 'string', enum: ['salary', 'income', 'tax', 'pension', 'saving', 'expense', 'refund', 'card_bill', 'transfer'] },
+    cat: { type: 'string' }, sub: { type: 'string' } } } },
+  balances: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'company', 'product', 'amount', 'date'], properties: {
+    name: { type: 'string' }, company: { type: 'string' },
+    product: { type: 'string', enum: ['pension', 'gemel', 'hishtalmut', 'investment_gemel', 'insurance_savings', 'other'] },
+    amount: { type: 'number' }, date: { type: 'string' } } } } } };
+
+function ask_(key, req) {
+  var cats = (req.cats || []).map(function (c) { return '- ' + c.n + ': ' + (c.s || []).join(', '); }).join('\\n') || '(none yet)';
+  var inc = (req.inc || []).join(', ') || '(none yet)';
+  var prompt = 'Read this Israeli household financial document and return its data as JSON.\\n' +
+    'kind: credit = credit card statement, bank = bank account statement, payslip = salary slip, pension = pension/gemel/hishtalmut report.\\n' +
+    'items: every money movement. date as YYYY-MM-DD (for credit cards use the charge date if shown, else the purchase date). desc = the business or action name exactly as written (Hebrew). amount = positive number in shekels (for installments use the amount charged this month). dir = out (money leaves) or in (money arrives).\\n' +
+    'type: salary (net pay), income (other income), tax (income tax, national insurance, VAT, municipal tax), pension (deposit to pension/gemel/hishtalmut), saving (deposit to savings), expense, refund (money returned for a purchase), card_bill (a bank line paying a credit card bill), transfer (between the family\\'s own accounts).\\n' +
+    'For a payslip return only: the net pay as one salary item, and one pension item per fund for the employee plus employer deposits to pension, gemel and hishtalmut (dir out). Do not return taxes deducted from the salary.\\n' +
+    'For a pension/gemel/hishtalmut report return the current balance of each fund in balances (company = the fund company in Hebrew, date = the balance date), and items only for deposits shown.\\n' +
+    'cat and sub: for expenses choose the best existing category and row from this list, or suggest a short new Hebrew name if nothing fits. Leave empty for income.\\n' + cats + '\\n' +
+    'Existing income sources: ' + inc + '\\n' +
+    'Do not invent data. Skip totals and summary lines.';
+  var block = /^image\\//.test(req.mime)
+    ? { type: 'image', source: { type: 'base64', media_type: req.mime, data: req.data } }
+    : { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: req.data } };
+  var body = { model: MODEL, max_tokens: 16000, output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+    messages: [{ role: 'user', content: [block, { type: 'text', text: prompt }] }] };
+  var r = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', { method: 'post', contentType: 'application/json',
+    headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21' }, payload: JSON.stringify(body), muteHttpExceptions: true });
+  var code = r.getResponseCode(), j = {};
+  try { j = JSON.parse(r.getContentText()); } catch (e) {}
+  if (code === 400 && /pdf|document|image|password|encrypt/i.test(r.getContentText())) return { err: 'read' };
+  if (code !== 200) return { err: 'api' };
+  if (j.stop_reason === 'refusal') return { err: 'refused' };
+  if (j.stop_reason === 'max_tokens') return { err: 'long' };
+  var t = (j.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('');
+  try { return { data: JSON.parse(t) }; } catch (e) { return { err: 'read' }; }
+}
+`}
+function openAiSetup(){closeAddUI();const el=document.createElement('div');el.id='addDlg';el.className='addwrap';
+  el.innerHTML=`<div class="adlg fixed updlg" role="dialog" aria-modal="true" aria-label="הגדרת הבינה המלאכותית"><h3>🤖 קריאת PDF ותמונות בעזרת בינה מלאכותית</h3><div id="aiBody"><p>טוען…</p></div></div>`;document.body.appendChild(el);
+  const t=navTop();if(!(t&&t.t==='dlg'))navPush({t:'dlg'});
+  el.addEventListener('click',async e=>{if(e.target===el||e.target.closest('[data-ai=close]')){closeAdd();return}
+    const c=e.target.closest('[data-ai=copy]');if(c){try{await navigator.clipboard.writeText(aiServerScript());c.textContent='הקוד הועתק ✓'}catch(_){const ta=$('aiCode');ta.hidden=false;ta.select()}return}
+    const s=e.target.closest('[data-ai=save]');if(s){const u=$('aiUrl').value.trim(),msg=$('aiMsg');if(!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u)){msg.textContent='הכתובת צריכה להתחיל ב-https://script.google.com/';return}
+      s.disabled=true;msg.textContent='בודק את השרת…';try{const r=await fetch(u);const j=await r.json();if(!j||j.server!=='money-house-ai')throw 0;
+        await INFO().doc('ai').set({url:u,at:Date.now()});AICFG={url:u};msg.textContent=j.key?'✓ מעולה! השרת עובד והמפתח מוגדר. מעכשיו כל המשתמשים יכולים להעלות PDF ותמונות.':'השרת נשמר ועובד, אבל עוד חסר בו המפתח (צעד 3).'}
+      catch(err){msg.textContent=err&&err.code==='permission-denied'?'אין הרשאה לשמור. צריך לעדכן את כללי האבטחה מתוך מאגר הנרשמים.':'לא הצלחנו להתחבר לשרת. בדקו שבחרתם "Anyone" (פירוש: "כל אחד") בצעד 5, ושהעתקתם את כל הכתובת.'}s.disabled=false}});
+  let cur='';Promise.resolve().then(()=>INFO().doc('ai').get()).then(d=>{cur=d&&d.exists&&d.data().url||''}).catch(()=>{}).then(()=>{const b=$('aiBody');if(!b)return;
+    b.innerHTML=`<p class="muted">${cur?'✓ השרת כבר מוגדר. אפשר להחליף אותו כאן.':'פעם אחת בלבד: מקימים שרת קטן וחינמי ב-Google Apps Script. הוא שומר את המפתח בצורה פרטית, וכך כל המשתמשים יכולים לקרוא קבצים בלי שהמפתח ייחשף.'}</p>
+    <ol class="aisteps"><li><b>מפתח מ-Anthropic:</b> נכנסים ל-console.anthropic.com ונרשמים. ב-<b>Billing</b> (פירוש: "חיוב") טוענים סכום קטן, למשל 5 דולר. ב-<b>Limits</b> (פירוש: "מגבלות") אפשר לקבוע תקרת הוצאה חודשית. ב-<b>API Keys</b> (פירוש: "מפתחות") לוחצים <b>Create Key</b> (פירוש: "יצירת מפתח") ומעתיקים אותו.</li>
+    <li><b>פרויקט חדש:</b> נכנסים ל-script.google.com, לוחצים <b>New project</b> (פירוש: "פרויקט חדש"), מוחקים את מה שכתוב שם ומדביקים את הקוד:<br><button type="button" class="sbtn" data-ai="copy">העתקת קוד השרת</button><textarea id="aiCode" hidden rows="5" dir="ltr">${esc(aiServerScript())}</textarea> ואז שומרים (סמל הדיסקט).</li>
+    <li><b>שמירת המפתח:</b> בתפריט הצד לוחצים על גלגל השיניים <b>Project Settings</b> (פירוש: "הגדרות הפרויקט"). למטה, ב-<b>Script Properties</b> (פירוש: "מאפייני הסקריפט"), לוחצים <b>Add script property</b> (פירוש: "הוספת מאפיין"). בשם כותבים <b dir="ltr">ANTHROPIC_KEY</b>, בערך מדביקים את המפתח, ולוחצים <b>Save</b> (פירוש: "שמירה").</li>
+    <li><b>פרסום:</b> למעלה לוחצים <b>Deploy</b> (פירוש: "פרסום") ואז <b>New deployment</b> (פירוש: "פרסום חדש"). ליד <b>Select type</b> (פירוש: "בחירת סוג") לוחצים על גלגל השיניים ובוחרים <b>Web app</b> (פירוש: "אפליקציית רשת").</li>
+    <li>ב-<b>Execute as</b> (פירוש: "להריץ בשם") בוחרים <b>Me</b> (פירוש: "אני"). ב-<b>Who has access</b> (פירוש: "למי יש גישה") בוחרים <b>Anyone</b> (פירוש: "כל אחד"). זה בטוח: השרת עונה רק למשתמשים מחוברים של האפליקציה, ויש מכסה לכל משתמש. לוחצים <b>Deploy</b> ומאשרים את ההרשאות (אם מופיע "Google hasn't verified this app", לוחצים <b>Advanced</b> ואז <b>Go to…</b>).</li>
+    <li>מעתיקים את ה-<b>Web app URL</b> (פירוש: "כתובת האפליקציה") ומדביקים כאן:</li></ol>
+    <label class="af"><span>כתובת השרת</span><input id="aiUrl" type="url" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(cur)}"></label>
+    <div class="abtn"><button type="button" class="main" data-ai="save">שמירה ובדיקה</button><button type="button" data-ai="close">סגירה</button></div><div class="msg" id="aiMsg"></div>
+    <p class="muted" style="font-size:12.5px">עלות משוערת עם Haiku: אגורה עד שתיים לכל קובץ. כל משתמש מוגבל ל-30 קבצים בחודש, וכל המשתמשים יחד ל-2,000 (אפשר לשנות בראש הקוד).</p>`})}
 function demoFlow(){const s1=seqOf('נובמבר 26');const M=(base,vary,ph=0)=>{const m={};for(let k=0;k<12;k++){const v=Math.round(base*(1+vary*Math.sin(k*1.7+ph)));if(v>0)m[s1-11+k]=v}return m};const S=(name,m,x)=>({name,m,...x});
   return {type:'flow',v:1,income:[{name:'משכורת הורה א׳',exp:14500,m:{}},{name:'משכורת הורה ב׳',exp:11800,m:{}},{name:'שכירות מדירה מושכרת',exp:3400,m:{}}],
     cats:[{name:'רכב',subs:[S('דלק',M(850,.2,1)),S('ביטוח רכב',M(380,0)),S('טיפולים ותיקונים',M(250,.9,2))]},{name:'תקשורת',subs:[S('סלולר',M(120,0)),S('אינטרנט',M(95,0))]},
@@ -1094,7 +1410,7 @@ let edOpen=false,edSnap=null;const openSecs=new Set(['liq']);
 const B=()=>STATE.months[viewIdx];
 function secFor(o){if(!o)return 'liq';if(/^f(inc|cat|flow)$/.test(o.kind))return 'flow';if(o.kind==='safe')return 'liq';if(o.kind==='notours'||o.kind==='ours')return 'split';if(o.kind==='tv')return 'hist';if(o.id&&o.id.startsWith('kid'))return 'kids';if(o.cat)return 'lock';return 'liq'}
 function getPath(k){const [pre,path]=k.split(':');let o=pre==='H'?STATE.history:pre==='F'?flowData():B();if(!path)return o;for(const p of path.split('.'))o=o==null?o:o[p];return o}
-function setPath(k,val){const [pre,path]=k.split(':');const ps=path.split('.');const last=ps.pop();let o=pre==='H'?STATE.history:pre==='F'?flowData():B();for(const p of ps)o=o[p];o[last]=val}
+function setPath(k,val){const [pre,path]=k.split(':');if(pre==='F'){const mm=path.match(/^(.*)\.m\.(\d+)$/);if(mm){const row=getPath('F:'+mm[1]);if(row&&row.u)delete row.u[mm[2]]}}const ps=path.split('.');const last=ps.pop();let o=pre==='H'?STATE.history:pre==='F'?flowData():B();for(const p of ps)o=o[p];o[last]=val}
 const inp=(k,v,o={})=>`<input data-k="${esc(k)}"${o.t?` data-t="${o.t}"`:''}${o.part?` data-part="${o.part}"`:''} class="${o.cls||''}" value="${esc(v??'')}"${o.ph?` placeholder="${esc(o.ph)}"`:''}${o.t==='n'?' inputmode="decimal"':''} aria-label="${esc(o.al||o.ph||'')}">`;
 const delB=(k,al)=>`<button class="del" type="button" data-act="del" data-k="${esc(k)}" aria-label="${esc(al||'מחיקה')}">✕</button>`;
 const addB=(k,tpl,t)=>`<button class="add" type="button" data-act="add" data-k="${esc(k)}" data-tpl="${esc(JSON.stringify(tpl))}">+ ${esc(t)}</button>`;
@@ -1504,7 +1820,7 @@ function renderDock(){
   if(GDEMO)status('הדגמה · בית לדוגמה בזמן ההדרכה','warn');else status(MODE==='live'?'הנתונים שלך · '+D.cur.month:MODE==='local'?'מקומי · '+D.cur.month:'הדגמה · נתונים לדוגמה',MODE==='demo'?'warn':'ok');
 }
 $('addBtn').addEventListener('click',()=>{const m=$('addMenu');m.hidden=!m.hidden;$('addBtn').setAttribute('aria-expanded',String(!m.hidden))});
-$('addMenu').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;if(/^f(inc|cat|sub)$/.test(b.dataset.add)){closeAddMenu();flowAdd(b.dataset.add);return}if(b.dataset.add==='video'){closeAddMenu();openVideo();return}if(b.dataset.add==='guide'){closeAddMenu();startGuide();return}if(b.dataset.add==='backup'){closeAddMenu();if(!B()){showWelcome(COL?'empty':'signin');return}openEditor('data');setTimeout(()=>{const d=$('bakSheet');if(d)d.scrollIntoView({block:'center',behavior:'smooth'})},500);return}if(b.dataset.add==='layout'){closeAddMenu();enterLay()}else setPlace(b.dataset.add)});
+$('addMenu').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;if(/^f(inc|cat|sub)$/.test(b.dataset.add)){closeAddMenu();flowAdd(b.dataset.add);return}if(b.dataset.add==='fup'){closeAddMenu();openUpload();return}if(b.dataset.add==='video'){closeAddMenu();openVideo();return}if(b.dataset.add==='guide'){closeAddMenu();startGuide();return}if(b.dataset.add==='backup'){closeAddMenu();if(!B()){showWelcome(COL?'empty':'signin');return}openEditor('data');setTimeout(()=>{const d=$('bakSheet');if(d)d.scrollIntoView({block:'center',behavior:'smooth'})},500);return}if(b.dataset.add==='layout'){closeAddMenu();enterLay()}else setPlace(b.dataset.add)});
 $('layBar').addEventListener('click',e=>{const b=e.target.closest('[data-ly]');if(b)layAct(b.dataset.ly)});
 $('placeBar').addEventListener('click',e=>{if(e.target.closest('[data-pb=cancel]'))cancelPlace()});
 document.addEventListener('pointerdown',e=>{if(!$('addMenu').hidden&&!e.target.closest('#addFab'))closeAddMenu()});
@@ -1695,12 +2011,12 @@ async function openRegistry(){
 $('acctBtn').addEventListener('click',()=>{
   if(FB&&!user){showWelcome('signin');return}
   const m=$('acctMenu');if(!m.hidden){m.hidden=true;return}
-  m.innerHTML=MODE==='live'?`<b>${esc(user.displayName||'')}</b><span>${esc(user.email||'')}</span><p class="muted">הנתונים שלך פרטיים: רק את/ה יכול/ה לקרוא ולכתוב אותם. השם והמייל שלך נשמרים ברשימת הנרשמים, שרק מנהל האפליקציה רואה.</p>${isAdminDev(user.uid)?'<button class="sbtn" type="button" id="regBtn">🛡️ מאגר הנרשמים'+(ADM_UNREAD?' · ✉️ '+ADM_UNREAD:'')+'</button>':''}<button class="sbtn" type="button" id="signOut">התנתקות</button>`
+  m.innerHTML=MODE==='live'?`<b>${esc(user.displayName||'')}</b><span>${esc(user.email||'')}</span><p class="muted">הנתונים שלך פרטיים: רק את/ה יכול/ה לקרוא ולכתוב אותם. השם והמייל שלך נשמרים ברשימת הנרשמים, שרק מנהל האפליקציה רואה.</p>${isAdminDev(user.uid)?'<button class="sbtn" type="button" id="regBtn">🛡️ מאגר הנרשמים'+(ADM_UNREAD?' · ✉️ '+ADM_UNREAD:'')+'</button><button class="sbtn" type="button" id="aiBtn">🤖 בינה מלאכותית לקריאת קבצים</button>':''}<button class="sbtn" type="button" id="signOut">התנתקות</button>`
     :`<b>מצב מקומי</b><p class="muted">הנתונים נשמרים רק בדפדפן הזה. כדי להתחבר עם Google ולסנכרן בין מכשירים צריך להגדיר את Firebase (ראו את קובץ ההוראות).</p>`;
   m.insertAdjacentHTML('beforeend',`<p class="muted" style="font-size:12px;opacity:.6;margin-top:8px">גרסה ${esc(String(window.APP_V||''))}</p>`);
   m.hidden=false;
 });
-document.addEventListener('click',e=>{const m=$('acctMenu');if(!m.hidden&&!e.target.closest('#acctMenu,#acctBtn'))m.hidden=true;if(e.target.id==='signOut'){m.hidden=true;firebase.auth().signOut()}if(e.target.id==='regBtn'){m.hidden=true;openRegistry()}});
+document.addEventListener('click',e=>{const m=$('acctMenu');if(!m.hidden&&!e.target.closest('#acctMenu,#acctBtn'))m.hidden=true;if(e.target.id==='signOut'){m.hidden=true;firebase.auth().signOut()}if(e.target.id==='regBtn'){m.hidden=true;openRegistry()}if(e.target.id==='aiBtn'){m.hidden=true;openAiSetup()}});
 
 /* ---------- start ---------- */
 (()=>{
