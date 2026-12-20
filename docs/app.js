@@ -656,7 +656,7 @@ function mergeFlow(nf,old){if(!old)return nf;const ok=x=>key(x.name);
   for(const c of nf.cats){const oc=old.cats.find(x=>ok(x)===ok(c));if(!oc)continue;for(const s of c.subs){const os=oc.subs.find(x=>ok(x)===ok(s));if(os&&os.lock!=null)s.lock=os.lock;if(os&&os.u)s.u={...os.u}}for(const os of oc.subs)if(os.man&&!c.subs.some(x=>ok(x)===ok(os)))c.subs.push(os)}
   for(const oc of old.cats)if(oc.man&&!nf.cats.some(x=>ok(x)===ok(oc)))nf.cats.push(oc);
   for(const i of nf.income){const oi=old.income.find(x=>ok(x)===ok(i));if(oi&&oi.m)i.m={...oi.m};if(oi&&oi.u)i.u={...oi.u}}
-  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;
+  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;for(const k of ['chk','pinv','mok'])if(old[k])nf[k]=old[k];
   for(const oi of old.income)if(oi.man&&!nf.income.some(x=>ok(x)===ok(oi)))nf.income.push(oi);
   return nf}
 function applyFlowRows(expRows,balRows,at){const nf=flowFromSheet(expRows,balRows);if(!nf)return null;normFlow(nf);mergeFlow(nf,FLOWDOC);nf.sheetAt=at;FLOWDOC=nf;saveFlow();return nf}
@@ -798,7 +798,40 @@ function flowPanel(o){const V=FV;
   const a=V.act,gap=a?V.left-(a.liq+a.lock):null;
   return `<div class="box">${mlab}</div><div class="calc"><div class="row"><span>💰 נכנס (כל מקורות ההכנסה)</span><span class="n up">${esc(fmt(V.incT))}</span></div><div class="row"><span>🧾 יוצא לתשלומים</span><span class="n down">${esc(sgn(-V.spent))}</span></div>${V.depT?`<div class="row"><span>🔒 הפקדות לחיסכון (נשאר שלנו)</span><span class="n">${esc(fmt(V.depT))}</span></div>`:''}<div class="row tot"><span>נשאר לנו ועובר לבית</span><span class="n">${esc(fmt(V.left))}</span></div></div>
   ${a?`<div class="calc"><div class="row"><span><b>מה קרה בפועל בבית ב${esc(a.month)}</b></span><span></span></div><div class="row"><span>💧 החדר הנזיל</span><span class="n">${esc(sgn(a.liq))}</span></div><div class="row"><span>🔒 החדר הנעול</span><span class="n">${esc(sgn(a.lock))}</span></div><div class="row tot"><span>סה״כ השינוי בבית</span><span class="n">${esc(sgn(a.liq+a.lock))}</span></div><div class="row"><span>פער בין החישוב למה שקרה בפועל</span><span class="n">${esc(sgn(-gap))}</span></div></div><div class="box">${Math.abs(gap)<1?'החישוב תואם בדיוק את השינוי בבית ✓':'הפער נוצר בדרך כלל מ: עליות וירידות בקופות ובהשקעות, הוצאות שלא נרשמו, הכנסות נוספות (למשל מענק או החזר), או הפקדות של המעסיק לפנסיה ולהשתלמות שלא עוברות דרך המשכורת.'}</div>`:`<div class="box">כדי לראות כמה באמת עבר לכל חדר, צריך בבית את החודש הזה ואת החודש שלפניו.</div>`}
-  <div class="split2"><div class="comp green"><h4>הכנסות</h4>${V.inc.map(x=>`<div><span>${esc(x.name)}</span><span>${esc(fmt(x.v))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.incT))}</span></div></div><div class="comp red"><h4>הוצאות</h4>${V.cats.map(c=>`<div><span>${esc(c.name)}${c.lockT?' 🔒':''}</span><span>${esc(fmt(c.t))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.expT))}</span></div></div></div>${canEdit()?'<div class="fxb main"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button></div>':''}`}
+  <div class="split2"><div class="comp green"><h4>הכנסות</h4>${V.inc.map(x=>`<div><span>${esc(x.name)}</span><span>${esc(fmt(x.v))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.incT))}</span></div></div><div class="comp red"><h4>הוצאות</h4>${V.cats.map(c=>`<div><span>${esc(c.name)}${c.lockT?' 🔒':''}</span><span>${esc(fmt(c.t))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.expT))}</span></div></div></div>${canEdit()?misCard(V):''}${canEdit()?'<div class="fxb main"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button></div>':''}`}
+// "what is missing this month": rows to check, bills that usually come and did not, bills with no charge
+function misRows(F,t){const L=[];if(t==null)return L;const ok=new Set(F.mok||[]);
+  for(const c of F.cats)for(const s of c.subs){const d=enc(c.name,s.name);if(ok.has(t+'|'+d))continue;const has=q=>s.m[q]!=null&&s.m[q]!==''&&+s.m[q]!==0;if(has(t))continue;
+    const p6=Array.from({length:6},(_,i)=>t-6+i).filter(has);if(p6.length<3)continue;
+    const p12=Array.from({length:12},(_,i)=>t-12+i).filter(has),gs=p12.slice(1).map((q,i)=>q-p12[i]).sort((a,b)=>a-b),gap=gs.length?Math.max(1,gs[gs.length>>1]):1,last=p12[p12.length-1];
+    if(t-last<gap)continue;L.push({d,name:c.name+' › '+s.name,exp:Math.round(sum(p6.map(q=>+s.m[q]))/p6.length),gap})}
+  return L.sort((a,b)=>b.exp-a.exp)}
+function misOpts(F,cur){const o=(v,t)=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(t)}</option>`;
+  return F.income.map(i=>o('i:'+i.name,'💰 '+i.name)).join('')+F.cats.map(c=>c.subs.map(s=>o(enc(c.name,s.name),'🧾 '+c.name+' › '+s.name)).join('')).join('')}
+function misCard(V){const F=flowData();if(!F)return '';const t=V.mode==='avg'?V.L:V.mode,chk=(F.chk||[]).slice().sort((a,b)=>b.seq-a.seq),pin=F.pinv||[],mr=misRows(F,t);
+  const n=chk.length+pin.length+mr.length;
+  let h=`<div class="box mis" style="white-space:normal"><b>📋 מה חסר${t!=null?' ב'+esc(labelOf(t)):''}</b>`;
+  if(!n)return h+'<div class="muted">הכול מסודר ✓ אין מה לבדוק.</div></div>';
+  if(chk.length)h+=`<h4>⚠️ לבדוק <small>(נכנסו לפי ניחוש או לבירור)</small></h4>`+chk.map(x=>`<div class="mrow"><div><b>${esc(x.label)}</b> <span class="n">${esc(fmt(x.amt))}</span><br><small>${esc(labelOf(x.seq))} · נכנס ל: ${esc(destLabel(x.row))}${x.note?' · '+esc(x.note):''}</small></div><div class="fxb"><button type="button" data-mis="ok:${esc(x.id)}">בדקתי ✓</button><select data-misd="${esc(x.id)}" aria-label="להעביר לשורה אחרת"><option value="">להעביר לשורה אחרת…</option>${misOpts(F,'')}</select></div></div>`).join('');
+  if(mr.length)h+=`<h4>⏳ לא הגיע עדיין <small>(בדרך כלל יש כאן סכום)</small></h4>`+mr.map(x=>`<div class="mrow"><div><b>${esc(x.name)}</b> <small>בדרך כלל כ-<span class="n">${esc(fmt(x.exp))}</span>${x.gap>1?' · מגיע כל '+x.gap+' חודשים':''}</small></div><div class="fxb"><button type="button" data-mis="nok:${t}|${esc(x.d)}">לא צריך החודש</button></div></div>`).join('');
+  if(pin.length)h+=`<h4>🧾 חשבוניות בלי חיוב <small>(לא נמצא להן חיוב באשראי או בבנק)</small></h4>`+pin.map(x=>`<div class="mrow"><div><b>${esc(x.sup||'חשבונית')}</b> <span class="n">${esc(fmt(x.amt))}</span><br><small>${x.no?'מספר צרכן '+esc(x.no):''}${x.period?' · '+esc(x.period):x.date?' · '+esc(x.date):''}</small></div><div class="fxb"><select data-mispr="${esc(x.id)}" aria-label="לאיזו שורה"><option value="">לבחור שורה…</option>${misOpts(F,x.row||'')}</select><button type="button" data-mis="pin:${esc(x.id)}">להכניס בכל זאת</button><button type="button" data-mis="pdel:${esc(x.id)}">🗑</button></div></div>`).join('');
+  return h+'</div>'}
+function misAfter(){saveFlow();rebuildAll()}
+const misVal=r=>q=>r.u&&r.u[q]!=null&&r.u[q]!==''?+r.u[q]:+r.m[q]||0;
+function misAddTo(F,d,q,a){const r=upRow(F,d,true);if(!r)return;r.u=r.u&&typeof r.u==='object'?r.u:{};r.u[q]=Math.round((misVal(r)(q)+a)*100)/100;r.m[q]=r.u[q]}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mis]');if(!b||!canEdit())return;const F=ensureFlow(),[a,...rest]=b.dataset.mis.split(':'),id=rest.join(':');
+  if(a==='ok')F.chk=(F.chk||[]).filter(x=>x.id!==id);
+  else if(a==='nok'){F.mok=(F.mok||[]).concat(id).slice(-200)}
+  else if(a==='pdel')F.pinv=(F.pinv||[]).filter(x=>x.id!==id);
+  else if(a==='pin'){const x=(F.pinv||[]).find(y=>y.id===id);if(!x)return;const sel=document.querySelector(`[data-mispr="${CSS.escape(id)}"]`),d=sel&&sel.value||x.row;if(!d){toast('צריך לבחור לאיזו שורה להכניס',3000);return}
+    const q=upSeq(upDate(x.date));if(q==null){toast('אין בחשבונית תאריך שאפשר להבין',3000);return}misAddTo(F,d,q,x.amt);
+    if(x.no&&d.startsWith('e:')){F.props=(F.props||[]).filter(p=>!(p.fam===x.fam&&p.no===x.no));F.props.push({fam:x.fam,no:x.no,sup:x.sup,addr:x.addr,row:d})}
+    F.pinv=F.pinv.filter(y=>y.id!==id);normFlow(F);toast('✓ נכנס ל'+labelOf(q),3000)}
+  else return;misAfter()});
+document.addEventListener('change',e=>{const el=e.target;if(!el.dataset||!el.dataset.misd||!canEdit())return;const F=ensureFlow(),x=(F.chk||[]).find(y=>y.id===el.dataset.misd);let d=el.value;if(!x||!d||d===x.row)return;
+  const r=upRow(F,x.row,false);if(r){r.u=r.u&&typeof r.u==='object'?r.u:{};r.u[x.seq]=Math.round((misVal(r)(x.seq)-x.amt)*100)/100;r.m[x.seq]=r.u[x.seq]}
+  const inc=d.startsWith('i:')!==x.row.startsWith('i:');misAddTo(F,d,x.seq,inc?-x.amt:x.amt);
+  F.chk=F.chk.filter(y=>y!==x);normFlow(F);toast('✓ הועבר ל'+destLabel(d),3000);misAfter()});
 // the editor section
 function flowImportForm(){return FB&&MODE==='live'?`<div class="opt"><h3>מהגיליון</h3><p class="muted">הסנכרון האוטומטי שולח עכשיו גם את הלשוניות "פירוט הוצאות" ו"מאזן כספים". אם הסנכרון הוגדר לפני העדכון הזה, מעתיקים שוב את הקוד (בחלק "ייבוא, גיבוי ופרטיות") ומדביקים אותו ב-Apps Script במקום הקוד הישן. אפשר גם לייבא פעם אחת עכשיו:</p><label class="f">קישור לגיליון<input type="url" id="flowUrl" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/..." value="${esc(localStorage.getItem('money-house:sheet')||'')}"></label><button class="tbtn main" type="button" data-act="importFlow">ייבוא ההכנסות וההוצאות מהגיליון</button><div class="msg" id="flowMsg"></div></div>`:''}
 function flowSec(){const F=flowData(),V=FV;
@@ -1100,10 +1133,14 @@ function upApply(){if(!UP||UP.busy)return;const F=ensureFlow();F.learn=F.learn||
     const r=upRow(F,g.dest,true,g.lock||PENRX.test(g.dest)||LOCKRX.test(g.dest));if(!r)continue;r.u=r.u&&typeof r.u==='object'?r.u:{};
     const per={};for(const it of g.items){const v=inc?-it.v:it.v;per[it.seq]=(per[it.seq]||0)+v}
     for(const s in per){const v=Math.round(per[s]*100)/100;const base=r.u[s]!=null?+r.u[s]:add?(+r.m[s]||0):0;r.u[s]=Math.round((base+v)*100)/100;nr++}
+    if(g.how==='guess'||g.how==='check')for(const q in per)F.chk=(F.chk||[]).filter(x=>!(x.seq===+q&&x.row===g.dest&&x.label===g.label)).concat({id:Math.random().toString(36).slice(2,9),seq:+q,row:g.dest,label:g.label,amt:Math.round(per[q]*100)/100,note:g.how==='check'?(g.note||'לבירור'):'',at:Date.now()}).slice(-150);
     if(r.newr){delete r.newr;const vs=Object.values(r.u).map(Number);r.exp=Math.round(sum(vs)/vs.length)}}
   for(const k in F.learn)if(!k)delete F.learn[k];
   for(const v of UP.invs){const row=invSave(v,F);if(!v.no||!row||!row.startsWith('e:'))continue;
     F.props=(F.props||[]).filter(p=>!(p.fam===v.fam&&p.no===v.no));F.props.push({fam:v.fam,no:v.no,sup:v.sup,addr:v.addr,row});upRow(F,row,true)}
+  // bills that came with no charge wait in the "what is missing" card; a charge that arrives later clears them
+  if(F.pinv&&F.pinv.length){const its=UP.raw.flatMap(x=>x.r.items).filter(it=>it.dir==='out');F.pinv=F.pinv.filter(p=>{const pd=dayOf(p.date);return !its.some(it=>famOf(it.desc)===p.fam&&Math.abs(Math.abs(it.amt)-p.amt)<.011&&(pd==null||dayOf(it.date)==null||Math.abs(dayOf(it.date)-pd)<=50))})}
+  for(const v of UP.invs){if(v.hit||(v.add&&invMap(v,F)))continue;F.pinv=(F.pinv||[]).filter(p=>!(p.fam===v.fam&&p.no===v.no&&p.amt===v.amt&&p.date===v.date));F.pinv.push({id:Math.random().toString(36).slice(2,9),sup:v.sup||'',no:v.no||'',addr:v.addr||'',amt:v.amt,date:v.date||'',period:v.period||'',fam:v.fam||'',row:invSave(v,F)||''});F.pinv=F.pinv.slice(-60)}
   F.upl=(F.upl||[]).concat(UP.hashes.map(h=>({h,at:Date.now()}))).slice(-300);normFlow(F);saveFlow();
   const m=B();if(m&&UP.bals.some(b=>b.dest!=='s')){for(const b of UP.bals){if(b.dest==='s')continue;const [t,a,c]=b.dest.split(':');
       if(t==='h'){const row=m.holdings[+a]&&m.holdings[+a].rows[+c];if(row){row.amt=b.amt;nb++}}
