@@ -656,7 +656,7 @@ function mergeFlow(nf,old){if(!old)return nf;const ok=x=>key(x.name);
   for(const c of nf.cats){const oc=old.cats.find(x=>ok(x)===ok(c));if(!oc)continue;for(const s of c.subs){const os=oc.subs.find(x=>ok(x)===ok(s));if(os&&os.lock!=null)s.lock=os.lock;if(os&&os.u)s.u={...os.u}}for(const os of oc.subs)if(os.man&&!c.subs.some(x=>ok(x)===ok(os)))c.subs.push(os)}
   for(const oc of old.cats)if(oc.man&&!nf.cats.some(x=>ok(x)===ok(oc)))nf.cats.push(oc);
   for(const i of nf.income){const oi=old.income.find(x=>ok(x)===ok(i));if(oi&&oi.m)i.m={...oi.m};if(oi&&oi.u)i.u={...oi.u}}
-  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;for(const k of ['chk','pinv','mok'])if(old[k])nf[k]=old[k];
+  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;for(const k of ['chk','pinv','mok','sheetUrl'])if(old[k])nf[k]=old[k];
   for(const oi of old.income)if(oi.man&&!nf.income.some(x=>ok(x)===ok(oi)))nf.income.push(oi);
   return nf}
 function applyFlowRows(expRows,balRows,at){const nf=flowFromSheet(expRows,balRows);if(!nf)return null;normFlow(nf);mergeFlow(nf,FLOWDOC);nf.sheetAt=at;FLOWDOC=nf;saveFlow();return nf}
@@ -798,7 +798,7 @@ function flowPanel(o){const V=FV;
   const a=V.act,gap=a?V.left-(a.liq+a.lock):null;
   return `<div class="box">${mlab}</div><div class="calc"><div class="row"><span>💰 נכנס (כל מקורות ההכנסה)</span><span class="n up">${esc(fmt(V.incT))}</span></div><div class="row"><span>🧾 יוצא לתשלומים</span><span class="n down">${esc(sgn(-V.spent))}</span></div>${V.depT?`<div class="row"><span>🔒 הפקדות לחיסכון (נשאר שלנו)</span><span class="n">${esc(fmt(V.depT))}</span></div>`:''}<div class="row tot"><span>נשאר לנו ועובר לבית</span><span class="n">${esc(fmt(V.left))}</span></div></div>
   ${a?`<div class="calc"><div class="row"><span><b>מה קרה בפועל בבית ב${esc(a.month)}</b></span><span></span></div><div class="row"><span>💧 החדר הנזיל</span><span class="n">${esc(sgn(a.liq))}</span></div><div class="row"><span>🔒 החדר הנעול</span><span class="n">${esc(sgn(a.lock))}</span></div><div class="row tot"><span>סה״כ השינוי בבית</span><span class="n">${esc(sgn(a.liq+a.lock))}</span></div><div class="row"><span>פער בין החישוב למה שקרה בפועל</span><span class="n">${esc(sgn(-gap))}</span></div></div><div class="box">${Math.abs(gap)<1?'החישוב תואם בדיוק את השינוי בבית ✓':'הפער נוצר בדרך כלל מ: עליות וירידות בקופות ובהשקעות, הוצאות שלא נרשמו, הכנסות נוספות (למשל מענק או החזר), או הפקדות של המעסיק לפנסיה ולהשתלמות שלא עוברות דרך המשכורת.'}</div>`:`<div class="box">כדי לראות כמה באמת עבר לכל חדר, צריך בבית את החודש הזה ואת החודש שלפניו.</div>`}
-  <div class="split2"><div class="comp green"><h4>הכנסות</h4>${V.inc.map(x=>`<div><span>${esc(x.name)}</span><span>${esc(fmt(x.v))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.incT))}</span></div></div><div class="comp red"><h4>הוצאות</h4>${V.cats.map(c=>`<div><span>${esc(c.name)}${c.lockT?' 🔒':''}</span><span>${esc(fmt(c.t))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.expT))}</span></div></div></div>${canEdit()?misCard(V):''}${canEdit()?'<div class="fxb main"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button><button type="button" data-xexp="1">📥 ייצוא "פירוט הוצאות" לאקסל</button></div>':''}`}
+  <div class="split2"><div class="comp green"><h4>הכנסות</h4>${V.inc.map(x=>`<div><span>${esc(x.name)}</span><span>${esc(fmt(x.v))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.incT))}</span></div></div><div class="comp red"><h4>הוצאות</h4>${V.cats.map(c=>`<div><span>${esc(c.name)}${c.lockT?' 🔒':''}</span><span>${esc(fmt(c.t))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.expT))}</span></div></div></div>${canEdit()?misCard(V):''}${canEdit()?'<div class="fxb main"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button><button type="button" data-spush="1">📤 עדכון הגיליון המקורי ("פירוט הוצאות")</button></div>':''}`}
 // export: the "פירוט הוצאות" tab, in the same columns as the sheet, with what was uploaded here
 async function exportExp(btn){const F=flowData();if(!F||!F.cats.length){toast('אין עדיין הוצאות לייצוא',3000);return}
   if(btn){btn.disabled=true}try{const X=await loadXLSX();normFlow(F);
@@ -820,6 +820,59 @@ async function exportExp(btn){const F=flowData();if(!F||!F.cats.length){toast('�
   const bl=new Blob([X.write(wb,{type:'array',bookType:'xlsx',compression:true})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),ln=document.createElement('a');ln.href=URL.createObjectURL(bl);ln.download='expenses-'+ds+'.xlsx';document.body.appendChild(ln);ln.click();setTimeout(()=>{URL.revokeObjectURL(ln.href);ln.remove()},4000);toast(`✓ הקובץ ירד${up.length?` · ${up.length} סכומים מהקבצים שהועלו מסומנים בהערה`:''}`,5000)}
   catch(e){toast('הייצוא לא הצליח. כדאי לנסות שוב',4000)}finally{if(btn)btn.disabled=false}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-xexp]');if(b)exportExp(b)});
+// write back: amounts that came from uploaded files go into the "פירוט הוצאות" tab of the original sheet, after the user approves each cell
+const SPTAB='פירוט הוצאות',SPSCOPE='https://www.googleapis.com/auth/spreadsheets';let SP=null;
+const colA=i=>{let t='';i++;while(i>0){const m=(i-1)%26;t=String.fromCharCode(65+m)+t;i=Math.floor((i-1)/26)}return t};
+const sheetIdOf=u=>{const m=String(u||'').match(/\/d\/([a-zA-Z0-9_-]{20,})/)||String(u||'').trim().match(/^([a-zA-Z0-9_-]{30,})$/);return m?m[1]:''};
+function expRowMap(rows){const H=rows[0]||[],mc={};H.forEach((h,i)=>{const q=seqLoose(h);if(q!=null&&mc[q]==null)mc[q]=i});
+  const cc=H.findIndex(h=>String(h).trim()==='קטגוריה');if(cc<0)return null;const ac=H.findIndex((h,i)=>i>cc&&/ממוצע/.test(h)),sc=ac>cc?ac+1:cc+1;
+  const L=[];let cat='הוצאות';for(let r=1;r<rows.length;r++){const row=rows[r]||[],cu=String(row[cc]||'').replace(/\s+/g,' ').trim(),cw=String(row[sc]||'').trim();let sub=null;
+    if(cw&&cu){if(/^תשלומים על/.test(first(cw))){cat=first(cw);sub=cu}else{cat=cu;sub=cw}}else sub=cw||cu||null;if(sub)L.push({cat,sub:first(sub),r})}
+  return {mc,L}}
+function spClose(){const el=$('spDlg');if(el)el.remove();SP=null}
+function openSheetPush(){if(!canEdit())return;spClose();const F=flowData();if(!F)return;
+  const url=F.sheetUrl||localStorage.getItem('money-house:sheet')||'';SP={st:sheetIdOf(url)?'load':'url',url,cells:[],miss:[],err:''};
+  const el=document.createElement('div');el.id='spDlg';el.className='addwrap';el.innerHTML=`<div class="adlg fixed" role="dialog" aria-modal="true" aria-label="עדכון הגיליון המקורי"><h3>📤 עדכון הגיליון המקורי</h3><div id="spBody"></div></div>`;document.body.appendChild(el);
+  el.addEventListener('click',spClick);el.addEventListener('change',e=>{const i=e.target.dataset.spc;if(i!=null&&SP){SP.cells[+i].on=e.target.checked;spRender()}});spRender();if(SP.st==='load')spLoad(false)}
+function spRender(){const b=$('spBody');if(!b||!SP)return;let h='';
+  if(SP.st==='url')h=`<p class="muted">מדביקים פעם אחת את הקישור לגיליון המקורי. הוא נשמר בחשבון שלך באתר.</p><label class="f">קישור לגיליון<input type="url" id="spUrl" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/..." value="${esc(SP.url)}"></label><div class="fxb main"><button type="button" data-sp="go">המשך</button><button type="button" data-sp="x">ביטול</button></div>`;
+  else if(SP.st==='load')h='<p>קורא את הלשונית "פירוט הוצאות"… <small>(בפעם הראשונה Google יבקש אישור לעדכן את הגיליונות שלך)</small></p>';
+  else if(SP.st==='busy')h='<p>כותב לגיליון…</p>';
+  else if(SP.st==='err')h=`<div class="upconf">${SP.err}</div><div class="fxb main"><button type="button" data-sp="retry">לנסות שוב</button><button type="button" data-sp="url">לשנות קישור</button><button type="button" data-sp="x">סגירה</button></div>`;
+  else{const on=SP.cells.filter(c=>c.on).length,nw=SP.cells.filter(c=>!c.old),ch=SP.cells.filter(c=>c.old);
+    const row=c=>{const i=SP.cells.indexOf(c);return `<label class="sprow"><input type="checkbox" data-spc="${i}"${c.on?' checked':''}><span><b>${esc(c.sub)}</b> <small>(${esc(c.cat)})</small> · ${esc(labelOf(c.q))}<br><small>${c.old?`בגיליון עכשיו: <span class="n">${esc(c.old.replace(/\n/g,' · '))}</span><br>`:''}ייכתב: <span class="n">${esc(String(c.v))}</span></small></span></label>`};
+    h=`<p class="muted">אלה הסכומים שהגיעו מהקבצים שהעלית ועדיין לא מופיעים בגיליון. רק התאים המסומנים ייכתבו ללשונית "פירוט הוצאות". שום דבר אחר בגיליון לא משתנה.</p>`;
+    if(!SP.cells.length)h+='<div class="box">הגיליון כבר מעודכן ✓ אין סכומים חדשים לכתוב.</div>';
+    if(nw.length)h+=`<h4 class="uph">תאים ריקים בגיליון (${nw.length})</h4>`+nw.map(row).join('');
+    if(ch.length)h+=`<h4 class="uph">⚠️ תאים שכבר יש בהם סכום אחר (${ch.length}) <small>לא מסומנים: מסמנים רק אם רוצים להחליף. הטקסט שבתא יוחלף במספר.</small></h4>`+ch.map(row).join('');
+    if(SP.miss.length)h+=`<h4 class="uph">לא נכתב (${SP.miss.length}) <small>אין בגיליון שורה או עמודת חודש מתאימה</small></h4><small>${SP.miss.map(esc).join('<br>')}</small>`;
+    h+=`<div class="fxb main">${on?`<button type="button" data-sp="write">✓ לכתוב ${on} תאים לגיליון</button>`:''}<button type="button" data-sp="x">סגירה</button></div>`}
+  b.innerHTML=h}
+async function spFetch(path,opt,force){const t=await gToken(SPSCOPE,force);return fetch('https://sheets.googleapis.com/v4/spreadsheets/'+path,{...(opt||{}),headers:{...((opt||{}).headers||{}),Authorization:'Bearer '+t}})}
+async function spCall(path,opt){let r=await spFetch(path,opt,false);if(r.status===401)r=await spFetch(path,opt,true);return r}
+async function spErr(r){let msg='';try{msg=(await r.json()).error.message||''}catch(_){}const pid=(window.FIREBASE_CONFIG||{}).projectId||'';
+  return r.status===404?'הגיליון לא נמצא. כדאי לבדוק את הקישור.':r.status===400?'לא נמצאה בגיליון לשונית בשם "פירוט הוצאות".':r.status===403&&/has not been used|disabled/i.test(msg)?`צריך להפעיל את Google Sheets API בפרויקט. <a href="https://console.cloud.google.com/apis/library/sheets.googleapis.com?project=${encodeURIComponent(pid)}" target="_blank" rel="noopener">להפעלה</a> (לוחצים Enable), מחכים דקה ומנסים שוב.`:r.status===403?'לחשבון הזה אין הרשאת עריכה לגיליון.':'שגיאה בגיליון ('+r.status+').'}
+const spAuthErr=e=>{const c=e&&e.code;return c==='auth/popup-blocked'?'הדפדפן חסם את חלון האישור של Google. צריך לאפשר חלונות קופצים לאתר ולנסות שוב.':c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'?'חלון האישור נסגר לפני שאושר. אפשר לנסות שוב.':c==='auth/user-mismatch'?'צריך לבחור באותו חשבון Google שאיתו נכנסת לאתר.':'לא התקבל אישור מ-Google ('+esc(c||'שגיאה')+').'};
+async function spLoad(){if(!SP)return;SP.st='load';spRender();const id=sheetIdOf(SP.url);
+  try{const r=await spCall(id+'/values/'+encodeURIComponent("'"+SPTAB+"'!A1:ZZ3000"));if(!SP)return;if(!r.ok){SP.err=await spErr(r);SP.st='err';spRender();return}
+    const rows=(await r.json()).values||[],mp=expRowMap(rows);if(!mp){SP.err='בלשונית "פירוט הוצאות" לא נמצאה עמודה בשם "קטגוריה".';SP.st='err';spRender();return}
+    const F=flowData();if(F.sheetUrl!==SP.url){F.sheetUrl=SP.url;saveFlow()}SP.cells=[];SP.miss=[];
+    for(const c of F.cats)for(const s of c.subs){if(!s.u)continue;const qs=Object.keys(s.u).filter(q=>s.u[q]!=null&&s.u[q]!=='').map(Number).sort((a,b)=>a-b);if(!qs.length)continue;
+      const hit=mp.L.find(x=>key(x.cat)===key(c.name)&&key(x.sub)===key(s.name));
+      for(const q of qs){const v=Math.round(+s.u[q]*100)/100,col=mp.mc[q];
+        if(!hit||col==null){SP.miss.push(c.name+' › '+s.name+' · '+labelOf(q)+(hit?' (אין עמודה לחודש)':' (אין שורה כזו)'));continue}
+        const old=String((rows[hit.r]||[])[col]??'').trim(),oa=cellAmt(old);if(oa!=null&&Math.abs(oa-v)<.011)continue;if(!old&&!v)continue;
+        const a1=colA(col)+(hit.r+1);if(SP.cells.some(x=>x.a1===a1))continue;SP.cells.push({sub:s.name,cat:c.name,q,v,old,on:!old,a1})}}
+    SP.st='list';spRender()}
+  catch(e){if(!SP)return;SP.err=spAuthErr(e);SP.st='err';spRender()}}
+async function spWrite(){const cs=SP.cells.filter(c=>c.on);if(!cs.length)return;SP.st='busy';spRender();
+  try{const r=await spCall(sheetIdOf(SP.url)+'/values:batchUpdate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({valueInputOption:'USER_ENTERED',data:cs.map(c=>({range:"'"+SPTAB+"'!"+c.a1,values:[[c.v]]}))})});
+    if(!SP)return;if(!r.ok){SP.err=await spErr(r);SP.st='err';spRender();return}spClose();toast(`✓ נכתבו ${cs.length} תאים ללשונית "פירוט הוצאות"`,5000)}
+  catch(e){if(!SP)return;SP.err=spAuthErr(e);SP.st='err';spRender()}}
+function spClick(e){const b=e.target.closest('[data-sp]');if(!b||!SP)return;const a=b.dataset.sp;
+  if(a==='x')spClose();else if(a==='url'){SP.st='url';spRender()}else if(a==='retry')spLoad();else if(a==='write')spWrite();
+  else if(a==='go'){const u=($('spUrl')||{}).value||'';if(!sheetIdOf(u)){toast('צריך להדביק את הקישור המלא לגיליון',3000);return}SP.url=u.trim();spLoad()}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-spush]');if(b)openSheetPush()});
 // "what is missing this month": rows to check, bills that usually come and did not, bills with no charge
 function misRows(F,t){const L=[];if(t==null)return L;const ok=new Set(F.mok||[]);
   for(const c of F.cats)for(const s of c.subs){const d=enc(c.name,s.name);if(ok.has(t+'|'+d))continue;const has=q=>s.m[q]!=null&&s.m[q]!==''&&+s.m[q]!==0;if(has(t))continue;
@@ -858,7 +911,7 @@ function flowImportForm(){return FB&&MODE==='live'?`<div class="opt"><h3>מהג�
 function flowSec(){const F=flowData(),V=FV;
   if(!F)return `<p class="muted">כאן מזינים את ההכנסות וההוצאות החודשיות, והן מופיעות במתחם שמאחורי הבית.</p>${canEdit()?'<div class="fxb main"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button></div>':''}<button class="sbtn" type="button" data-act="flowstart">להתחיל עם קטגוריות בסיסיות</button>`+flowImportForm();
   const mode=V?V.mode:'avg',ms=V?V.ms:[],avg=mode==='avg';
-  let h=`${canEdit()?'<div class="fxb main" style="margin-bottom:8px"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button><button type="button" data-xexp="1">📥 ייצוא "פירוט הוצאות" לאקסל</button></div>':''}<p class="muted">${F.sheetAt?'הנתונים מגיעים מהגיליון (עדכון אחרון: '+esc(new Date(F.sheetAt).toLocaleString('he-IL'))+'). סכום שמשנים כאן יוחלף בסנכרון הבא. סימוני 🔒 ושורות שנוספו כאן נשמרים.':'הנתונים נשמרים כאן באפליקציה.'}</p>
+  let h=`${canEdit()?'<div class="fxb main" style="margin-bottom:8px"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button><button type="button" data-spush="1">📤 עדכון הגיליון המקורי ("פירוט הוצאות")</button></div>':''}<p class="muted">${F.sheetAt?'הנתונים מגיעים מהגיליון (עדכון אחרון: '+esc(new Date(F.sheetAt).toLocaleString('he-IL'))+'). סכום שמשנים כאן יוחלף בסנכרון הבא. סימוני 🔒 ושורות שנוספו כאן נשמרים.':'הנתונים נשמרים כאן באפליקציה.'}</p>
   <label class="f">הסכומים שמוצגים ונערכים<select id="fmode">${['avg',...ms.slice().reverse()].map(s=>`<option value="${s}"${s===mode?' selected':''}>${s==='avg'?'ממוצע חודשי (12 החודשים האחרונים)':esc(labelOf(s))}</option>`).join('')}</select></label>
   ${avg?'<p class="muted">בממוצע: שדה ריק = חישוב אוטומטי מהחודשים (המספר האפור). מספר שרושמים קובע את הממוצע ידנית.</p>':''}<b>💰 מקורות הכנסה</b>`;
   h+=F.income.map((x,i)=>`<div class="erow">${inp(`F:income.${i}.name`,x.name,{ph:'שם',al:'מקור הכנסה'})}${inp(avg?`F:income.${i}.exp`:`F:income.${i}.m.${mode}`,avg?x.exp:x.m[mode],{t:'n',cls:'amt',ph:avg?'סכום':String(x.exp||0),al:avg?'צפי חודשי':'בפועל'})}${delB(`F:income.${i}`,'מחיקת '+x.name)}</div>`).join('')+addB('F:income',{name:'',exp:0,m:{},man:true},'מקור הכנסה');
