@@ -649,7 +649,7 @@ function parseBalTab(rows){const inc=[],exp=[];if(!rows)return {inc,exp};const h
 function flowFromSheet(expRows,balRows){const cats=parseExpTab(expRows),{inc,exp}=parseBalTab(balRows);if(!cats.length&&!inc.length)return null;
   const ck=s=>key(s).replace(/^הוצאות/,'');
   for(const e of exp){const k=ck(e.name);if(cats.some(c=>{const x=ck(c.name);return x&&k&&(x.includes(k)||k.includes(x))}))continue;cats.push({name:e.name,subs:[{name:e.name,avg:e.avg,m:{}}]})}
-  return {type:'flow',v:1,income:inc,cats}}
+  return {type:'flow',v:1,income:inc,cats,balTab:!!(balRows&&balRows.length)}}
 function normFlow(F){if(!F)return null;F.income=Array.isArray(F.income)?F.income:[];F.cats=Array.isArray(F.cats)?F.cats:[];const U=r=>{if(r.u&&typeof r.u==='object')for(const k in r.u)if(r.u[k]!=null&&r.u[k]!=='')r.m[k]=r.u[k]};for(const i of F.income){if(!i.m||typeof i.m!=='object')i.m={};U(i)}for(const c of F.cats){c.subs=Array.isArray(c.subs)?c.subs:[];for(const s of c.subs){if(!s.m||typeof s.m!=='object')s.m={};U(s)}}return F}
 // a new copy from the sheet keeps what was set here: the 🔒 marks, actual incomes, and rows that were added by hand
 function mergeFlow(nf,old){if(!old)return nf;const ok=x=>key(x.name);
@@ -657,6 +657,8 @@ function mergeFlow(nf,old){if(!old)return nf;const ok=x=>key(x.name);
   for(const oc of old.cats)if(oc.man&&!nf.cats.some(x=>ok(x)===ok(oc)))nf.cats.push(oc);
   for(const i of nf.income){const oi=old.income.find(x=>ok(x)===ok(i));if(oi&&oi.m)i.m={...oi.m};if(oi&&oi.u)i.u={...oi.u}}
   if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;for(const k of ['chk','pinv','mok','sheetUrl'])if(old[k])nf[k]=old[k];
+  // the sheet no longer has the "מאזן כספים" tab: the incomes stay as they are here, and are kept and edited here from now on
+  if(!nf.balTab&&!nf.income.length){nf.income=old.income.map(i=>({...i,man:true}));return nf}
   for(const oi of old.income)if(oi.man&&!nf.income.some(x=>ok(x)===ok(oi)))nf.income.push(oi);
   return nf}
 function applyFlowRows(expRows,balRows,at){const nf=flowFromSheet(expRows,balRows);if(!nf)return null;normFlow(nf);mergeFlow(nf,FLOWDOC);nf.sheetAt=at;FLOWDOC=nf;saveFlow();return nf}
