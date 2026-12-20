@@ -944,7 +944,7 @@ function parseRules(txt){const L=String(txt||'').replace(/[\u200b-\u200f\u202a-\
   const C=cond.filter(c=>c.amts.length||c.lt||c.ge||c.other);
   return {cond:C,list,n:nl+C.length,nl,nc:C.length}}
 function ruleHit(F,it){const R=F.rules;if(!R)return null;const d=rnorm(it.desc);if(d.length<2)return null;
-  const len=x=>{if(!x)return 0;if(d===x)return 1e3;if(x.length>=4&&d.startsWith(x))return x.length;if(d.length>=6&&x.startsWith(d))return d.length;return 0};
+  const len=x=>{if(!x)return 0;if(d===x)return 1e3;if(x.length>=4&&d.startsWith(x))return x.length;if(d.length>=12&&x.startsWith(d))return d.length;return 0};
   let cb=null,cl=0;for(const c of R.cond||[])for(const n of c.names){const l=len(rnorm(n));if(l>cl){cl=l;cb=c}}
   if(cb){const a=Math.abs(it.amt);let x=(cb.amts||[]).find(x=>x.v.some(v=>Math.abs(v-a)<.006))||null;
     if(!x&&cb.lt&&a<cb.lt.v)x=cb.lt;if(!x&&cb.ge&&a>=cb.ge.v)x=cb.ge;if(!x&&cb.other)x=typeof cb.other==='string'?{t:cb.other}:cb.other;if(x)return {t:x.t,d:x.d,slot:x,cond:true}}
