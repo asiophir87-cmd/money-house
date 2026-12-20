@@ -720,6 +720,31 @@ function fplace(R,lid,cu,cv,id,build){decoG(R,lid,cu,cv,inner=>{const g=new THRE
 // an amount of the complex that can be changed in place: the monthly average, or the amount of the month shown
 const fref=(obj,field)=>{const V=FV,avg=!V||V.mode==='avg',md=V&&V.mode;return {flow:true,get amt(){const x=avg?obj[field]:obj.m[md];return x==null||x===''?null:+x},set amt(v){if(avg)obj[field]=v;else{obj.m[md]=v;if(obj.u)delete obj.u[md]}}}};
 const fobj=(id,kind,title,total,color,x)=>{const o={id,kind,title,total,color,delta:null,...x};FOBJ.push(o);return o};
+// a tree with coins on it: a trunk, a round crown that sways a little (returned as f), and coins on the crown, facing out
+function coinTree(g,s,seed,col){const R=k=>{const x=Math.sin(seed*71.3+k*29.1)*43758.5;return x-Math.floor(x)};
+  cyl(g,0,0,0,62*s,6,col,{cast:false});cyl(g,0,0,0,52*s,9,'#fff8ec',{cast:false});
+  const th=150*s;cyl(g,0,0,0,20*s,th,'#8a5a32',{seg:10});cyl(g,0,0,0,28*s,18*s,'#7a4e2a',{r2:20*s*K,seg:10});
+  const f=new THREE.Group();f.position.y=th*K;g.add(f);const r=85*s;
+  for(const [u,v,z,k,c] of [[0,0,.85,1,'#4f9d4a'],[-.7,.2,.55,.7,'#5cae56'],[.7,-.2,.6,.72,'#4a944a'],[0,.6,1.25,.62,'#62b65c'],[.1,-.6,1.3,.58,'#57a852']])ball(f,u*r,v*r,z*r,k*r,c);
+  const cn=5+Math.round(7*s),cr=12*s+5;
+  for(let i=0;i<cn;i++){const a=(i+R(i)*.6)/cn*2*Math.PI,z=r*(.45+R(i+40)*1.05),rr=Math.sqrt(Math.max(.15,1-Math.pow((z-r*.85)/(r*1.1),2)))*r*1.02;
+    const p=new THREE.Group();p.position.set(Math.cos(a)*rr*K,z*K,Math.sin(a)*rr*K);p.rotation.y=Math.PI/2-a;f.add(p);
+    const c=new THREE.Mesh(new THREE.CylinderGeometry(cr*K,cr*K,4*K,18),mat(R(i+9)<.5?'#f6d55c':'#efc23f',{emissive:'#4a3600'}));c.rotation.x=Math.PI/2;c.castShadow=true;p.add(c)}
+  return {f,top:th+r*1.95}}
+// the trees sway and the coins fall: only while the income room is on the screen, about 30 times a second
+let FANIM=null;const FRM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+function fanimStep(now,camera){const A=FANIM;if(!A||FRM)return false;if(now-(A.last||0)<33)return false;
+  const c=A.root.localToWorld(new THREE.Vector3(A.box[0]*K,1,A.box[1]*K));if(camera.position.distanceTo(c)>140)return false;c.project(camera);if(c.z>1||Math.abs(c.x)>1.6||Math.abs(c.y)>1.6)return false;A.last=now;
+  const t=now/1000;for(const T of A.trees){T.f.rotation.z=.04*Math.sin(t*1.6+T.ph);T.f.rotation.x=.03*Math.sin(t*1.15+T.ph*1.7)}
+  const P=2.4,[bu,bv]=A.box,BH=120;
+  for(const d of A.drops){const tt=t+d.ph,cy=Math.floor(tt/P),k=tt-cy*P,rn=q=>{const x=Math.sin(cy*12.9+d.ph*78.2+q*4.1)*43758.5;return x-Math.floor(x)};
+    const to=Math.atan2(bv-d.v,bu-d.u)+(rn(1)-.5)*1.4,r=85*d.s*.95,su=d.u+Math.cos(to)*r,sv=d.v+Math.sin(to)*r,sz=150*d.s+85*d.s*(.4+rn(2)*.5);
+    const gu=su+Math.cos(to)*30,gv=sv+Math.sin(to)*30,m=d.m;
+    if(k<.6){const e=k/.6;m.visible=true;m.position.set((su+(gu-su)*e)*K,(sz*(1-e*e)+2)*K,(sv+(gv-sv)*e)*K);m.rotation.set(k*14,0,k*6)}
+    else if(k<.8){const e=(k-.6)/.2;m.position.set(gu*K,(2+Math.sin(e*Math.PI)*14*(1-e))*K,gv*K);m.rotation.set(0,0,0)}
+    else if(k<1.5){const e=(k-.8)/.7,ee=e*e*(3-2*e),tu=bu+(rn(3)-.5)*70,tv=bv+(rn(4)-.5)*70,top=BH*.95;m.position.set((gu+(tu-gu)*ee)*K,(2+(top-2)*e+260*e*(1-e))*K,(gv+(tv-gv)*ee)*K);m.rotation.set(e*9,0,0);if(e>.97)m.visible=false}
+    else m.visible=false}
+  return true}
 function buildFlow3D(R){
   FOBJ=[];const V=FV=computeFlow();
   floor3(R,FX.inc,'#e8c592');floor3(R,FX.exp,'#dfc6a2');
@@ -735,11 +760,18 @@ function buildFlow3D(R){
   // arrows: in from outside, on to the payments, and what is left on to the two rooms of the house
   farrow(R,[[-700,-1275],[140,-1275]],'#e0b53a');farrow(R,[[760,-1275],[1180,-1275]],'#e0b53a');
   farrow(R,[[1650,-760],[1650,-40]],'#5aa86a');farrow(R,[[1650,-300],[500,-300],[500,975]],'#5b93cc');
-  if(V){const ins=V.inc,mx=Math.max(1,...ins.map(x=>x.v)),n=ins.length,cols=n<=1?1:2,rows=Math.max(1,Math.ceil(n/cols));
-    ins.forEach((x,i)=>{const cu=80+(i%cols+.5)*840/cols,cv=-1890+(Math.floor(i/cols)+.5)*880/rows,col=COLS[(i+2)%COLS.length];
-      const w=Math.min(250,840/cols-80,880/rows-70,110+130*Math.sqrt(Math.max(0,x.v)/mx)),h=w*.85;const id='fi:'+i;
-      const [pu,pv]=fplace(R,'fi:'+key(x.name),cu,cv,id,g=>coinBox(g,w,h*.8,col,'#fff6dc',i+1));
-      fobj(id,'finc',x.name,x.v,col,{i,fref:fref(x.x,'exp')});label(`<b>💰 ${esc(x.name)}</b><strong>${esc(fmt(x.v))}</strong>${x.est?'<i>צפי (אין סכום בפועל)</i>':''}`,'plate fx fin',pu,pv,h+40,id)});
+  FANIM=null;
+  if(V){const ins=V.inc,mx=Math.max(1,...ins.map(x=>x.v)),n=ins.length;
+    // every source of income is a tree that grows coins; its size follows the amount. The coins fall one by one into the box in the middle
+    const [bu,bv]=fplace(R,'fi-box',450,-1240,'ff',g=>coinBox(g,180,120,'#e0b53a','#fff6dc',7));
+    if(n)label(`<b>💰 כל ההכנסות</b><strong>${esc(fmt(V.incT))}</strong>`,'plate fx fin',bu,bv,170,'ff');
+    const A={root:R,box:[bu,bv],trees:[],drops:[]};
+    ins.forEach((x,i)=>{const a=-Math.PI/2+(n===2?Math.PI/2:0)+i*2*Math.PI/Math.max(1,n),cu=450+(n===1?0:330*Math.cos(a)),cv=-1320+(n===1?-400:330*Math.sin(a)),col=COLS[(i+2)%COLS.length];
+      const sc=.4+.75*Math.sqrt(Math.max(0,x.v)/mx),id='fi:'+i;let T=null;
+      const [pu,pv]=fplace(R,'fi:'+key(x.name),cu,cv,id,g=>{T=coinTree(g,sc,i+1,col)});
+      A.trees.push({f:T.f,ph:i*1.7});A.drops.push({u:pu,v:pv,s:sc,ph:i*.9,m:null});
+      fobj(id,'finc',x.name,x.v,col,{i,fref:fref(x.x,'exp')});label(`<b>💰 ${esc(x.name)}</b><strong>${esc(fmt(x.v))}</strong>${x.est?'<i>צפי (אין סכום בפועל)</i>':''}`,'plate fx fin',pu,pv,T.top+30,id)});
+    if(n){for(const d of A.drops){const m=new THREE.Mesh(new THREE.CylinderGeometry((12*d.s+5)*K,(12*d.s+5)*K,4*K,18),mat('#f6d55c',{emissive:'#5a4200'}));m.visible=false;m.castShadow=true;R.add(m);d.m=m}FANIM=A}
     const cs=V.cats.filter(c=>c.t||c.c.man),cm=Math.max(1,...cs.map(c=>c.t)),N=cs.length,rws=N<=4?1:N<=8?2:N<=12?3:Math.ceil(N/5),cls=Math.max(1,Math.ceil(N/rws));
     cs.forEach((c,i)=>{const cu=1080+(i%cls+.5)*1840/cls,cv=-1890+(Math.floor(i/cls)+.5)*880/rws,col=COLS[i%COLS.length],[kind,emo]=ficon(c.name);
       const s=Math.min(1.15,(Math.min(1840/cls,880/rws*1.3)-40)/270,.6+.55*Math.sqrt(Math.max(0,c.t)/cm));const id='fc:'+c.ci;
@@ -1547,6 +1579,7 @@ function loop(now){
     if(Math.abs(w.s-goal)>.002){w.s+=(goal-w.s)*.16;w.m.scale.y=w.s;dirty=true;const vis=w.s>.85;for(const a of w.attach)a.visible=vis}}
   if(GHOSTS.length&&GHOST_M){GHOST_M.opacity=.25+.17*Math.sin(now/260);dirty=true}
   {const dt=Math.min(.05,(now-(loop.last||now))/1000);loop.last=now;walkStep(dt,now)}
+  if(FANIM&&fanimStep(now,camera))dirty=true;
   for(const M of MOVERS)if(M.k!==M.goal){M.k+=Math.sign(M.goal-M.k)*Math.min(Math.abs(M.goal-M.k),.075);applyMover(M);dirty=true}
   if(!dirty)return;dirty=false;renderer.render(scene,camera);
   // labels
