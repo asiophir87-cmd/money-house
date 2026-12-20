@@ -928,9 +928,9 @@ function upBase(it,F,kind){const k=mkOf(it.desc);if(F.learn&&F.learn[k])return {
 // the user's own rules (pasted text): business name -> row, and rules by amount. Kept only in the user's private data
 const rnorm=s=>String(s||'').toLowerCase().replace(/[^\u05d0-\u05eaa-z0-9]/g,'');
 function parseRules(txt){const L=String(txt||'').replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'').split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
-  const cond=[],list={};let cur=null,nl=0;const num=x=>+String(x).replace(/,/g,'');
+  const cond=[],list={};let cur=null,nl=0,skip=false;const num=x=>+String(x).replace(/,/g,'');
   const addL=(n,t)=>{const k=rnorm(n);if(k.length>=2&&!list[k]){list[k]={t};nl++}};
-  for(const l of L){if(/^כללים מותנים|^רשימת הברזל/.test(l)){cur=null;continue}if(/^\(?הערה/.test(l))continue;
+  for(const l of L){if(/^כללים מותנים|^רשימת הברזל/.test(l)){cur=null;skip=false;continue}if(/^כללים מבניים|^עיבוד קבצים/.test(l)){cur=null;skip=true;continue}if(skip||/^\(?הערה/.test(l))continue;
     const ar=l.split(/\s*(?:⬅️|⬅|←|<-)\s*/);
     if(ar.length>1){const lhs=ar[0].trim(),t=ar.slice(1).join(' ').trim();if(!t)continue;
       if(/:\s*$/.test(lhs)||!cur){addL(lhs.replace(/:\s*$/,''),t);continue}
