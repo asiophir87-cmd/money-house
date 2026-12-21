@@ -736,7 +736,8 @@ function coinTree(g,s,seed,col){const R=k=>{const x=Math.sin(seed*71.3+k*29.1)*4
 // the trees sway and the coins fall: only while the income room is on the screen, about 30 times a second
 let FANIM=null;const FRM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 function fanimStep(now,camera){const A=FANIM;if(!A||FRM)return false;if(now-(A.last||0)<33)return false;
-  const c=A.root.localToWorld(new THREE.Vector3(A.box[0]*K,1,A.box[1]*K));if(camera.position.distanceTo(c)>140)return false;c.project(camera);if(c.z>1||Math.abs(c.x)>1.6||Math.abs(c.y)>1.6)return false;A.last=now;
+  const see=(u,v)=>{const c=A.root.localToWorld(new THREE.Vector3(u*K,1,v*K));if(camera.position.distanceTo(c)>160)return false;c.project(camera);return c.z<1&&Math.abs(c.x)<1.6&&Math.abs(c.y)<1.6};
+  if(!see(A.box[0],A.box[1])&&!see(1500,-1275)&&!see(2400,-1100))return false;A.last=now;if(A.flow)flowCoins(A.flow,now/1000);
   const t=now/1000;for(const T of A.trees){T.f.rotation.z=.04*Math.sin(t*1.6+T.ph);T.f.rotation.x=.03*Math.sin(t*1.15+T.ph*1.7)}
   const P=2.4,[bu,bv]=A.box,BH=120;
   for(const d of A.drops){const tt=t+d.ph,cy=Math.floor(tt/P),k=tt-cy*P,rn=q=>{const x=Math.sin(cy*12.9+d.ph*78.2+q*4.1)*43758.5;return x-Math.floor(x)};
@@ -747,6 +748,21 @@ function fanimStep(now,camera){const A=FANIM;if(!A||FRM)return false;if(now-(A.l
     else if(k<1.5){const e=(k-.8)/.7,ee=e*e*(3-2*e),tu=bu+(rn(3)-.5)*70,tv=bv+(rn(4)-.5)*70,top=BH*.95;m.position.set((gu+(tu-gu)*ee)*K,(2+(top-2)*e+260*e*(1-e))*K,(gv+(tv-gv)*ee)*K);m.rotation.set(e*9,0,0);if(e>.97)m.visible=false}
     else m.visible=false}
   return true}
+// the track the money runs on (u,v of the complex)
+const FPATH=[[545,-1275],[2780,-1275],[2780,-760],[1745,-760]];
+const FPLEN=()=>{let L=0;for(let i=0;i<FPATH.length-1;i++)L+=Math.abs(FPATH[i+1][0]-FPATH[i][0])+Math.abs(FPATH[i+1][1]-FPATH[i][1]);return L};
+function pathAt(d){for(let i=0;i<FPATH.length-1;i++){const [u0,v0]=FPATH[i],[u1,v1]=FPATH[i+1],l=Math.abs(u1-u0)+Math.abs(v1-v0);if(d<=l||i===FPATH.length-2){const e=Math.min(1,d/l);return [u0+(u1-u0)*e,v0+(v1-v0)*e]}d-=l}return FPATH[FPATH.length-1]}
+function pathNear(u,v){let best=0,bd=1e9,acc=0;for(let i=0;i<FPATH.length-1;i++){const [u0,v0]=FPATH[i],[u1,v1]=FPATH[i+1],l=Math.abs(u1-u0)+Math.abs(v1-v0);
+  const e=Math.max(0,Math.min(1,((u-u0)*(u1-u0)+(v-v0)*(v1-v0))/(l*l))),pu=u0+(u1-u0)*e,pv=v0+(v1-v0)*e,d=Math.hypot(u-pu,v-pv);if(d<bd){bd=d;best=acc+e*l}acc+=l}return best}
+// one coin every 0.28 s leaves the income box; it goes to an expense with the chance of that expense's share, or on to the box of what is left
+function flowCoins(F,t){const DT=.28,SP=430,JMP=.65,N=F.coins.length,hs=q=>{const x=Math.sin(q*12.9898+78.233)*43758.5453;return x-Math.floor(x)};
+  for(const m of F.coins)m.visible=false;const k1=Math.floor(t/DT);
+  for(let k=k1;k>k1-N;k--){const m=F.coins[((k%N)+N)%N],age=t-k*DT;if(age<0)continue;
+    let r=hs(k),dst=null;for(const d of F.dests){if(r<d.p){dst=d;break}r-=d.p}
+    const stop=dst?dst.at:F.len,tr=stop/SP;if(age>tr+JMP)continue;m.visible=true;
+    if(age<=tr){const [u,v]=pathAt(age*SP);m.position.set(u*K,(14+15)*K,v*K);const [u2,v2]=pathAt(Math.min(F.len,age*SP+5));m.rotation.set(0,Math.atan2(u2-u,v2-v),Math.PI/2)}
+    else{const e=(age-tr)/JMP,[u0,v0]=pathAt(stop),[u1,v1]=dst?[dst.u,dst.v]:F.lbox,z1=dst?dst.top*.8:110,z0=29;
+      m.position.set((u0+(u1-u0)*e)*K,(z0+(z1-z0)*e+220*e*(1-e))*K,(v0+(v1-v0)*e)*K);m.rotation.set(e*8,0,0);if(e>.95)m.visible=false}}}
 function buildFlow3D(R){
   FOBJ=[];const V=FV=computeFlow();
   floor3(R,FX.inc,'#e8c592');floor3(R,FX.exp,'#dfc6a2');
@@ -757,10 +773,13 @@ function buildFlow3D(R){
   WCTR=[15,13.75];
   const empty=!V||(!V.inc.length&&!V.cats.length);
   rugG(R,'inc',[150,-960,850,-690],'#fff6dc','#e0b53a',[[['חדר מקורות ההכנסה',.9],[V?V.label:'נכנס כל חודש',.6],[V?fmt(V.incT):'—',1.3]],'#6b4426'],[190,-940,620,230]);
-  rugG(R,'exp',[1950,-960,2850,-690],'#fde8e2','#d9708e',[[['חדר פירוט ההוצאות',.9],[V?V.label:'יוצא כל חודש',.6],[V?fmt(V.expT):'—',1.3]],'#7a2f45'],[1990,-940,820,230]);
+  rugG(R,'exp2',[1050,-905,1530,-635],'#fde8e2','#d9708e',[[['חדר פירוט ההוצאות',.9],[V?V.label:'יוצא כל חודש',.6],[V?fmt(V.expT):'—',1.3]],'#7a2f45'],[1080,-885,420,230]);
   decoG(R,'p-f1',80,-1880,g=>plant3(g,80,-1880,.8));decoG(R,'p-f2',2920,-1880,g=>plant3(g,2920,-1880,.8));
   // arrows: in from outside, on to the payments, and what is left on to the two rooms of the house
-  farrow(R,[[-700,-1275],[140,-1275]],'#e0b53a');farrow(R,[[760,-1275],[1180,-1275]],'#e0b53a');
+  farrow(R,[[-700,-1275],[140,-1275]],'#e0b53a');
+  // the money track: from the income box, through the expense room, to the box of what is left
+  for(let i=0;i<FPATH.length-1;i++){const [u0,v0]=FPATH[i],[u1,v1]=FPATH[i+1],w=96,lu=Math.min(u0,u1)-w/2,lv=Math.min(v0,v1)-w/2,du=Math.abs(u1-u0)+w,dv=Math.abs(v1-v0)+w;
+    bx(R,lu,lv,0,du,dv,6,'#f3e3b8',{cast:false});if(u0===u1){bx(R,lu,lv,0,10,dv,14,'#c99a3a',{cast:false});bx(R,lu+du-10,lv,0,10,dv,14,'#c99a3a',{cast:false})}else{bx(R,lu,lv,0,du,10,14,'#c99a3a',{cast:false});bx(R,lu,lv+dv-10,0,du,10,14,'#c99a3a',{cast:false})}}
   farrow(R,[[1650,-760],[1650,-40]],'#5aa86a');farrow(R,[[1650,-300],[500,-300],[500,975]],'#5b93cc');
   FANIM=null;
   if(V){const ins=V.inc,mx=Math.max(1,...ins.map(x=>x.v)),n=ins.length;
@@ -774,19 +793,25 @@ function buildFlow3D(R){
       A.trees.push({f:T.f,ph:i*1.7});A.drops.push({u:pu,v:pv,s:sc,ph:i*.9,m:null});
       fobj(id,'finc',x.name,x.v,col,{i,fref:fref(x.x,'exp')});label(`<b>💰 ${esc(x.name)}</b><strong>${esc(fmt(x.v))}</strong>${x.est?'<i>צפי (אין סכום בפועל)</i>':''}`,'plate fx fin',pu,pv,T.top+30,id)});
     if(n){for(const d of A.drops){const m=new THREE.Mesh(new THREE.CylinderGeometry((12*d.s+5)*K,(12*d.s+5)*K,4*K,18),mat('#f6d55c',{emissive:'#5a4200'}));m.visible=false;m.castShadow=true;R.add(m);d.m=m}FANIM=A}
-    const cs=V.cats.filter(c=>c.t||c.c.man),cm=Math.max(1,...cs.map(c=>c.t)),N=cs.length,rws=N<=4?1:N<=8?2:N<=12?3:Math.ceil(N/5),cls=Math.max(1,Math.ceil(N/rws));
-    cs.forEach((c,i)=>{const cu=1080+(i%cls+.5)*1840/cls,cv=-1890+(Math.floor(i/cls)+.5)*880/rws,col=COLS[i%COLS.length],[kind,emo]=ficon(c.name);
-      const s=Math.min(1.15,(Math.min(1840/cls,880/rws*1.3)-40)/270,.6+.55*Math.sqrt(Math.max(0,c.t)/cm));const id='fc:'+c.ci;
-      let top=0;const [pu,pv]=fplace(R,'fc:'+key(c.name),cu,cv,id,g=>{cyl(g,0,0,0,125*s,5,col,{cast:false});cyl(g,0,0,0,110*s,8,'#fff8ec',{cast:false});
+    // the expenses stand on both sides of the track; the coins leave the track to them, and what is left goes on to the box before the house
+    const cs=V.cats.filter(c=>c.t||c.c.man),cm=Math.max(1,...cs.map(c=>c.t)),N=cs.length,per=Math.max(1,Math.ceil(N/2)),sp=1450/per,dests=[];
+    cs.forEach((c,i)=>{const row=i%2,k=Math.floor(i/2),cu=1160+(k+.5)*sp+(row?sp*.25:0),cv=row?-1040:-1610,col=COLS[i%COLS.length],[kind,emo]=ficon(c.name);
+      const s=Math.min(1.05,(Math.min(sp*(N>2?1.3:1),560)-40)/270,.5+.55*Math.sqrt(Math.max(0,c.t)/cm));const id='fc:'+c.ci;
+      let top=0;const [pu,pv]=fplace(R,'fc2:'+key(c.name),cu,cv,id,g=>{cyl(g,0,0,0,125*s,5,col,{cast:false});cyl(g,0,0,0,110*s,8,'#fff8ec',{cast:false});
       const inner=new THREE.Group();inner.scale.setScalar(s);inner.position.y=8*K;g.add(inner);top=fmodel(inner,kind,col)*s+8});
+      dests.push({u:pu,v:pv,top,t:Math.max(0,c.t),at:pathNear(pu,pv)});
       const pct=V.expT?Math.round(c.t/V.expT*100):0;const lk=c.lockT>0;
-      fobj(id,'fcat',emo+' '+c.name,c.t,col,{ci:c.ci});label(`<b>${emo} ${esc(c.name)}</b><strong>${esc(fmt(c.t))}</strong><i>${pct}% מההוצאות${lk?' · 🔒 חיסכון':''}</i>`,'plate fx'+(lk?' lockp':''),pu,pv,top+30,id)})}
+      fobj(id,'fcat',emo+' '+c.name,c.t,col,{ci:c.ci});label(`<b>${emo} ${esc(c.name)}</b><strong>${esc(fmt(c.t))}</strong><i>${pct}% מההוצאות${lk?' · 🔒 חיסכון':''}</i>`,'plate fx'+(lk?' lockp':''),pu,pv,top+30,id)});
+    const [lu,lv]=fplace(R,'fl-box',1650,-760,'ff',g=>coinBox(g,180,120,'#5aa86a','#fff6dc',11));
+    if(V.incT>0){const tot=Math.max(V.incT,V.expT),L=FPLEN(),coins=[];
+      for(let i=0;i<44;i++){const m=new THREE.Mesh(new THREE.CylinderGeometry(15*K,15*K,5*K,18),mat('#f6d55c',{emissive:'#5a4200'}));m.visible=false;m.castShadow=true;R.add(m);coins.push(m)}
+      FANIM=FANIM||{root:R,box:[bu,bv],trees:[],drops:[]};FANIM.flow={coins,dests:dests.map(d=>({...d,p:d.t/tot})),lbox:[lu,lv],len:L}}}
   fobj('ff','fflow','לאן הולך הכסף שלנו',V?V.left:0,'#e0b53a',{});
   // the signs along the way
   if(empty)label(SHEETAT?'💸 צריך לעדכן את קוד הסנכרון<small>לחיצה כאן להסבר</small>':'💸 עוד אין כאן הכנסות והוצאות<small>לחיצה כאן להסבר ולהוספה</small>','sign fsign',1500,-300,330,'ff');
   else{const a=V.act;
     label(`💰 נכנס ${esc(fmt(V.incT))}`,'sign flw in',-420,-1275,140);
-    label(`נשאר ${esc(fmt(V.left))}${V.depT?`<small>מזה ${esc(fmt(V.depT))} הפקדות לחיסכון</small>`:''}`,'sign flw left',1650,-640,150);
+    label(`נשאר ${esc(fmt(V.left))}${V.depT?`<small>מזה ${esc(fmt(V.depT))} הפקדות לחיסכון</small>`:''}`,'sign flw left',1650,-760,190,'ff');
     label(`🔒 לחדר הנעול${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.lock))}</span></small>`:V.depT?`<small>הפקדות <span class="n">${esc(fmt(V.depT))}</span></small>`:''}`,'sign flw lock',1880,-170,120);
     label(`💧 לחדר הנזיל${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.liq))}</span></small>`:`<small>צפוי <span class="n">${esc(fmt(V.left-V.depT))}</span></small>`}`,'sign flw liq',500,380,120);
     label(fsignHTML(V),'sign fsign',820,-330,260,'ff')}
