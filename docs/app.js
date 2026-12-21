@@ -1026,12 +1026,14 @@ async function upLocal(file){const XL=await loadXLSX();const buf=new Uint8Array(
   if(nc>all.items.length/2){all.kind='credit';for(const x of all.items)x.type=x.dir==='in'||x.amt<0?'refund':'expense'}
   return all}
 // AI for PDF and pictures: the admin's server holds the key; the app only knows its address
-async function aiCfg(){if(AICFG)return AICFG;if(!(FB&&MODE==='live'&&user))return null;try{const d=await INFO().doc('ai').get();const x=d&&d.exists&&d.data();if(x&&x.url)AICFG=x}catch(_){}return AICFG}
+let AICERR='';
+async function aiCfg(){if(AICFG)return AICFG;if(!(FB&&MODE==='live'&&user))return null;AICERR='';
+  for(const src of ['server','default']){try{const d=await INFO().doc('ai').get(src==='server'?{source:'server'}:undefined);const x=d&&d.exists&&d.data();if(x&&x.url){AICFG=x;break}if(d&&!d.exists){AICERR='none';break}}catch(e){AICERR=(e&&e.code)||'error'}}return AICFG}
 function fileB64(file){return new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]||'');fr.onerror=()=>no(fr.error);fr.readAsDataURL(file)})}
 async function imgB64(file){const url=URL.createObjectURL(file);try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
   const s=Math.min(1,2000/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.86).split(',')[1]}finally{URL.revokeObjectURL(url)}}
 const AIERR={auth:'לא הצלחנו לאמת את החשבון שלך. נסו להתנתק ולהתחבר שוב.',blocked:'החשבון חסום.',limit:'הגעת למספר הקבצים המקסימלי החודש. אפשר להמשיך בחודש הבא.',glimit:'הגענו למכסה החודשית של כל המשתמשים. פנו למנהל האפליקציה.',nokey:'מנהל האפליקציה עוד לא סיים להגדיר את הבינה המלאכותית.',big:'הקובץ גדול מדי.',long:'הקובץ ארוך מדי לקריאה אחת. נסו לפצל אותו לכמה קבצים קטנים.',refused:'הבינה המלאכותית לא הסכימה לקרוא את הקובץ.',read:'לא הצלחנו לקרוא את הקובץ. אם הוא מוגן בסיסמה, פתחו אותו ושמרו עותק בלי סיסמה.',api:'שירות הבינה המלאכותית לא ענה כרגע. נסו שוב בעוד כמה דקות.'};
-const aiOff=()=>FB&&MODE==='live'?'קריאת PDF ותמונות עוד לא הופעלה על ידי מנהל האפליקציה. בינתיים אפשר להעלות קובצי אקסל או CSV (מורידים אותם מאתר הבנק או חברת האשראי).':'קריאת PDF ותמונות עובדת רק כשמחוברים עם חשבון Google.';
+const aiOff=()=>FB&&MODE==='live'?(AICERR&&AICERR!=='none'?'לא הצלחנו לקרוא את הגדרות הבינה המלאכותית (קוד: '+AICERR+'). כדאי לרענן את הדף ולנסות שוב.':(user&&isAdminDev(user.uid)?'הבינה המלאכותית עוד לא מוגדרת באתר. לוחצים על העיגול עם האות שלך למעלה ← "🤖 בינה מלאכותית לקריאת קבצים" ← "שמירה ובדיקה". ':'')+'קריאת PDF ותמונות עוד לא הופעלה על ידי מנהל האפליקציה. בינתיים אפשר להעלות קובצי אקסל או CSV (מורידים אותם מאתר הבנק או חברת האשראי).'):'קריאת PDF ותמונות עובדת רק כשמחוברים עם חשבון Google.';
 async function upAI(file){const isImg=/^image\//.test(file.type);if(!await aiCfg())throw new Error(aiOff());return aiSend({name:file.name,mime:isImg?'image/jpeg':'application/pdf',data:isImg?await imgB64(file):await fileB64(file)})}
 // one document to the AI server: a PDF, a picture, or the text of an email
 async function aiSend(req){const cfg=await aiCfg();if(!cfg)throw new Error(aiOff());const F=flowData()||{income:[],cats:[]};
