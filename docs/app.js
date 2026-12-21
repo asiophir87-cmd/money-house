@@ -82,7 +82,7 @@ function normBlock(b){
   const m=b.maaser||{};b.maaser={red:(m.red||[]).map(x=>({label:String(x.label||''),amt:num(x.amt)})),green:(m.green||[]).map(x=>({label:String(x.label||''),amt:num(x.amt)})),s10:m.s10??null,s20:m.s20??null,done:m.done||''};
   delete b.total;return b;
 }
-function starterBlock(){return normBlock({month:labelOf(nowSeq()),holdings:[{cat:'כספים נזילים - בנקים והשקעות',rows:[{loc:'עו"ש',amt:0}]},{cat:'קופות גמל',rows:[]},{cat:'קופות השתלמות',rows:[]},{cat:'קופות פנסיה',rows:[]}],kids:[],buckets:[{group:'כספים לא שלנו',label:'מעשרות',amt:0},{group:'כספים שלנו',label:'עו"ש',amt:0}],maaser:{red:[],green:[]}})}
+function starterBlock(){if(newBare()){PREFS.bare=true;return normBlock({month:labelOf(nowSeq()),holdings:[],kids:[],buckets:[],maaser:{}})}return normBlock({month:labelOf(nowSeq()),holdings:[{cat:'כספים נזילים - בנקים והשקעות',rows:[{loc:'עו"ש',amt:0}]},{cat:'קופות גמל',rows:[]},{cat:'קופות השתלמות',rows:[]},{cat:'קופות פנסיה',rows:[]}],kids:[],buckets:[{group:'כספים לא שלנו',label:'מעשרות',amt:0},{group:'כספים שלנו',label:'עו"ש',amt:0}],maaser:{red:[],green:[]}})}
 
 /* sample family shown only in demo mode; nothing of it is saved */
 function demoState(){
@@ -266,7 +266,12 @@ function rugG(par,id,r,c1,c2,text,tb){const L=layOf('rug',id)||{};
   if(text){const [tu,tv,tw,th]=tb,ox=(tu+tw/2-cx)*s,oy=(tv+th/2-cv)*s,W=tw*s*ts,H=th*s*ts;floorText(g,text[0],ox-W/2,oy-H/2,W,H,text[1])}
   return g}
 // any other piece of the house: built at its usual place, then moved and turned as a whole (PREFS.layout.deco[id]={u,v,r})
-function decoG(par,id,cu,cv,fn){const L=layOf('deco',id)||{},u=L.u??cu,v=L.v??cv;
+// a new account (anyone but the admin) gets an empty house: no furniture, no plants, no car; only the rooms and what the person adds
+// the mark is saved with the account when its house is started, so an existing house (the admin's) never changes
+const bareHouse=()=>{try{return !!(PREFS&&PREFS.bare)}catch(_){return false}};
+const newBare=()=>{try{return !!(FB&&MODE==='live'&&user&&!isAdminDev(user.uid))}catch(_){return false}};
+const DECOR=/^(arch|bed|bench|bush|cab|car|chair|desk|lamp|p-|sand|sofa|table|tv)/;
+function decoG(par,id,cu,cv,fn){if(DECOR.test(id)&&bareHouse())return new THREE.Group();const L=layOf('deco',id)||{},u=L.u??cu,v=L.v??cv;
   const g=new THREE.Group();g.position.set(u*K,0,v*K);g.rotation.y=L.r||0;g.userData.lay={t:'deco',id,u,v};par.add(g);
   const inner=new THREE.Group();inner.position.set(-cu*K,0,-cv*K);g.add(inner);fn(inner);return g}
 const decoAt=(id,cu,cv)=>{const L=layOf('deco',id)||{};return [L.u??cu,L.v??cv]};
