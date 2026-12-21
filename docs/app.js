@@ -1175,7 +1175,7 @@ const UPMON='upload.month';const upMode=()=>{try{return localStorage.getItem(UPM
 // the month of a card purchase: the day of the purchase. Installments and purchases charged much later go by the charge date
 function pickSeq(it){const t=it.seqT,c=it.seqC;if(c==null||t==null)return t??c??it.seq;if(upMode()==='chg')return c;return c-t>1?c:t}
 function openUpload(){if(!canEdit()){toast(B()?'אי אפשר לערוך כרגע':'צריך קודם נתונים בבית');return}closeAddUI();
-  UP={files:[],raw:[],invs:[],over:{},groups:[],bals:[],busy:0,hashes:[],quota:null,mode:'rep',view:'main',mail:null,nid:0};const el=document.createElement('div');el.id='addDlg';el.className='addwrap';
+  UP={files:[],raw:[],invs:[],over:{},groups:[],bals:[],busy:0,hashes:[],re:{},quota:null,mode:'rep',view:'main',mail:null,nid:0};const el=document.createElement('div');el.id='addDlg';el.className='addwrap';
   el.innerHTML=`<div class="adlg fixed updlg" role="dialog" aria-modal="true" aria-label="העלאת קבצים"><h3>📄 העלאת קבצים</h3><div id="upBody"></div></div>`;document.body.appendChild(el);
   const t=navTop();if(!(t&&t.t==='dlg'))navPush({t:'dlg'});el.addEventListener('click',upClick);el.addEventListener('change',upChange);upRender()}
 function upRender(){const b=$('upBody');if(!b||!UP)return;const F=flowData()||{income:[],cats:[]};
@@ -1243,13 +1243,14 @@ const upSay=r=>`${KINDN[r.kind]||'מסמך'}${r.invoice?' · '+fmt(r.invoice.amt
 async function upFiles(fs){if(!UP)return;const F0=flowData()||{};
   for(const file of fs){const f={name:file.name,st:'wait',msg:''};UP.files.push(f);UP.busy++;upRender();
     try{if(file.size>UPMAX)throw new Error('הקובץ גדול מדי (עד 15MB).');const hsh=await fhash(file);
-      if((F0.upl||[]).some(x=>x.h===hsh)||UP.hashes.includes(hsh))throw new Error('הקובץ הזה כבר הועלה, ולכן הוא לא נקרא שוב, כדי לא לספור פעמיים.');
+      if(UP.hashes.includes(hsh))throw new Error('הקובץ הזה כבר נבחר כאן.');const again=(F0.upl||[]).some(x=>x.h===hsh);
       const ext=(file.name.match(/\.([a-z0-9]+)$/i)||['',''])[1].toLowerCase();let r;
       if(/^(xlsx|xls|csv|txt|xlsm|ods)$/.test(ext)){f.msg='קורא את הקובץ…';upRender();r=await upLocal(file)}
       else if(ext==='pdf'||/^image\//.test(file.type)){f.msg='הבינה המלאכותית קוראת את הקובץ (עד דקה)…';upRender();r=await upAI(file)}
       else throw new Error('סוג קובץ לא מוכר. אפשר להעלות: אקסל, CSV, PDF או תמונה.');
       if(!r.items.length&&!r.balances.length&&!r.invoice)throw new Error(ext==='pdf'||/^image/.test(file.type)?'לא נמצאו בקובץ סכומים.':'לא נמצאה בקובץ טבלה עם תאריך, תיאור וסכום.');
-      UP.hashes.push(hsh);upAdd(r,file.name);f.st='ok';f.msg=upSay(r)}
+      if(again){if(!r.items.length)throw new Error('הקובץ הזה כבר הועלה, ולכן הוא לא נקרא שוב, כדי לא לספור פעמיים.');r.balances=[];r.invoice=null;UP.re[file.name]=1}
+      UP.hashes.push(hsh);upAdd(r,file.name);f.st='ok';f.msg=(again?'כבר הועלה בעבר: נקרא רק כדי למלא את רשימת "לבדוק". הסכומים לא ייכנסו שוב · ':'')+upSay(r)}
     catch(err){f.st='err';f.msg=err&&err.message||'שגיאה בקריאת הקובץ'}
     UP.busy--;upRender()}}
 function upAdd(r,fname){if(!UP)return;UP.raw.push({r,fname});for(const b of r.balances){b.dest=balSuggest(b);UP.bals.push(b)}
@@ -1273,10 +1274,10 @@ function upApply(){if(!UP||UP.busy)return;const F=ensureFlow();F.learn=F.learn||
     else if(g.how==='user'&&g.rk&&F.rules&&F.rules.list&&F.rules.list[g.rk])F.rules.list[g.rk]={...F.rules.list[g.rk],d:g.dest};
     else if(!g.nol&&!g.rk&&!g.slot&&g.mk&&g.k!=='#salgross')F.learn[g.mk]=g.dest;
     if(g.dest==='s')continue;const inc=g.dest.startsWith('i:');
-    const r=upRow(F,g.dest,true,g.lock||PENRX.test(g.dest)||LOCKRX.test(g.dest));if(!r)continue;r.u=r.u&&typeof r.u==='object'?r.u:{};
-    const per={};for(const it of g.items){const v=inc?-it.v:it.v;per[it.seq]=(per[it.seq]||0)+v}
+    const per={},pc={};for(const it of g.items){const v=inc?-it.v:it.v;pc[it.seq]=(pc[it.seq]||0)+v;if(!UP.re[it.file])per[it.seq]=(per[it.seq]||0)+v}
+    const r=Object.keys(per).length?upRow(F,g.dest,true,g.lock||PENRX.test(g.dest)||LOCKRX.test(g.dest)):upRow(F,g.dest,false)||{u:{},m:{}};if(!r)continue;r.u=r.u&&typeof r.u==='object'?r.u:{};
     for(const s in per){const v=Math.round(per[s]*100)/100;const base=r.u[s]!=null?+r.u[s]:add?(+r.m[s]||0):0;r.u[s]=Math.round((base+v)*100)/100;nr++}
-    if(g.how==='guess'||g.how==='check')for(const q in per)F.chk=(F.chk||[]).filter(x=>!(x.seq===+q&&x.row===g.dest&&x.label===g.label)).concat({id:Math.random().toString(36).slice(2,9),seq:+q,row:g.dest,label:g.label,amt:Math.round(per[q]*100)/100,note:g.how==='check'?(g.note||'לבירור'):'',at:Date.now()}).slice(-150);
+    if(g.how==='guess'||g.how==='check')for(const q in pc)F.chk=(F.chk||[]).filter(x=>!(x.seq===+q&&x.row===g.dest&&x.label===g.label)).concat({id:Math.random().toString(36).slice(2,9),seq:+q,row:g.dest,label:g.label,amt:Math.round(pc[q]*100)/100,note:g.how==='check'?(g.note||'לבירור'):'',at:Date.now()}).slice(-150);
     if(r.newr){delete r.newr;const vs=Object.values(r.u).map(Number);r.exp=Math.round(sum(vs)/vs.length)}}
   for(const k in F.learn)if(!k)delete F.learn[k];
   for(const v of UP.invs){const row=invSave(v,F);if(!v.no||!row||!row.startsWith('e:'))continue;
