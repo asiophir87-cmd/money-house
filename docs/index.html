@@ -6,7 +6,7 @@
 /* עדכון אוטומטי: האתר בודק כל דקה (וגם בכל חזרה אליו) אם עלתה גרסה חדשה.
    אם כן, הוא שומר קודם את כל מה שבאמצע (window.__beforeUpdate באפליקציה) ואז נטען מחדש בגרסה החדשה,
    גם אם הוא פתוח באמצע עבודה. בכל עדכון קוד מעלים את המספר כאן ואת docs/version.txt לאותו מספר. */
-(function(){var V='80';window.APP_V=V;var busy=false,going=false;
+(function(){var V='81';window.APP_V=V;var busy=false,going=false;
 function go(t){if(going)return;going=true;
   var d=document.createElement('div');d.textContent='מתעדכן לגרסה חדשה…';d.style.cssText='position:fixed;z-index:99;left:50%;top:14px;transform:translateX(-50%);background:#3a2a1c;color:#fff8ec;padding:8px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)';
   (document.body||document.documentElement).appendChild(d);
@@ -280,6 +280,24 @@ body.editmode #editBtn{background:#f2cf4a;color:#3a2a1c}
 #guide button{font:inherit;font-size:13.5px;font-weight:700;border:0;border-radius:999px;padding:6px 14px;background:#2e9b4f;color:#fff;cursor:pointer}
 #guide button.sec{background:#efe7da;color:#6b4426}
 body.guiding #addFab,body.guiding #todo,body.guiding #cam{display:none!important}
+#wzBtn{position:fixed;z-index:35;left:50%;top:118px;transform:translateX(-50%);font:inherit;font-size:19px;font-weight:800;color:#fff;border:3px solid #fff;border-radius:999px;padding:14px 28px;background:linear-gradient(135deg,#f2a23a,#e0702e);box-shadow:0 8px 24px rgba(160,70,10,.4);cursor:pointer;white-space:nowrap;animation:wzp 1.8s ease-in-out infinite}
+#wzBtn[hidden]{display:none}
+@keyframes wzp{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.06)}}
+#guide .wzb{position:relative;padding-top:14px}
+#guide .wzx{position:absolute;top:4px;left:6px;background:none!important;color:#9a8670!important;padding:2px 8px!important;font-size:15px!important}
+#guide .wzbig{display:block;width:100%;margin-top:10px;font-size:16px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#3fb565,#2e9b4f);color:#fff;font-weight:800;text-align:center;border:0;cursor:pointer;box-shadow:0 4px 12px rgba(46,155,79,.3)}
+#guide label.wzbig.alt{background:linear-gradient(135deg,#5b93cc,#3f6fb5);box-shadow:0 4px 12px rgba(63,111,181,.3)}
+#guide .wzbig small{display:block;font-size:12px;font-weight:500;opacity:.9;margin-top:2px}
+#guide .wzch{display:flex;flex-direction:column;gap:2px}
+#guide .wzin{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:8px 10px;border:1.5px solid #d9c9b3;border-radius:10px;margin-top:7px;background:#fffdf9;color:#3b2a1c}
+#guide .wzf{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+#guide .wzr{display:flex;align-items:center;gap:8px}
+#guide .wzr span{flex:1;font-size:13.5px;font-weight:700}
+#guide .wzr small{display:block;font-weight:400;font-size:11.5px;color:#9a8670}
+#guide .wzr .wzin{width:110px;flex:none;margin-top:4px;text-align:left;direction:ltr}
+#guide .wzb2{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+#guide .wzerr{color:#b3261e;font-size:13px;margin:6px 0 0}
+#guide .muted{color:#9a8670}
 #layBar{position:fixed;z-index:23;left:50%;transform:translateX(-50%);top:122px;width:max-content;max-width:calc(100% - 20px);background:#2e9b4f;color:#fff;border-radius:16px;padding:8px 10px;font-weight:700;font-size:13.5px;display:flex;flex-direction:column;gap:6px;align-items:center;box-shadow:0 4px 12px rgba(0,0,0,.2);text-align:center}
 #layBar[hidden]{display:none}
 #layBtns{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
@@ -327,7 +345,7 @@ body.editmode .plate.fin strong{border-bottom:2px dashed #8a5a32;cursor:text}bod
 </header>
 <div class="acctMenu" id="acctMenu" hidden></div>
 <div class="toprow" id="toprow"><span class="pill"><span class="dot" id="syncdot"></span><span id="synctxt">טוען…</span></span><span class="where" id="where">כל הבית</span></div>
-<div id="todo" hidden></div><div id="guide" hidden></div>
+<div id="todo" hidden></div><div id="guide" hidden></div><button id="wzBtn" type="button" hidden>🏗️ יצירת בית הכספים</button>
 <div id="addFab" hidden><div id="addMenu" hidden role="menu"><button type="button" role="menuitem" data-add="cab">🗄️ הוסף ארונית חדשה</button><button type="button" role="menuitem" data-add="dresser">🗃️ הוסף שידה חדשה</button><button type="button" role="menuitem" data-add="drawer">➕ הוסף מגירה בשידה קיימת</button><button type="button" role="menuitem" data-add="finc">💰 הוסף מקור הכנסה</button><button type="button" role="menuitem" data-add="fcat">🧾 הוסף קטגוריית הוצאה</button><button type="button" role="menuitem" data-add="fsub">➕ הוסף שורת הוצאה בקטגוריה</button><button type="button" role="menuitem" data-add="fup">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button><button type="button" role="menuitem" data-add="layout">🛋️ סידור הבית (הזזה, סיבוב וגודל)</button><button type="button" role="menuitem" data-add="backup">☁️ גיבוי לגוגל שיטס</button><button type="button" role="menuitem" data-add="video">🎬 סרטון הסבר על האפליקציה</button><button type="button" role="menuitem" data-add="guide">🎓 הדרכה: מה יש בבית?</button></div><button type="button" id="addBtn" aria-expanded="false" aria-controls="addMenu">➕ הוספת אלמנטים</button></div>
 <div id="layBar" hidden><div id="layTxt"></div><div id="layBtns"></div></div><div id="placeBar" hidden><span id="placeTxt"></span><button type="button" data-pb="cancel">ביטול</button></div>
 <div id="editBar" hidden><span>✎ מצב עריכה</span><div><button type="button" data-eb="adv">עוד אפשרויות</button><button type="button" data-eb="done" class="main">סיום</button></div></div>
@@ -353,6 +371,6 @@ body.editmode .plate.fin strong{border-bottom:2px dashed #8a5a32;cursor:text}bod
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=80"></script>
+<script src="app.js?v=81"></script>
 </body>
 </html>

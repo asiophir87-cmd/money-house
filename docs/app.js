@@ -439,7 +439,7 @@ function noteItem(o,i,v){const d=o.dl[i],ref=d&&d.ref;if(!ref)return;const f=fld
   addChange('T|'+fk,b.month,'הערה · '+first(ref[f]),old||null,v||null);saveMeta();renderTodo();afterTextEdit()}
 function renameObj(o,v){if(o.kind==='lbox'){if(v&&PREFS.lbox[o.bk]){PREFS.lbox[o.bk].name=v;saveMeta();afterTextEdit()}return}if(!o.cat||!v||v===o.cat.cat)return;const old=o.cat.cat;for(const m of [PREFS.slots,PREFS.ctype])if(m[key(old)]!=null){m[key(v)]=m[key(old)];delete m[key(old)]}o.cat.cat=v;addRename('NC|',B().month,'שינוי שם שידה',old,v);afterTextEdit()}
 /* ---------- adding a cabinet, a dresser or a drawer ---------- */
-function closeAddUI(){const el=$('addDlg');if(el){if(el.querySelector('.updlg')&&typeof upClear==='function'){UP=null;upClear()}el.remove()}}
+function closeAddUI(){const el=$('addDlg');if(el){const up=!!el.querySelector('.updlg');if(up&&typeof upClear==='function'){UP=null;upClear()}el.remove();if(up&&WZ&&WZ.s==='up')setTimeout(()=>{if(WZ&&WZ.s==='up'&&!$('addDlg'))wzGo('upd')},300)}}
 function closeAdd(){const t=navTop();if($('addDlg')&&t&&t.t==='dlg')history.back();else closeAddUI()}
 function openAdd(pre={}){
   if(!canEdit()){toast('אי אפשר לערוך כרגע');return}
@@ -662,7 +662,7 @@ function mergeFlow(nf,old){if(!old)return nf;const ok=x=>key(x.name);
   for(const c of nf.cats){const oc=old.cats.find(x=>ok(x)===ok(c));if(!oc)continue;for(const s of c.subs){const os=oc.subs.find(x=>ok(x)===ok(s));if(os&&os.lock!=null)s.lock=os.lock;if(os&&os.u)s.u={...os.u}}for(const os of oc.subs)if(os.man&&!c.subs.some(x=>ok(x)===ok(os)))c.subs.push(os)}
   for(const oc of old.cats)if(oc.man&&!nf.cats.some(x=>ok(x)===ok(oc)))nf.cats.push(oc);
   for(const i of nf.income){const oi=old.income.find(x=>ok(x)===ok(i));if(oi&&oi.m)i.m={...oi.m};if(oi&&oi.u)i.u={...oi.u}}
-  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;for(const k of ['chk','pinv','mok','sheetUrl','utx','invk'])if(old[k])nf[k]=old[k];
+  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;for(const k of ['chk','pinv','mok','sheetUrl','utx','invk','wz'])if(old[k])nf[k]=old[k];
   // the sheet no longer has the "מאזן כספים" tab: the incomes stay as they are here, and are kept and edited here from now on
   if(!nf.balTab&&!nf.income.length){nf.income=old.income.map(i=>({...i,man:true}));return nf}
   for(const oi of old.income)if(oi.man&&!nf.income.some(x=>ok(x)===ok(oi)))nf.income.push(oi);
@@ -719,6 +719,8 @@ function fmodel(g,kind,col){
   if(kind==='piggy'){ball(g,0,0,72,72,'#f4a6b8');const n=cyl(g,0,70,0,24,22,'#ef8fa6');n.rotation.x=Math.PI/2;n.position.set(0,.74,.72);ball(g,-34,40,135,16,'#ef8fa6');ball(g,34,40,135,16,'#ef8fa6');for(const [a,b] of [[-35,-30],[35,-30],[-35,30],[35,30]])cyl(g,a,b,0,13,30,'#ef8fa6');bx(g,-22,-4,142,44,8,4,'#8a4256');const c=cyl(g,0,0,160,20,5,'#f2c45a',{seg:20});c.rotation.x=Math.PI/2;c.position.y=1.85;return 185}
   if(kind==='house'){bx(g,-80,-70,0,160,140,110,'#f3e3c7',{edges:true});const r=cyl(g,0,0,110,128,80,'#c0583b',{r2:0,seg:4});r.rotation.y=Math.PI/4;bx(g,-18,70,0,36,2,62,'#8a5a32');bx(g,30,70,50,30,2,30,'#cfe8f3');return 190}
   if(kind==='toys'){bx(g,-90,-40,0,80,80,80,'#e8607a',{edges:true});bx(g,5,-40,0,80,80,80,'#5f9be0',{edges:true});bx(g,-45,-40,80,80,80,80,'#f2c45a',{edges:true});ball(g,85,40,25,25,'#6cb862');return 160}
+  if(kind==='gov'){bx(g,-100,-62,0,200,124,16,'#e9e2d3',{edges:true});for(const a of [-72,-24,24,72])cyl(g,a,0,16,12,100,'#f7f2e8',{seg:12});bx(g,-106,-68,116,212,136,18,'#e9e2d3',{edges:true});const r=cyl(g,0,0,134,128,46,'#d6c7a8',{r2:0,seg:4});r.rotation.y=Math.PI/4;bx(g,-36,62,30,72,4,46,'#3f6fb5');bx(g,-28,64,44,56,2,18,'#ffffff');return 180}
+  if(kind==='shield'){cyl(g,0,0,0,5,200,'#6b6b6b');cyl(g,0,0,160,120,52,'#3f6fb5',{r2:0,seg:12});ball(g,-42,10,34,24,'#f2c45a');bx(g,-60,-8,0,36,36,30,'#5f9be0');ball(g,38,-6,28,19,'#f4a6b8');bx(g,24,-20,0,28,28,24,'#e8607a');ball(g,4,36,20,14,'#6cb862');return 212}
   giftBox(g,150,120,col,'#fff6dc');return 140}
 function farrow(R,pts,col,w=56,head=true){for(let i=0;i<pts.length-1;i++){const [u0,v0]=pts[i],[u1,v1]=pts[i+1];bx(R,Math.min(u0,u1)-w/2,Math.min(v0,v1)-w/2,1,Math.abs(u1-u0)+w,Math.abs(v1-v0)+w,3,col,{cast:false})}
   if(!head)return;const [ua,va]=pts[pts.length-2],[ub,vb]=pts[pts.length-1];const h=new THREE.Mesh(new THREE.CylinderGeometry(w*1.45*K,w*1.45*K,4*K,3),mat(col));
@@ -743,7 +745,7 @@ function coinTree(g,s,seed,col){const R=k=>{const x=Math.sin(seed*71.3+k*29.1)*4
 let FANIM=null;const FRM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 function fanimStep(now,camera){const A=FANIM;if(!A||FRM)return false;if(now-(A.last||0)<33)return false;
   const see=(u,v)=>{const c=A.root.localToWorld(new THREE.Vector3(u*K,1,v*K));if(camera.position.distanceTo(c)>160)return false;c.project(camera);return c.z<1&&Math.abs(c.x)<1.6&&Math.abs(c.y)<1.6};
-  if(!see(A.box[0],A.box[1])&&!see(1500,-1275)&&!see(2400,-1100))return false;A.last=now;if(A.flow)flowCoins(A.flow,now/1000);
+  if(!see(A.box[0],A.box[1])&&!see(1500,-1275)&&!see(2400,-1100)&&!(A.routes&&(see(1650,130)||see(500,1135)||see(1650,-400))))return false;A.last=now;if(A.flow)flowCoins(A.flow,now/1000);if(A.routes)routeCoins(A.routes,now/1000);
   const t=now/1000;for(const T of A.trees){T.f.rotation.z=.04*Math.sin(t*1.6+T.ph);T.f.rotation.x=.03*Math.sin(t*1.15+T.ph*1.7)}
   const P=2.4,[bu,bv]=A.box,BH=120;
   for(const d of A.drops){const tt=t+d.ph,cy=Math.floor(tt/P),k=tt-cy*P,rn=q=>{const x=Math.sin(cy*12.9+d.ph*78.2+q*4.1)*43758.5;return x-Math.floor(x)};
@@ -769,6 +771,14 @@ function flowCoins(F,t){const DT=.28,SP=430,JMP=.65,N=F.coins.length,hs=q=>{cons
     if(age<=tr){const [u,v]=pathAt(age*SP);m.position.set(u*K,(14+15)*K,v*K);const [u2,v2]=pathAt(Math.min(F.len,age*SP+5));m.rotation.set(0,Math.atan2(u2-u,v2-v),Math.PI/2)}
     else{const e=(age-tr)/JMP,[u0,v0]=pathAt(stop),[u1,v1]=dst?[dst.u,dst.v]:F.lbox,z1=dst?dst.top*.8:110,z0=29;
       m.position.set((u0+(u1-u0)*e)*K,(z0+(z1-z0)*e+220*e*(1-e))*K,(v0+(v1-v0)*e)*K);m.rotation.set(e*8,0,0);if(e>.95)m.visible=false}}}
+// coins on the way from the box of what is left into the house; each way gets coins by its share
+function polyAt(P,d){for(let i=0;i<P.length-1;i++){const [u0,v0]=P[i],[u1,v1]=P[i+1],l=Math.hypot(u1-u0,v1-v0);if(d<=l||i===P.length-2){const e=l?Math.min(1,d/l):1;return [u0+(u1-u0)*e,v0+(v1-v0)*e]}d-=l}return P[P.length-1]}
+function routeCoins(Q,t){const DT=.34,SP=520,JMP=.75,N=Q.coins.length,hs=q=>{const x=Math.sin(q*12.9898+11.7)*43758.5453;return x-Math.floor(x)};
+  for(const m of Q.coins)m.visible=false;const k1=Math.floor(t/DT);
+  for(let k=k1;k>k1-N;k--){const m=Q.coins[((k%N)+N)%N],age=t-k*DT;if(age<0)continue;let r=hs(k)*Q.W,rt=Q.rts[Q.rts.length-1];for(const x of Q.rts){if(r<x.w){rt=x;break}r-=x.w}
+    const tr=rt.len/SP;if(age>tr+JMP)continue;m.visible=true;
+    if(age<=tr){const [u,v]=polyAt(rt.pts,age*SP);m.position.set(u*K,22*K,v*K);m.rotation.set(0,0,Math.PI/2)}
+    else{const e=(age-tr)/JMP,[u0,v0]=rt.pts[rt.pts.length-1],[u1,v1,z1]=rt.to;m.position.set((u0+(u1-u0)*e)*K,(22+(z1-22)*e+1000*e*(1-e))*K,(v0+(v1-v0)*e)*K);m.rotation.set(e*8,0,0);if(e>.95)m.visible=false}}}
 function buildFlow3D(R){
   FOBJ=[];const V=FV=computeFlow();
   floor3(R,FX.inc,'#e8c592');floor3(R,FX.exp,'#dfc6a2');
@@ -777,18 +787,19 @@ function buildFlow3D(R){
   wall3(R,'u',-1950,0,3000,EXT,[],'#f1f6ea');wall3(R,'v',0,-1950,-600,EXT,[[-1400,-1150]],'#f1f6ea');wall3(R,'v',3000,-1950,-600,EXT,[],'#f1f6ea',20);
   wall3(R,'u',-600,0,3000,EXT,[[1520,1780]],'#f1f6ea',20);wall3(R,'v',1000,-1950,-600,INT,[[-1400,-1150]],'#efe5d6',-20,false);
   WCTR=[15,13.75];
-  const empty=!V||(!V.inc.length&&!V.cats.length);
+  const empty=!V||(!V.inc.length&&!V.cats.length),bare=bareHouse(),hasInc=!!(V&&V.inc.length),hasAmt=!!(V&&V.incT>0),WZF=(V&&V.F.wz)||{};
   rugG(R,'inc',[150,-960,850,-690],'#fff6dc','#e0b53a',[[['חדר מקורות ההכנסה',.9],[V?V.label:'נכנס כל חודש',.6],[V?fmt(V.incT):'—',1.3]],'#6b4426'],[190,-940,620,230]);
   rugG(R,'exp2',[1050,-905,1530,-635],'#fde8e2','#d9708e',[[['חדר פירוט ההוצאות',.9],[V?V.label:'יוצא כל חודש',.6],[V?fmt(V.expT):'—',1.3]],'#7a2f45'],[1080,-885,420,230]);
   decoG(R,'p-f1',80,-1880,g=>plant3(g,80,-1880,.8));decoG(R,'p-f2',2920,-1880,g=>plant3(g,2920,-1880,.8));
   // arrows: in from outside, on to the payments, and what is left on to the two rooms of the house
-  farrow(R,[[-700,-1275],[140,-1275]],'#e0b53a');
+  if(!bare||hasAmt)farrow(R,[[-700,-1275],[140,-1275]],'#e0b53a');
   // the money track: from the income box, through the expense room, to the box of what is left
-  for(let i=0;i<FPATH.length-1;i++){const [u0,v0]=FPATH[i],[u1,v1]=FPATH[i+1],w=96,lu=Math.min(u0,u1)-w/2,lv=Math.min(v0,v1)-w/2,du=Math.abs(u1-u0)+w,dv=Math.abs(v1-v0)+w;
+  if(!bare||hasAmt)for(let i=0;i<FPATH.length-1;i++){const [u0,v0]=FPATH[i],[u1,v1]=FPATH[i+1],w=96,lu=Math.min(u0,u1)-w/2,lv=Math.min(v0,v1)-w/2,du=Math.abs(u1-u0)+w,dv=Math.abs(v1-v0)+w;
     bx(R,lu,lv,0,du,dv,6,'#f3e3b8',{cast:false});if(u0===u1){bx(R,lu,lv,0,10,dv,14,'#c99a3a',{cast:false});bx(R,lu+du-10,lv,0,10,dv,14,'#c99a3a',{cast:false})}else{bx(R,lu,lv,0,du,10,14,'#c99a3a',{cast:false});bx(R,lu,lv+dv-10,0,du,10,14,'#c99a3a',{cast:false})}}
-  farrow(R,[[1650,-760],[1650,-40]],'#5aa86a');farrow(R,[[1650,-300],[500,-300],[500,975]],'#5b93cc');
+  const lockIn=!!(V&&V.cats.some(c=>c.c.wz==='lock'&&c.t>0))||(WZF.split&&WZF.split.inv>0),liqIn=!!(WZF.split&&WZF.split.liq>0);
+  if(!bare||lockIn)farrow(R,[[1650,-760],[1650,-40]],'#5aa86a');if(!bare||liqIn)farrow(R,[[1650,-300],[500,-300],[500,975]],'#5b93cc');
   FANIM=null;
-  if(V){const ins=V.inc,mx=Math.max(1,...ins.map(x=>x.v)),n=ins.length;
+  if(V&&(!bare||hasInc)){const ins=V.inc,mx=Math.max(1,...ins.map(x=>x.v)),n=ins.length;
     // every source of income is a tree that grows coins; its size follows the amount. The coins fall one by one into the box in the middle
     const [bu,bv]=fplace(R,'fi-box',450,-1240,'ff',g=>coinBox(g,180,120,'#e0b53a','#fff6dc',7));
     if(n)label(`<b>💰 כל ההכנסות</b><strong>${esc(fmt(V.incT))}</strong>`,'plate fx fin',bu,bv,170,'ff');
@@ -800,26 +811,36 @@ function buildFlow3D(R){
       fobj(id,'finc',x.name,x.v,col,{i,fref:fref(x.x,'exp')});label(`<b>💰 ${esc(x.name)}</b><strong>${esc(fmt(x.v))}</strong>${x.est?'<i>צפי (אין סכום בפועל)</i>':''}`,'plate fx fin',pu,pv,T.top+30,id)});
     if(n){for(const d of A.drops){const m=new THREE.Mesh(new THREE.CylinderGeometry((12*d.s+5)*K,(12*d.s+5)*K,4*K,18),mat('#f6d55c',{emissive:'#5a4200'}));m.visible=false;m.castShadow=true;R.add(m);d.m=m}FANIM=A}
     // the expenses stand on both sides of the track; the coins leave the track to them, and what is left goes on to the box before the house
-    const cs=V.cats.filter(c=>!/להתעלם/.test(c.name)&&(c.t>0||(c.c.man&&c.c.subs.every(x=>!Object.keys(x.m||{}).length)))),cm=Math.max(1,...cs.map(c=>c.t)),N=cs.length,per=Math.max(1,Math.ceil(N/2)),sp=1450/per,dests=[];
-    cs.forEach((c,i)=>{const row=i%2,k=Math.floor(i/2),cu=1160+(k+.5)*sp+(row?sp*.25:0),cv=row?-1040:-1610,col=COLS[i%COLS.length],[kind,emo]=ficon(c.name);
+    const cs=bare&&!hasAmt?[]:V.cats.filter(c=>c.c.wz!=='lock'&&!/להתעלם/.test(c.name)&&(c.t>0||(c.c.man&&c.c.subs.every(x=>!Object.keys(x.m||{}).length)))),cm=Math.max(1,...cs.map(c=>c.t)),N=cs.length,per=Math.max(1,Math.ceil(N/2)),sp=1450/per,dests=[];
+    cs.forEach((c,i)=>{const row=i%2,k=Math.floor(i/2),cu=1160+(k+.5)*sp+(row?sp*.25:0),cv=row?-1040:-1610,col=COLS[i%COLS.length],[kind,emo]=c.c.wz==='tax'?['gov','🏛️']:c.c.wz==='ni'?['shield','🛡️']:ficon(c.name);
       const s=Math.min(1.05,(Math.min(sp*(N>2?1.3:1),560)-40)/270,.5+.55*Math.sqrt(Math.max(0,c.t)/cm));const id='fc:'+c.ci;
       let top=0;const [pu,pv]=fplace(R,'fc2:'+key(c.name),cu,cv,id,g=>{cyl(g,0,0,0,125*s,5,col,{cast:false});cyl(g,0,0,0,110*s,8,'#fff8ec',{cast:false});
       const inner=new THREE.Group();inner.scale.setScalar(s);inner.position.y=8*K;g.add(inner);top=fmodel(inner,kind,col)*s+8});
       dests.push({u:pu,v:pv,top,t:Math.max(0,c.t),at:pathNear(pu,pv)});
       const pct=V.expT?Math.round(c.t/V.expT*100):0;const lk=c.lockT>0;
       fobj(id,'fcat',emo+' '+c.name,c.t,col,{ci:c.ci});label(`<b>${emo} ${esc(c.name)}</b><strong>${esc(fmt(c.t))}</strong><i>${pct}% מההוצאות${lk?' · 🔒 חיסכון':''}</i>`,'plate fx'+(lk?' lockp':''),pu,pv,top+30,id)});
-    const [lu,lv]=fplace(R,'fl-box',1650,-760,'ff',g=>coinBox(g,180,120,'#5aa86a','#fff6dc',11));
+    const [lu,lv]=!bare||hasAmt?fplace(R,'fl-box',1650,-760,'ff',g=>coinBox(g,180,120,'#5aa86a','#fff6dc',11)):[1650,-760];
     if(V.incT>0){const tot=Math.max(V.incT,V.expT),L=FPLEN(),coins=[];
       for(let i=0;i<44;i++){const m=new THREE.Mesh(new THREE.CylinderGeometry(15*K,15*K,5*K,18),mat('#f6d55c',{emissive:'#5a4200'}));m.visible=false;m.castShadow=true;R.add(m);coins.push(m)}
-      FANIM=FANIM||{root:R,box:[bu,bv],trees:[],drops:[]};FANIM.flow={coins,dests:dests.map(d=>({...d,p:d.t/tot})),lbox:[lu,lv],len:L}}}
+      FANIM=FANIM||{root:R,box:[bu,bv],trees:[],drops:[]};FANIM.flow={coins,dests:dests.map(d=>({...d,p:d.t/tot})),lbox:[lu,lv],len:L}}
+    // made by the creation guide: from the box of what is left, coins go on into the house: to the dressers of the funds in the locked room, and to a box in the locked room and a box in the liquid room
+    if(bare&&V.incT>0){const rts=[],gr=[[lu,lv],[1650,-40]],bl=[[lu,lv],[1650,-300],[500,-300],[500,975]];
+      for(const c of V.cats)if(c.c.wz==='lock')for(const x of c.subs){if(!(x.v>0))continue;const hk=/השתלמות/.test(x.name)?'השתלמות':'פנסי',o=OBJ.find(o=>o.cat&&!isLiq(o.cat)&&o.cat.cat.includes(hk));if(o)rts.push({pts:gr,to:[o.u+o.wu/2,o.v+o.wv/2,(o.h||120)+10],w:x.v})}
+      const sp=WZF.split||{};
+      if(sp.inv>0){const [a,b]=fplace(R,'fx-lockbox',1650,130,'ff',g=>coinBox(g,130,90,'#5aa86a','#fff6dc',17));label(`<b>📈 להשקעה ארוכת טווח</b><strong>${esc(fmt(sp.inv))}</strong>`,'plate fx',a,b,140,'ff');rts.push({pts:gr,to:[a,b,90],w:sp.inv})}
+      if(sp.liq>0){const [a,b]=fplace(R,'fx-liqbox',500,1135,'ff',g=>coinBox(g,130,90,'#5b93cc','#fff6dc',19));label(`<b>💧 לשימוש מיידי</b><strong>${esc(fmt(sp.liq))}</strong>`,'plate fx',a,b,140,'ff');rts.push({pts:bl,to:[a,b,90],w:sp.liq})}
+      if(rts.length){const coins=[];for(let i=0;i<30;i++){const m=new THREE.Mesh(new THREE.CylinderGeometry(15*K,15*K,5*K,18),mat('#f6d55c',{emissive:'#5a4200'}));m.visible=false;R.add(m);coins.push(m)}
+        for(const r of rts){let L=0;for(let i=0;i<r.pts.length-1;i++)L+=Math.hypot(r.pts[i+1][0]-r.pts[i][0],r.pts[i+1][1]-r.pts[i][1]);r.len=L}
+        FANIM.routes={coins,rts,W:sum(rts.map(r=>r.w))}}}}
   fobj('ff','fflow','לאן הולך הכסף שלנו',V?V.left:0,'#e0b53a',{});
   // the signs along the way
-  if(empty)label(SHEETAT?'💸 צריך לעדכן את קוד הסנכרון<small>לחיצה כאן להסבר</small>':'💸 עוד אין כאן הכנסות והוצאות<small>לחיצה כאן להסבר ולהוספה</small>','sign fsign',1500,-300,330,'ff');
+  if(bare&&!hasAmt){}
+  else if(empty)label(SHEETAT?'💸 צריך לעדכן את קוד הסנכרון<small>לחיצה כאן להסבר</small>':'💸 עוד אין כאן הכנסות והוצאות<small>לחיצה כאן להסבר ולהוספה</small>','sign fsign',1500,-300,330,'ff');
   else{const a=V.act;
     label(`💰 נכנס ${esc(fmt(V.incT))}`,'sign flw in',-420,-1275,140);
     label(`נשאר ${esc(fmt(V.left))}${V.depT?`<small>מזה ${esc(fmt(V.depT))} הפקדות לחיסכון</small>`:''}`,'sign flw left',1650,-760,190,'ff');
-    label(`🔒 לחדר הנעול${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.lock))}</span></small>`:V.depT?`<small>הפקדות <span class="n">${esc(fmt(V.depT))}</span></small>`:''}`,'sign flw lock',1880,-170,120);
-    label(`💧 לחדר הנזיל${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.liq))}</span></small>`:`<small>צפוי <span class="n">${esc(fmt(V.left-V.depT))}</span></small>`}`,'sign flw liq',500,380,120);
+    if(!bare||lockIn)label(`🔒 לחדר הנעול${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.lock))}</span></small>`:V.depT?`<small>הפקדות <span class="n">${esc(fmt(V.depT))}</span></small>`:''}`,'sign flw lock',1880,-170,120);
+    if(!bare||liqIn)label(`💧 לחדר הנזיל${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.liq))}</span></small>`:`<small>צפוי <span class="n">${esc(fmt(V.left-V.depT))}</span></small>`}`,'sign flw liq',500,380,120);
     label(fsignHTML(V),'sign fsign',820,-330,260,'ff')}
 }
 function fsignHTML(V){const a=V.act,gap=a?V.left-(a.liq+a.lock):null;
@@ -1055,7 +1076,7 @@ async function aiSend(req){const cfg=await aiCfg();if(!cfg)throw new Error(aiOff
   if(d.kind==='payslip'){const pen=items.filter(x=>x.type==='pension'),sal=items.find(x=>x.type==='salary');const t=sum(pen.map(x=>x.amt));
     if(sal&&t)items.push({seq:sal.seq,seqT:sal.seqT,seqC:sal.seqC,date:sal.date,desc:'הפרשות לפנסיה ולגמל מהמשכורת',amt:t,dir:'in',type:'salgross'})}
   const iv=d.invoice,inv=d.kind==='invoice'&&iv&&+iv.amount>0?{sup:String(iv.supplier||'').trim(),no:String(iv.consumer||'').replace(/[^\dA-Za-z-]/g,''),addr:String(iv.address||'').trim(),amt:Math.round(+iv.amount*100)/100,date:String(iv.date||''),period:String(iv.period||'').trim()}:null;
-  return {kind:d.kind||'other',items:inv?[]:items,invoice:inv,balances:(d.balances||[]).filter(b=>+b.amount>0).map(b=>({name:String(b.name||'').trim(),company:String(b.company||'').trim(),product:b.product||'other',amt:Math.round(+b.amount),date:b.date||''}))}}
+  return {raw:d,kind:d.kind||'other',items:inv?[]:items,invoice:inv,balances:(d.balances||[]).filter(b=>+b.amount>0).map(b=>({name:String(b.name||'').trim(),company:String(b.company||'').trim(),product:b.product||'other',amt:Math.round(+b.amount),date:b.date||''}))}}
 // classification: what the user approved before comes first, then the kind of row, then the names of businesses
 const UPG=[
   [/חברת החשמל|הוט אנרג|אנרג'י|electra power|סלקום אנרג|פרטנר אנרג|(^|\s)חשמל(\s|$)|electric/i,/קבוע|חשמל|דיור|בית/,'הוצאות קבועות','חשמל',/חשמל/],
@@ -1413,7 +1434,7 @@ function lim_(uid) { return BIG_USERS[uid] || PER_USER_MONTH; }
 
 function doGet() {
   var key = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_KEY');
-  return out_({ ok: true, server: 'money-house-ai', v: 3, key: !!key });
+  return out_({ ok: true, server: 'money-house-ai', v: 4, key: !!key });
 }
 
 function doPost(e) {
@@ -1429,7 +1450,7 @@ function doPost(e) {
     if (q.err) return out_({ ok: false, err: q.err });
     var res = ask_(key, req);
     if (res.err) { give_(who.uid); return out_({ ok: false, err: res.err }); }
-    return out_({ ok: true, v: 3, data: res.data, used: q.used, limit: lim_(who.uid) });
+    return out_({ ok: true, v: 4, data: res.data, used: q.used, limit: lim_(who.uid) });
   } catch (err) {
     return out_({ ok: false, err: 'read', msg: String(err).slice(0, 200) });
   }
@@ -1495,7 +1516,7 @@ function ask_(key, req) {
     'The document may be the text of an email. If it is an advertisement or has no financial data, return kind other with no items.\\n' +
     'items: every money movement. date as YYYY-MM-DD: the purchase or transaction date. cdate: for credit cards the charge date as YYYY-MM-DD when it is shown separately, else an empty string. desc = the business or action name exactly as written (Hebrew). amount = positive number in shekels (for installments use the amount charged this month). dir = out (money leaves) or in (money arrives).\\n' +
     'type: salary (net pay), income (other income), tax (income tax, national insurance, VAT, municipal tax), pension (deposit to pension/gemel/hishtalmut), saving (deposit to savings), expense, refund (money returned for a purchase), card_bill (a bank line paying a credit card bill), transfer (between the family\\'s own accounts).\\n' +
-    'For a payslip return only: the net pay as one salary item, and one pension item per fund for the employee plus employer deposits to pension, gemel and hishtalmut (dir out). Do not return taxes deducted from the salary.\\n' +
+    (req.full ? 'For a payslip return only: the net pay as one salary item, one pension item per fund for the employee plus employer deposits to pension, gemel and hishtalmut (dir out), and one tax item for each deduction of income tax, national insurance and health tax (dir out, desc as written).\\n' : 'For a payslip return only: the net pay as one salary item, and one pension item per fund for the employee plus employer deposits to pension, gemel and hishtalmut (dir out). Do not return taxes deducted from the salary.\\n') +
     'For an invoice return items as an empty list and fill invoice: supplier = the company name in Hebrew, consumer = the consumer, customer, contract or account number exactly as written, address = the address of the property served, amount = the total to pay in shekels, date = the issue or payment date as YYYY-MM-DD, period = the billing period as written. For any other kind return invoice with empty strings and amount 0.\\n' +
     'For a pension/gemel/hishtalmut report return the current balance of each fund in balances (company = the fund company in Hebrew, date = the balance date), and items only for deposits shown.\\n' +
     'cat and sub: for expenses choose the best existing category and row from this list, or suggest a short new Hebrew name if nothing fits. Leave empty for income.\\n' + cats + '\\n' +
@@ -1530,7 +1551,7 @@ function openAiSetup(){closeAddUI();const el=document.createElement('div');el.id
         await INFO().doc('ai').set({url:u,v:+j.v||1,at:Date.now()});AICFG={url:u,v:+j.v||1};msg.textContent=(+j.v||1)<2?'השרת עובד, אבל זה הקוד הישן: הוא לא יודע לקרוא מיילים וחשבוניות. צריך להעתיק שוב את הקוד, להדביק במקום הקוד הקודם, ולפרסם גרסה חדשה (ראו למעלה).':j.key?'✓ מעולה! השרת עובד והמפתח מוגדר. מעכשיו כל המשתמשים יכולים להעלות PDF, תמונות וחשבוניות מהמייל.':'השרת נשמר ועובד, אבל עוד חסר בו המפתח (צעד 3).'}
       catch(err){msg.textContent=err&&err.code==='permission-denied'?'אין הרשאה לשמור. צריך לעדכן את כללי האבטחה מתוך מאגר הנרשמים.':'לא הצלחנו להתחבר לשרת. בדקו שבחרתם "Anyone" (פירוש: "כל אחד") בצעד 5, ושהעתקתם את כל הכתובת.'}s.disabled=false}});
   let cur='',cv=0;Promise.resolve().then(()=>INFO().doc('ai').get()).then(d=>{const x=d&&d.exists&&d.data()||{};cur=x.url||'';cv=+x.v||1}).catch(()=>{}).then(()=>{const b=$('aiBody');if(!b)return;
-    b.innerHTML=`${cur&&cv<3?`<div class="upconf"><b>יש קוד שרת חדש</b> (מכסה של 300 קבצים בחודש לחשבון שלך, ואצל שאר המשתמשים 30). פעם אחת: לוחצים כאן למטה "העתקת קוד השרת", נכנסים לפרויקט ב-script.google.com, מוחקים את הקוד הישן ומדביקים את החדש, שומרים. אחר כך <b>Deploy</b> (פירוש: "פרסום") ← <b>Manage deployments</b> (פירוש: "ניהול פרסומים") ← סמל העיפרון ← ב-<b>Version</b> (פירוש: "גרסה") בוחרים <b>New version</b> (פירוש: "גרסה חדשה") ← <b>Deploy</b>. הכתובת נשארת אותה כתובת. בסוף לוחצים כאן "שמירה ובדיקה".</div>`:''}<p class="muted">${cur?'✓ השרת כבר מוגדר. אפשר להחליף אותו כאן.':'פעם אחת בלבד: מקימים שרת קטן וחינמי ב-Google Apps Script. הוא שומר את המפתח בצורה פרטית, וכך כל המשתמשים יכולים לקרוא קבצים בלי שהמפתח ייחשף.'}</p>
+    b.innerHTML=`${cur&&cv<4?`<div class="upconf"><b>יש קוד שרת חדש</b> (קריאת מס הכנסה וביטוח לאומי מתלוש המשכורת בהדרכת "יצירת בית הכספים", ומכסה של 300 קבצים בחודש לחשבון שלך). פעם אחת: לוחצים כאן למטה "העתקת קוד השרת", נכנסים לפרויקט ב-script.google.com, מוחקים את הקוד הישן ומדביקים את החדש, שומרים. אחר כך <b>Deploy</b> (פירוש: "פרסום") ← <b>Manage deployments</b> (פירוש: "ניהול פרסומים") ← סמל העיפרון ← ב-<b>Version</b> (פירוש: "גרסה") בוחרים <b>New version</b> (פירוש: "גרסה חדשה") ← <b>Deploy</b>. הכתובת נשארת אותה כתובת. בסוף לוחצים כאן "שמירה ובדיקה".</div>`:''}<p class="muted">${cur?'✓ השרת כבר מוגדר. אפשר להחליף אותו כאן.':'פעם אחת בלבד: מקימים שרת קטן וחינמי ב-Google Apps Script. הוא שומר את המפתח בצורה פרטית, וכך כל המשתמשים יכולים לקרוא קבצים בלי שהמפתח ייחשף.'}</p>
     <ol class="aisteps"><li><b>מפתח מ-Anthropic:</b> נכנסים ל-console.anthropic.com ונרשמים. ב-<b>Billing</b> (פירוש: "חיוב") טוענים סכום קטן, למשל 5 דולר. ב-<b>Limits</b> (פירוש: "מגבלות") אפשר לקבוע תקרת הוצאה חודשית. ב-<b>API Keys</b> (פירוש: "מפתחות") לוחצים <b>Create Key</b> (פירוש: "יצירת מפתח") ומעתיקים אותו.</li>
     <li><b>פרויקט חדש:</b> נכנסים ל-script.google.com, לוחצים <b>New project</b> (פירוש: "פרויקט חדש"), מוחקים את מה שכתוב שם ומדביקים את הקוד:<br><button type="button" class="sbtn" data-ai="copy">העתקת קוד השרת</button><textarea id="aiCode" hidden rows="5" dir="ltr">${esc(aiServerScript())}</textarea> ואז שומרים (סמל הדיסקט).</li>
     <li><b>שמירת המפתח:</b> בתפריט הצד לוחצים על גלגל השיניים <b>Project Settings</b> (פירוש: "הגדרות הפרויקט"). למטה, ב-<b>Script Properties</b> (פירוש: "מאפייני הסקריפט"), לוחצים <b>Add script property</b> (פירוש: "הוספת מאפיין"). בשם כותבים <b dir="ltr">ANTHROPIC_KEY</b>, בערך מדביקים את המפתח, ולוחצים <b>Save</b> (פירוש: "שמירה").</li>
@@ -2213,12 +2234,93 @@ function guideShow(i){GIDX=i;const st=GUIDE[i];const el=$('guide');el.hidden=fal
   el.style.bottom=(($('dock').offsetHeight||70)+10)+'px';
   if(st.go){closeCardNow();if(panelObj)closePanelUI();if(st.cam){const [t,p]=viewFor(st.cam);flyTo(t,p)}else goRoom(st.go)}if(st.at)walkTo(st.at,st.cheer)}
 function guideEnd(){GIDX=-1;walkerHide();if(GDEMO){GDEMO=null;closeCardNow();rebuildAll();goRoom('all')}$('guide').hidden=true;document.body.classList.remove('guiding');try{localStorage.setItem('guide.v1','1')}catch(e){}}
-function startGuide(){if(!R3)return;if(LAY)exitLay();if(!GDEMO){closeCardNow();if(panelObj)closePanelUI();GDEMO=demoState();rebuildAll()}guideShow(0)}
+function startGuide(){if(!R3)return;if(WZ)wzPause();if(LAY)exitLay();if(!GDEMO){closeCardNow();if(panelObj)closePanelUI();GDEMO=demoState();rebuildAll()}guideShow(0)}
 $('guide').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;const a=b.dataset.g;if(a==='skip')guideEnd();else if(a==='prev')guideShow(Math.max(0,GIDX-1));else if(GIDX>=GUIDE.length-1)guideEnd();else guideShow(GIDX+1)});
+/* ---------- "יצירת בית הכספים": a guide that builds an empty house with the user, step by step. Only in an empty house of a new user ---------- */
+let WZ=null;const WZK='mh.wz';
+const WZCATS=[['קניות','🛒','סופר, מכולת, פארם וקניות לבית'],['תשלומים על הדירה','🏠','שכירות או משכנתא, ועד בית'],['הוצאות קבועות','💡','חשמל, מים, גז וארנונה'],['תקשורת','📱','סלולר, אינטרנט וטלוויזיה'],['רכב ותחבורה','🚗','דלק, ביטוח רכב, טיפולים ותחבורה ציבורית'],['בריאות וביטוחים','🩺','קופת חולים, ביטוחים ותרופות'],['ילדים וחינוך','🧸','גן, בית ספר, צהרון וחוגים'],['פנאי ובילויים','🏖️','מסעדות, טיולים וחופשות'],['מעשרות ותרומות','💝','צדקה ותרומות']];
+const wzStore=()=>{try{const o=JSON.parse(localStorage.getItem(WZK)||'null');return o&&user&&o.who===user.uid?o:null}catch(_){return null}};
+const wzSave=()=>{try{if(WZ&&user)localStorage.setItem(WZK,JSON.stringify({who:user.uid,s:WZ.s,ix:WZ.ix,ci:WZ.ci}))}catch(_){}};
+const wzOn=()=>MODE==='live'&&!!user&&bareHouse()&&!PREFS.wizDone&&!!D.cur&&canEdit();
+function wzBtnUpd(){const b=$('wzBtn');if(!b)return;const on=wzOn()&&!WZ&&GIDX<0&&!LAY;b.hidden=!on;if(on)b.innerHTML=wzStore()?'🏗️ המשך יצירת בית הכספים':'🏗️ יצירת בית הכספים'}
+const wzN=v=>{const n=num(String(v||'').replace(/[₪,\s]/g,''));return n==null||n<0?0:Math.round(n)};
+// the income sources of the guide make three rows of payments: income tax, national insurance, and the deposits for the long term (these go on to the locked room)
+function wzSync(F){const src=F.income.filter(x=>x.wz),nm=(x,t,f)=>src.filter(i=>i.wz[f]>0).length>1?t+' - '+x.name:t;
+  const put=(tag,name,rows)=>{let c=F.cats.find(c=>c.wz===tag);if(!c){c={name,man:true,wz:tag,subs:[]};F.cats.unshift(c)}const r=rows.filter(x=>x[1]>0);c.subs=(r.length?r:[[name,0]]).map(([n,v])=>({name:n,avg:v,m:{},man:true}))};
+  put('lock','הפקדות לחיסכון ארוך טווח',src.flatMap(x=>[[nm(x,'הפקדה לפנסיה','pen'),x.wz.pen||0],[nm(x,'הפקדה לקרן השתלמות','hish'),x.wz.hish||0]]));
+  put('ni','ביטוח לאומי',src.map(x=>[nm(x,'ביטוח לאומי ומס בריאות','ni'),x.wz.ni||0]));
+  put('tax','מיסים למדינה',src.map(x=>[nm(x,'מס הכנסה','tax'),x.wz.tax||0]))}
+function wzHold(name,loc){const b=B();if(!b)return;let c=b.holdings.find(h=>!isLiq(h)&&h.cat===name);if(!c){c={cat:name,kidFund:false,rows:[]};b.holdings.push(c)}if(!c.rows.some(r=>r.loc===loc))c.rows.push({loc,amt:0})}
+function wzBub(html,cheer){const el=$('guide');el.hidden=false;document.body.classList.add('guiding');
+  el.innerHTML=`<img class="gface${cheer?' cheer':''}" src="guide-face.jpg" alt=""><div class="gbub wzb" role="dialog" aria-live="polite"><button type="button" class="wzx" data-wz="pause" aria-label="הפסקה">✕</button><div class="gtx">${html}</div></div>`;
+  el.style.bottom=(($('dock').offsetHeight||70)+10)+'px';const i=el.querySelector('input:not([type=file])');if(i)setTimeout(()=>i.focus(),60)}
+const wzErr=t=>{const p=$('guide').querySelector('.wzerr');if(p){p.textContent=t;p.hidden=false}};
+function wzStart(){if(!wzOn())return;if(LAY)exitLay();closeCardNow();if(panelObj)closePanelUI();closeAddUI();const o=wzStore();WZ={s:'hi',ix:-1,ci:0};
+  if(o){WZ.ix=o.ix??-1;WZ.ci=o.ci||0;WZ.s=o.s==='up'?'upd':o.s==='amt'?'how':o.s||'hi';const F=flowData();if(/^(name|how)$/.test(WZ.s)&&!(F&&F.income[WZ.ix]))WZ.s='inc'}
+  wzBtnUpd();wzGo(WZ.s)}
+function wzPause(){WZ=null;$('guide').hidden=true;document.body.classList.remove('guiding');walkerHide();wzBtnUpd()}
+function wzRow(lbl,name,v,hint){return `<label class="wzr"><span>${lbl}${hint?`<small>${hint}</small>`:''}</span><input class="wzin" name="${name}" inputmode="decimal" value="${v?esc(String(v)):''}" placeholder="0"></label>`}
+function wzGo(s,extra){if(!WZ)return;WZ.s=s;wzSave();const F=ensureFlow(),x=F.income[WZ.ix],n=F.income.filter(i=>i.wz).length,B2='<p class="wzerr" hidden></p>';
+  const go=(r,at,ch)=>{goRoom(r);if(at)walkTo(at,ch)};
+  if(s==='hi'){go('all',[1500,1880],true);wzBub('<b>ברוכים הבאים לבית החדש שלכם!</b> 🏡<br>בואו נתחיל לעשות סדר צעד אחר צעד.<div class="wzb2"><button type="button" data-wz="go:inc">בואו נתחיל</button></div>',true);return}
+  if(s==='inc'){go('income',[760,-760]);wzBub(`💰 זה <b>חדר מקורות ההכנסה</b>. כל מקור הכנסה יהיה כאן <b>עץ</b> שצומחים עליו מטבעות.<button type="button" class="wzbig" data-wz="newinc">🌳 ${n?'צור מקור הכנסה נוסף':'צור מקור הכנסה ראשון'}</button>`);return}
+  if(s==='name'){go('income',[760,-760]);wzBub(`🌱 נוצר עץ כספים חדש!<br>איך נקרא למקור ההכנסה הזה?<input class="wzin" id="wzName" maxlength="40" placeholder="הזנת שם מקור ההכנסה (למשל: משכורת, דירה מושכרת)" value="${x&&!/^מקור הכנסה \d+$/.test(x.name)?esc(x.name):''}">${B2}<div class="wzb2"><button type="button" data-wz="name">אישור</button></div>`);return}
+  if(s==='how'){go('income',[760,-760]);wzBub(`💵 <b>${esc(x?x.name:'')}</b>: איך נזין את גובה ההכנסה?<div class="wzch"><button type="button" class="wzbig" data-wz="go:amt">✍️ הזנה ידנית של הסכום</button><label class="wzbig alt"><input type="file" accept="image/*,application/pdf" data-wzf hidden>📄 ייבוא תלוש משכורת<small>קובץ, מסמך או תמונה. הבינה המלאכותית תקרא אותו ותציב את הנתונים</small></label></div>${B2}`);return}
+  if(s==='busy'){wzBub('⏳ קורא את התלוש… זה לוקח כמה שניות.');return}
+  if(s==='amt'){const p=extra||{};go('income',[760,-760]);
+    wzBub(`${p.from?'✓ קראתי את התלוש. כדאי לבדוק שהסכומים נכונים:':`✍️ <b>${esc(x?x.name:'')}</b>: כמה נכנס כל חודש?`}${p.from&&!p.tax&&!p.ni?'<br><small class="muted">מס הכנסה וביטוח לאומי לא נקראו מהתלוש. אפשר להשלים אותם כאן.</small>':''}
+      <div class="wzf">${wzRow('💵 נכנס לחשבון (נטו)','net',p.net,'הסכום שמגיע לבנק')}${wzRow('🏛️ מס הכנסה','tax',p.tax,'לא חובה')}${wzRow('🛡️ ביטוח לאומי ומס בריאות','ni',p.ni,'לא חובה')}${wzRow('🐷 הפקדה לפנסיה','pen',p.pen,'עובד ומעסיק יחד, לא חובה')}${wzRow('📚 הפקדה לקרן השתלמות','hish',p.hish,'לא חובה')}</div>${B2}
+      <div class="wzb2"><button type="button" data-wz="amt">שמירה</button><button type="button" class="sec" data-wz="go:how">חזרה</button></div>`);return}
+  if(s==='more'){go('flow',[1300,-300],true);const pen=F.income.some(i=>i.wz&&i.wz.pen);
+    wzBub(`🎉 העץ של <b>${esc(x?x.name:'')}</b> מוכן!<br>המטבעות נופלות מהעץ לקופסת ההכנסות, עוברות בחדר ההוצאות, וחלק מהן קופצות ל<b>מיסים למדינה</b> ול<b>ביטוח לאומי</b>. שאר הכסף מגיע לקופסה שבקצה חדר ההוצאות${pen?', וממנה ההפקדות ממשיכות לשידות בחדר הכספים הנעולים':''}.<br><br><b>האם יש מקור הכנסה נוסף?</b><div class="wzb2"><button type="button" data-wz="go:inc">כן</button><button type="button" class="sec" data-wz="go:a1">לא</button></div>`,true);return}
+  if(s==='a1'){go('flow',[1300,-300],true);wzBub('✅ <b>שלב א\' בוצע בהצלחה.</b> עכשיו אנחנו יודעים כמה כסף נכנס לקופה.<br>אבל האם אנחנו יודעים כמה כסף <b>"נעלם"</b> לנו בדרך...?<div class="wzb2"><button type="button" data-wz="go:a2">הבא</button></div>',true);return}
+  if(s==='a2'){go('expense',[1450,-800]);wzBub('🧾 בואו נתחיל להגדיר את <b>ההוצאות</b>.<div class="wzb2"><button type="button" data-wz="go:upq">הבא</button></div>');return}
+  if(s==='upq'){go('expense',[1450,-800]);wzBub('💳 האם אתם מעוניינים להעלות לי לפה את <b>פירוט הוצאות האשראי</b> שלכם? אל דאגה, אני כבר אסתדר איתו...<div class="wzb2"><button type="button" data-wz="go:upy">כן</button><button type="button" class="sec" data-wz="cat0">לא</button></div>');return}
+  if(s==='upy'){go('expense',[1450,-800]);wzBub('📤 מעולה! אפשר להעלות קובץ אקסל או CSV מאתר חברת האשראי או הבנק, או PDF ותמונה. אפשר גם כמה קבצים יחד.<button type="button" class="wzbig" data-wz="up">📤 ייבוא קובץ</button><div class="wzb2"><button type="button" class="sec" data-wz="cat0">בעצם לא, נגדיר ידנית</button></div>');return}
+  if(s==='upd'){go('expense',[1450,-800]);wzBub('👍 ההוצאות מהקובץ נכנסו לחדר ההוצאות. רוצים להוסיף עוד קטגוריות ידנית?<div class="wzb2"><button type="button" data-wz="go:left">לא, להמשיך</button><button type="button" class="sec" data-wz="cat0">כן, להוסיף ידנית</button><button type="button" class="sec" data-wz="up">להעלות עוד קובץ</button></div>');return}
+  if(s==='cat'){const ks=new Set(F.cats.map(c=>key(c.name)));while(WZ.ci<WZCATS.length&&ks.has(key(WZCATS[WZ.ci][0])))WZ.ci++;if(WZ.ci>=WZCATS.length){wzGo('catx');return}wzSave();
+    const [nm,emo,d]=WZCATS[WZ.ci];go('expense',[1450,-800]);
+    wzBub(`${extra==='first'?'בסדר גמור, אז בואו נתחיל להגדיר את קטגוריות ההוצאות. נתחיל עם קניות...<br><br>':''}${emo} <b>${esc(nm)}</b> <small class="muted">(${esc(d)})</small><br>כמה יוצא על זה בערך בחודש?<input class="wzin" id="wzAmt" inputmode="decimal" placeholder="סכום בחודש">${B2}
+      <div class="wzb2"><button type="button" data-wz="cat">הוספה</button><button type="button" class="sec" data-wz="catno">אין לנו הוצאה כזו</button><button type="button" class="sec" data-wz="go:catx">סיימנו</button></div><span class="gcnt">${WZ.ci+1}/${WZCATS.length}</span>`);return}
+  if(s==='catx'){go('expense',[1450,-800]);wzBub(`➕ יש עוד הוצאה שלא הזכרנו?<input class="wzin" id="wzCn" maxlength="40" placeholder="שם ההוצאה"><input class="wzin" id="wzAmt" inputmode="decimal" placeholder="סכום בחודש">${B2}<div class="wzb2"><button type="button" data-wz="catx">הוספה</button><button type="button" class="sec" data-wz="go:left">זהו, סיימנו</button></div>`);return}
+  if(s==='left'){go('flow',[1300,-300]);const V=computeFlow(),free=V?Math.round(V.left-V.depT):0;WZ.free=free;
+    if(free<=0){wzBub(`🤔 לפי מה שהזנו, אחרי כל ההוצאות <b>לא נשאר כסף</b> בסוף החודש (${esc(sgn(free))}). כדאי לבדוק את ההוצאות הגדולות. אפשר לשנות כל סכום בלחיצה על החפץ שלו.<div class="wzb2"><button type="button" data-wz="go:end">הבא</button></div>`);return}
+    const sp=V.F.wz&&V.F.wz.split||{};
+    wzBub(`🪙 אחרי כל ההוצאות, בקופסה שבקצה חדר ההוצאות מצטברים כל חודש בערך <b class="n">${esc(fmt(free))}</b>.<br><b>מה ברצונכם לעשות עם הכסף?</b><div class="wzf">${wzRow('📈 להשקיע לטווח ארוך','inv',sp.inv,'עובר לחדר הכספים הנעולים')}${wzRow('💧 לייעד לשימוש מיידי','liq',sp.liq??free,'עובר לחדר הכספים הנזילים')}</div>${B2}<div class="wzb2"><button type="button" data-wz="split">אישור</button></div>`);return}
+  if(s==='end'){go('all',[1500,1880],true);wzBub('🎉 <b>בית הכספים שלכם מוכן!</b><br>עכשיו רואים מאיפה הכסף מגיע, לאן הוא הולך, ומה נשאר לנו בכל חודש.<br>מכאן אפשר להוסיף מגירות וסכומים בכל חדר ב<b>➕ הוספת אלמנטים</b>, ולשנות כל סכום בלחיצה עליו.<div class="wzb2"><button type="button" data-wz="done">סיום</button></div>',true);return}}
+async function wzSlip(file){wzGo('busy');try{if(!await aiCfg())throw new Error(aiOff());const isImg=/^image\//.test(file.type);
+    const r=await aiSend({name:file.name,mime:isImg?'image/jpeg':'application/pdf',data:isImg?await imgB64(file):await fileB64(file),full:1});
+    const its=(r.raw&&r.raw.items)||[],A=t=>Math.round(sum(its.filter(t).map(x=>Math.abs(+x.amount||0))));
+    if(r.kind!=='payslip'||!its.length)throw new Error('זה לא נראה כמו תלוש משכורת. אפשר לנסות קובץ אחר, או להזין ידנית.');
+    const p={from:1,net:A(x=>x.type==='salary'),tax:A(x=>x.type==='tax'&&!/לאומי|בריאות/.test(x.desc||'')),ni:A(x=>x.type==='tax'&&/לאומי|בריאות/.test(x.desc||'')),pen:A(x=>x.type==='pension'&&!/השתלמות/.test(x.desc||'')),hish:A(x=>x.type==='pension'&&/השתלמות/.test(x.desc||''))};
+    if(WZ)wzGo('amt',p)}
+  catch(e){if(!WZ)return;wzGo('how');wzErr(e&&e.message||'קריאת התלוש נכשלה.')}}
+function wzAct(a){const F=ensureFlow(),el=$('guide'),val=n=>{const i=el.querySelector(`[name=${n}]`);return i?i.value:''};
+  if(a==='pause'){wzPause();return}
+  if(a.startsWith('go:')){wzGo(a.slice(3));return}
+  if(a==='newinc'){const k=F.income.length+1;F.income.push({name:'מקור הכנסה '+k,exp:0,m:{},man:true,wz:{net:0}});WZ.ix=F.income.length-1;wzSync(F);saveFlow();rebuildAll();wzGo('name');return}
+  if(a==='name'){const v=($('wzName').value||'').trim();if(!v)return wzErr('צריך לכתוב שם');if(F.income.some((x,i)=>i!==WZ.ix&&key(x.name)===key(v)))return wzErr('כבר יש מקור הכנסה בשם הזה');F.income[WZ.ix].name=v;wzSync(F);saveFlow();rebuildAll();wzGo('how');return}
+  if(a==='amt'){const x=F.income[WZ.ix];if(!x)return;const w={net:wzN(val('net')),tax:wzN(val('tax')),ni:wzN(val('ni')),pen:wzN(val('pen')),hish:wzN(val('hish'))};if(!w.net)return wzErr('צריך לכתוב כמה נכנס לחשבון');
+    x.wz=w;x.exp=w.net+w.tax+w.ni+w.pen+w.hish;wzSync(F);const one=f=>F.income.filter(i=>i.wz&&i.wz[f]>0).length>1?' - '+x.name:'',bb=B(),hasP=bb&&bb.holdings.some(h=>h.cat==='קופות פנסיה');
+    if(w.pen||!hasP)wzHold('קופות פנסיה','פנסיה'+one('pen'));if(w.hish)wzHold('קופות השתלמות','קרן השתלמות'+one('hish'));saveCur();saveFlow();rebuildAll();wzGo('more');return}
+  if(a==='up'){WZ.s='up';wzSave();$('guide').hidden=true;openUpload();return}
+  if(a==='cat0'){WZ.ci=0;wzGo('cat','first');return}
+  if(a==='catno'){WZ.ci++;wzGo('cat');return}
+  if(a==='cat'||a==='catx'){const amt=wzN($('wzAmt').value),nm=a==='cat'?WZCATS[WZ.ci][0]:($('wzCn').value||'').trim();if(!nm)return wzErr('צריך לכתוב שם להוצאה');if(!amt)return wzErr('צריך לכתוב סכום');
+    if(F.cats.some(c=>key(c.name)===key(nm)))return wzErr('כבר יש הוצאה בשם הזה');F.cats.push({name:nm,man:true,subs:[{name:nm,avg:amt,m:{},man:true}]});saveFlow();rebuildAll();
+    if(a==='cat'){WZ.ci++;wzGo('cat')}else wzGo('catx');toast('✓ '+nm+' נוסף לחדר ההוצאות',2500);return}
+  if(a==='split'){const inv=wzN(val('inv')),liq=wzN(val('liq'));if(inv+liq>WZ.free+1)return wzErr(`יחד זה יותר ממה שנשאר (${fmt(WZ.free)})`);F.wz={...(F.wz||{}),split:{inv,liq}};saveFlow();rebuildAll();wzGo('end');return}
+  if(a==='done'){PREFS.wizDone=1;saveMeta();try{localStorage.removeItem(WZK)}catch(_){}wzPause();rebuildAll();return}}
+$('guide').addEventListener('click',e=>{const b=e.target.closest('[data-wz]');if(b&&WZ)wzAct(b.dataset.wz)});
+$('guide').addEventListener('change',e=>{const f=e.target.closest('[data-wzf]');if(f&&f.files&&f.files[0]&&WZ)wzSlip(f.files[0])});
+$('guide').addEventListener('input',e=>{const i=e.target;if(!WZ||WZ.s!=='left'||!/^(inv|liq)$/.test(i.name))return;const o=$('guide').querySelector(`[name=${i.name==='inv'?'liq':'inv'}]`);if(o)o.value=Math.max(0,WZ.free-wzN(i.value))});
+$('guide').addEventListener('keydown',e=>{if(e.key!=='Enter'||!WZ||!e.target.matches('input'))return;e.preventDefault();const b=$('guide').querySelector('.wzb2 button:not(.sec)');if(b)b.click()});
+$('wzBtn').addEventListener('click',wzStart);
 function renderDock(){
   {const fb=$('addFab');fb.hidden=!(D.cur&&canEdit());fb.style.bottom=(($('dock').offsetHeight||70)+14)+'px'}
   if(!D.cur){$('dock').innerHTML='';return}
-  if(GIDX<0&&!renderDock.tried){renderDock.tried=true;let seen=null;try{seen=localStorage.getItem('guide.v1')}catch(e){}if(!seen)setTimeout(()=>{if(GIDX<0&&$('welcome').hidden!==false)startGuide()},1200)}
+  wzBtnUpd();
+  if(GIDX<0&&!renderDock.tried&&!bareHouse()){renderDock.tried=true;let seen=null;try{seen=localStorage.getItem('guide.v1')}catch(e){}if(!seen)setTimeout(()=>{if(GIDX<0&&$('welcome').hidden!==false)startGuide()},1200)}
   const c=calc(D.cur),L=D.history[D.history.length-1];
   $('dock').innerHTML=[['all','מרכז הבית',c.total],...(FV&&(FV.inc.length||FV.cats.length)?[['income','הכנסות',FV.incT],['expense','הוצאות',FV.expT]]:[]),['liquid','נזילים',c.liqTotal],['split','ייעוד הכספים',c.notOursT+c.oursT],['locked','נעולים',c.lockTotal],['kids','פינת ילדים',kidsTotal(D.cur)],['trend','מגמה',L?L.liquid:c.oursT]].map(([k,l,v])=>`<button class="chipb${k===lastWhere?' here':''}" type="button" data-go="${k}"><b>${esc(l)}</b><span class="n">${esc(short(v))}</span></button>`).join('');
   if(GDEMO)status('הדגמה · בית לדוגמה בזמן ההדרכה','warn');else status(MODE==='live'?'הנתונים שלך · '+D.cur.month:MODE==='local'?'מקומי · '+D.cur.month:'הדגמה · נתונים לדוגמה',MODE==='demo'?'warn':'ok');
@@ -2240,7 +2342,7 @@ function showWelcome(kind,extra){
     <div class="msg" id="authMsg">${extra?esc(extra):''}</div>${demoBtn}`;
   else if(kind==='empty')c.innerHTML=`<h1>ברוכים הבאים לבית שלכם</h1>${intro}<p class="muted">${esc(privacyText())}</p>
     ${importForm()}
-    <div class="opt"><h3>להתחיל מבית ריק</h3><p class="muted">מתחילים עם כמה ארונות בסיסיים וממלאים בעריכה.</p><button class="tbtn main" type="button" data-w="start">בית ריק</button></div>
+    <div class="opt"><h3>להתחיל מבית ריק</h3><p class="muted">${newBare()?'מתחילים מבית ריק ובונים אותו יחד עם המדריך, צעד אחר צעד.':'מתחילים עם כמה ארונות בסיסיים וממלאים בעריכה.'}</p><button class="tbtn main" type="button" data-w="start">בית ריק</button></div>
     <div class="opt"><h3>שחזור מגיבוי</h3><label class="sbtn" style="display:inline-flex;align-items:center;cursor:pointer;align-self:flex-start">בחירת קובץ גיבוי<input type="file" id="jsonFile" accept=".json,application/json" hidden></label><div class="msg" id="bakMsg"></div></div>${demoBtn}`;
   else if(kind==='blocked')c.innerHTML=blockedCard();
   else if(kind==='error')c.innerHTML=`<h1>הכסף שלנו</h1><p>${esc(extra||'משהו השתבש.')}</p>${demoBtn}`;
@@ -2257,7 +2359,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('vidLayer')&&!$('
 $('welcome').addEventListener('click',async e=>{const b=e.target.closest('[data-w],[data-act]');if(!b)return;
   if(b.dataset.w==='video'){openVideo();return}
   if(b.dataset.w==='demo'){MODE='demo';STATE=demoState();viewIdx=-1;hideWelcome();rebuildAll();goRoom('all');renderAcct()}
-  else if(b.dataset.w==='start'){STATE={months:[starterBlock()],history:[]};viewIdx=0;for(const m of STATE.months)queueSave(m.id,monthDoc(m));saveMeta();hideWelcome();rebuildAll();openEditor('liq')}
+  else if(b.dataset.w==='start'){STATE={months:[starterBlock()],history:[]};viewIdx=0;for(const m of STATE.months)queueSave(m.id,monthDoc(m));saveMeta();hideWelcome();rebuildAll();if(bareHouse())goRoom('all');else openEditor('liq')}
   else if(b.dataset.w==='google')signIn();
   else if(b.dataset.w==='signout'){firebase.auth().signOut()}
   else if(b.dataset.w==='sendmsg'){const t=$('blkTxt').value.trim(),m=$('blkMsg');if(!t){m.textContent='כתבו קודם הודעה.';return}b.disabled=true;m.textContent='שולח…';
