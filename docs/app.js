@@ -1365,9 +1365,12 @@ function catNames(F){const S=new Set();for(const c of F.cats||[])for(const x of 
 function catFams(F){const S=new Set();for(const c of F.cats||[])for(const x of c.subs){const f=famOf(c.name+' '+x.name);if(f)S.add(f)}return S}
 function mailPick(F){const its=UP.raw.flatMap(x=>x.r.items).filter(it=>it.dir==='out'),fams=new Set([...its.map(it=>famOf(it.desc)).filter(Boolean),...catFams(F)]),
     names=new Set([...its.map(it=>mkOf(it.desc).split(' ')[0]).filter(w=>w&&w.length>=3),...catNames(F)]),kept=new Set((F.invk||[]).map(o=>o.gm).filter(Boolean));
-  for(const m of UP.mail.list){const t=m.subj+' '+m.from+' '+m.snip,f=famOf(m.subj+' '+m.from)||famOf(t);
-    if(UP.hashes.includes('gm:'+m.id)||kept.has(m.id)||/מבצע|הנחה|פרסומת|הטבה|newsletter|unsubscribe|הגרלה/i.test(m.subj)){m.sel=false;continue}
-    const byKind=f&&fams.has(f),byName=/חשבונית|קבלה|invoice|receipt|חשבון/i.test(t)&&[...names].some(w=>t.includes(w));m.sel=!!(byKind||byName)}}
+  const BILL=/חשבון|חשבונית|קבלה|שובר|תשלום|invoice|receipt|bill|statement/i,AD=/מבצע|הנחה|פרסומת|הטבה|newsletter|ניוזלטר|הגרלה|מתנה|הזמנה ל|סיכום חדשות|webinar/i;
+  const nm=[...names].filter(w=>w.length>=4||catNames(F).includes(w));
+  for(const m of UP.mail.list){m.sel=false;if(UP.hashes.includes('gm:'+m.id)||kept.has(m.id))continue;
+    // a bill has a bill word in its subject, is not a reply in a conversation and not an ad
+    if(!BILL.test(m.subj)||AD.test(m.subj)||/^\s*(re|השב|תשובה)\s*:/i.test(m.subj))continue;
+    const f=famOf(m.from)||famOf(m.subj),byKind=f&&fams.has(f),byName=nm.some(w=>m.from.includes(w)||m.subj.includes(w));m.sel=!!(byKind||byName)}}
 function mailView(F){const M=UP.mail||{st:'load',list:[]};const pid=(window.FIREBASE_CONFIG||{}).projectId||'';
   let h=`<h4 class="uph">📧 חשבוניות מהמייל</h4><p class="muted">האפליקציה מחפשת ב-Gmail שלך חשבונות מהחודשים של הקבצים שהועלו, ומצליבה אותם עם החיובים שבקבצים ועם כל קטגוריות ההוצאות: חשבונות מאותו סוג (חשמל, גז, מים, ארנונה) או מבית עסק שמופיע בהם נקראים לבד. ${UP.mail&&UP.mail.st==='list'?'לא נמצאו מיילים חדשים שקשורים לחיובים. אפשר לסמן כאן מייל ולקרוא אותו בכל זאת.':''}</p>`;
   const E={nouser:'חיפוש במייל עובד רק כשמחוברים עם חשבון Google.',noai:'קריאת מיילים עוד לא הופעלה על ידי מנהל האפליקציה.',oldai:'מנהל האפליקציה צריך לעדכן את קוד השרת של הבינה המלאכותית (בתפריט החשבון: הגדרת בינה מלאכותית).',
