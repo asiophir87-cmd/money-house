@@ -434,7 +434,7 @@ function noteItem(o,i,v){const d=o.dl[i],ref=d&&d.ref;if(!ref)return;const f=fld
   addChange('T|'+fk,b.month,'הערה · '+first(ref[f]),old||null,v||null);saveMeta();renderTodo();afterTextEdit()}
 function renameObj(o,v){if(o.kind==='lbox'){if(v&&PREFS.lbox[o.bk]){PREFS.lbox[o.bk].name=v;saveMeta();afterTextEdit()}return}if(!o.cat||!v||v===o.cat.cat)return;const old=o.cat.cat;for(const m of [PREFS.slots,PREFS.ctype])if(m[key(old)]!=null){m[key(v)]=m[key(old)];delete m[key(old)]}o.cat.cat=v;addRename('NC|',B().month,'שינוי שם שידה',old,v);afterTextEdit()}
 /* ---------- adding a cabinet, a dresser or a drawer ---------- */
-function closeAddUI(){const el=$('addDlg');if(el)el.remove()}
+function closeAddUI(){const el=$('addDlg');if(el){if(el.querySelector('.updlg')&&typeof upClear==='function'){UP=null;upClear()}el.remove()}}
 function closeAdd(){const t=navTop();if($('addDlg')&&t&&t.t==='dlg')history.back();else closeAddUI()}
 function openAdd(pre={}){
   if(!canEdit()){toast('אי אפשר לערוך כרגע');return}
@@ -1178,7 +1178,18 @@ function openUpload(){if(!canEdit()){toast(B()?'אי אפשר לערוך כרג�
   UP={files:[],raw:[],invs:[],over:{},groups:[],bals:[],busy:0,hashes:[],re:{},quota:null,mode:'rep',view:'main',mail:null,nid:0};const el=document.createElement('div');el.id='addDlg';el.className='addwrap';
   el.innerHTML=`<div class="adlg fixed updlg" role="dialog" aria-modal="true" aria-label="העלאת קבצים"><h3>📄 העלאת קבצים</h3><div id="upBody"></div></div>`;document.body.appendChild(el);
   const t=navTop();if(!(t&&t.t==='dlg'))navPush({t:'dlg'});el.addEventListener('click',upClick);el.addEventListener('change',upChange);upRender()}
-function upRender(){const b=$('upBody');if(!b||!UP)return;const F=flowData()||{income:[],cats:[]};
+// an upload in progress survives switching apps: the phone may reload the page, so it is kept on this device until it is approved or cancelled
+const UPKEY='money-house:upload',upWho=()=>user&&user.uid||'demo';
+function upSave(){try{if(!UP)return;const files=UP.files.filter(f=>f.st!=='wait');if(!files.length&&!UP.raw.length){localStorage.removeItem(UPKEY);return}
+  localStorage.setItem(UPKEY,JSON.stringify({at:Date.now(),who:upWho(),files,raw:UP.raw,invs:UP.invs,over:UP.over,bals:UP.bals,hashes:UP.hashes,re:UP.re,mode:UP.mode,nid:UP.nid}))}catch(_){}}
+function upClear(){try{localStorage.removeItem(UPKEY)}catch(_){}}
+function upResume(){let d;try{d=JSON.parse(localStorage.getItem(UPKEY)||'null')}catch(_){}if(!d)return false;
+  if(d.who!==upWho()||Date.now()-d.at>3*864e5){upClear();return false}if(UP||!canEdit()||!flowData())return false;
+  openUpload();Object.assign(UP,{files:d.files||[],raw:d.raw||[],invs:d.invs||[],over:d.over||{},bals:d.bals||[],hashes:d.hashes||[],re:d.re||{},mode:d.mode||'rep',nid:d.nid||0});
+  if(UP.raw.length||UP.invs.length)upRegroup();upRender();toast('ממשיכים את העלאת הקבצים מאיפה שהפסקת',4000);return true}
+{let n=0;const t=setInterval(()=>{n++;try{if(upResume()||n>60||!localStorage.getItem(UPKEY))clearInterval(t)}catch(_){clearInterval(t)}},1000)}
+window.__hold=()=>!!(UP&&$('addDlg')||document.getElementById('spDlg'));
+function upRender(){const b=$('upBody');if(!b||!UP)return;upSave();const F=flowData()||{income:[],cats:[]};
   if(UP.view==='rules'){b.innerHTML=rulesView(F);return}if(UP.view==='mail'){b.innerHTML=mailView(F);return}
   const files=UP.files.map(f=>`<li class="${f.st}">${f.st==='wait'?'⏳':f.st==='ok'?'✅':'⚠️'} <b>${esc(f.name)}</b>${f.msg?`<small>${esc(f.msg)}</small>`:''}</li>`).join('');
   const R=F.rules,nR=R?Object.keys(R.list||{}).length+(R.cond||[]).length:0;
@@ -1219,7 +1230,7 @@ function upRow(F,d,make,lock){if(d.startsWith('i:')){const n=d.slice(2);let r=F.
   const [cn,sn]=d.slice(2).split('|');let c=F.cats.find(x=>x.name===cn);if(!c){if(!make)return null;c={name:cn,man:true,subs:[]};F.cats.push(c)}
   let s=c.subs.find(x=>x.name===sn);if(!s&&make){s={name:sn,man:true,m:{}};if(lock)s.lock=true;c.subs.push(s)}return s}
 function newExpDest(def){const F=flowData()||{cats:[]};const c=(prompt('באיזו קטגוריה? (שם קיים או חדש)'+(F.cats.length?'\nקיימות: '+F.cats.map(x=>x.name).join(', '):''),'')||'').trim();if(!c)return '';const s=(prompt('שם השורה בקטגוריה '+c,def||'')||'').trim();return s?enc(c,s):''}
-async function upClick(e){const el=$('addDlg');if(e.target===el||e.target.closest('[data-up=cancel]')){UP=null;closeAdd();return}
+async function upClick(e){const el=$('addDlg');if(e.target===el||e.target.closest('[data-up=cancel]')){UP=null;upClear();closeAdd();return}
   const a=e.target.closest('[data-up]');if(!a)return;const k=a.dataset.up;
   if(k==='ok')upApply();else if(k==='rules'||k==='back'){UP.view=k==='rules'?'rules':'main';upRender()}
   else if(k==='rimp')rulesImport();else if(k==='rclr')rulesClear();
@@ -1291,7 +1302,7 @@ function upApply(){if(!UP||UP.busy)return;const F=ensureFlow();F.learn=F.learn||
       else if(t==='n'){const cat=m.holdings[+a];if(cat){cat.rows.push({loc:balName(b),amt:b.amt});nb++}}
       else{const nm=PRODN[b.product]||'חיסכון';let cat=m.holdings.find(x=>!isLiq(x)&&x.cat===nm);if(!cat){cat={cat:nm,kidFund:false,rows:[]};m.holdings.push(cat)}cat.rows.push({loc:balName(b),amt:b.amt});nb++}}
     saveCur()}
-  UP=null;closeAdd();rebuildAll();if(edOpen)renderEditor();toast(nr||nb?`✓ נכנסו ${nr} סכומים${nb?` ו-${nb} יתרות לחדר הנעול`:''}`:'✓ נשמר',5000);if(nr||nb)setTimeout(()=>goRoom(nb&&!nr?'locked':'expense'),80)}
+  UP=null;upClear();closeAdd();rebuildAll();if(edOpen)renderEditor();toast(nr||nb?`✓ נכנסו ${nr} סכומים${nb?` ו-${nb} יתרות לחדר הנעול`:''}`:'✓ נשמר',5000);if(nr||nb)setTimeout(()=>goRoom(nb&&!nr?'locked':'expense'),80)}
 // the rules screen
 function rulesView(F){const R=F.rules,nc=R?(R.cond||[]).length:0,nl=R?Object.keys(R.list||{}).length:0,miss=R?rulesMissing(F):[];
   return `<h4 class="uph">📋 הכללים שלי</h4><p class="muted">כאן מדביקים רשימת כללים: איזה עסק נכנס לאיזו שורה בבית, וגם כללים לפי סכום (למשל חשבון חשמל של כל דירה). הכללים נשמרים רק בחשבון שלך, וקודמים לכל ניחוש.</p>
