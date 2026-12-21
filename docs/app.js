@@ -1341,13 +1341,14 @@ function mailQuery(F){const ms=UP.raw.flatMap(x=>x.r.items.map(pickSeq)).filter(
   if(ms.length){a=Math.min(...ms)-1;b=Math.max(...ms)+2}else{const n=new Date();b=n.getFullYear()*12+n.getMonth()+1;a=b-3}
   const ds=s=>`${Math.floor(s/12)}/${String(s%12+1).padStart(2,'0')}/01`;
   const W=new Set(['חשבונית','"חשבון חשמל"','"חברת החשמל"','פזגז','"פז גז"','סופרגז','אמישראגז','"מי שבע"','"חשבון מים"','ארנונה','עיריית','"חשבון תקופתי"','invoice']);
+  for(const w of catNames(F).slice(0,30))W.add('"'+w+'"');
   for(const c of (F.rules&&F.rules.cond)||[])for(const n of c.names){const x=n.replace(/["'״׳*]/g,'').trim().split(' ').slice(0,3).join(' ');if(x.length>2&&famOf(x))W.add('"'+x+'"')}
   return `after:${ds(a)} before:${ds(b)} (${[...W].join(' OR ')})`}
 const mailErr=e=>e&&e.off?'off':e&&(e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request')?'cancel':e&&e.code==='auth/popup-blocked'?'popup':'fail';
 async function mailSearch(){if(!UP)return;UP.view='mail';if(!canMail()){UP.mail={st:'err',err:'nouser',list:[]};upRender();return}
   const cfg=await aiCfg();if(!cfg){UP.mail={st:'err',err:'noai',list:[]};upRender();return}if((+cfg.v||1)<2){UP.mail={st:'err',err:'oldai',list:[]};upRender();return}
   UP.mail={st:'load',list:[]};upRender();const F=flowData()||{};
-  try{const j=await gmailT('messages?maxResults=40&q='+encodeURIComponent(mailQuery(F)));const ids=(j.messages||[]).map(x=>x.id);const L=[];
+  try{const j=await gmailT('messages?maxResults=60&q='+encodeURIComponent(mailQuery(F)));const ids=(j.messages||[]).map(x=>x.id);const L=[];
     for(let i=0;i<ids.length;i+=8)L.push(...await Promise.all(ids.slice(i,i+8).map(id=>gmailT(`messages/${id}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date`).catch(()=>null))));
     const hd=(m,n)=>((m.payload&&m.payload.headers)||[]).find(x=>x.name.toLowerCase()===n.toLowerCase())?.value||'';
     UP.mail={st:'list',list:L.filter(Boolean).map(m=>{const subj=hd(m,'Subject')||'(בלי נושא)',from=hd(m,'From').replace(/<[^>]*>/,'').replace(/"/g,'').trim(),done=(F.upl||[]).some(x=>x.h==='gm:'+m.id)||UP.hashes.includes('gm:'+m.id);
@@ -1358,13 +1359,17 @@ async function mailSearch(){if(!UP)return;UP.view='mail';if(!canMail()){UP.mail=
   upRender()}
 // which mails to read: bills of the same kind as the charges in the uploaded files (water, gas, electricity, city tax), or from a business that appears in them.
 // Ads are skipped, and so is a mail whose bill is already kept
-function mailPick(F){const its=UP.raw.flatMap(x=>x.r.items).filter(it=>it.dir==='out'),fams=new Set(its.map(it=>famOf(it.desc)).filter(Boolean)),
-    names=new Set(its.map(it=>mkOf(it.desc).split(' ')[0]).filter(w=>w&&w.length>=3)),kept=new Set((F.invk||[]).map(o=>o.gm).filter(Boolean));
+// the business names in the expense categories: "סלקום אינטרנט" gives "סלקום"; plain words like "קניות" or "ביטוח" are left out
+const CATSTOP=/^(הוצאות|קבועות|תשלומים|תשלום|דירה|נוספים|נוספות|ביטוח|ביטוחים|ביטוחי|קניות|שוטף|חוג|בית|ספר|טיפולים|טיפולי|אוכל|בחוץ|חופשים|חופשה|ציוד|לבית|רואה|חשבון|דמי|כרטיס|אשראי|מנוי|הוראת|קבע|שכר|תיקונים|ביגוד|צעצועים|וספרים|חיים|בריאות|מכשיר|סלולר|אינטרנט|שירותי|שרותי|קרן|קופת|מעשרות|תרומות|חיסכון|חסכון|ועד|וועד|להתעלם|רכב|דלק|שמן|חניונים|דוחות|טסט|אגרות|שנתי|תנועת|נוער|קורס|מצלמת|ונוספים|הכנסה|לרכב|דרך|ארץ|כביש|תקשורת|הבית|באר|שבע|ובריאות|הוואי|תיק|עוסק|מורשה|לאומי|תחב|יישומון|שיניים|תלמוד|תורה|לקורקינט|לקלוד|קוד|מובייל|מוסך|מבטחים|gps|google|שירות|כללי|פרטי|עיריית|ארנונה|חשמל|מים|גז)$/i;
+function catNames(F){const S=new Set();for(const c of F.cats||[])for(const x of [c.name,...c.subs.map(y=>y.name)])for(const w of String(x).replace(/\([^)]*\)/g,' ').replace(/["'״׳\-–\/+*.,]/g,' ').split(/\s+/).slice(0,3))if(w.length>=3&&!/\d/.test(w)&&!CATSTOP.test(w))S.add(w);return [...S]}
+function catFams(F){const S=new Set();for(const c of F.cats||[])for(const x of c.subs){const f=famOf(c.name+' '+x.name);if(f)S.add(f)}return S}
+function mailPick(F){const its=UP.raw.flatMap(x=>x.r.items).filter(it=>it.dir==='out'),fams=new Set([...its.map(it=>famOf(it.desc)).filter(Boolean),...catFams(F)]),
+    names=new Set([...its.map(it=>mkOf(it.desc).split(' ')[0]).filter(w=>w&&w.length>=3),...catNames(F)]),kept=new Set((F.invk||[]).map(o=>o.gm).filter(Boolean));
   for(const m of UP.mail.list){const t=m.subj+' '+m.from+' '+m.snip,f=famOf(m.subj+' '+m.from)||famOf(t);
     if(UP.hashes.includes('gm:'+m.id)||kept.has(m.id)||/מבצע|הנחה|פרסומת|הטבה|newsletter|unsubscribe|הגרלה/i.test(m.subj)){m.sel=false;continue}
-    const byKind=f&&(!its.length||fams.has(f)),byName=/חשבונית|קבלה|invoice|receipt|חשבון/i.test(t)&&[...names].some(w=>t.includes(w));m.sel=!!(byKind||byName)}}
+    const byKind=f&&fams.has(f),byName=/חשבונית|קבלה|invoice|receipt|חשבון/i.test(t)&&[...names].some(w=>t.includes(w));m.sel=!!(byKind||byName)}}
 function mailView(F){const M=UP.mail||{st:'load',list:[]};const pid=(window.FIREBASE_CONFIG||{}).projectId||'';
-  let h=`<h4 class="uph">📧 חשבוניות מהמייל</h4><p class="muted">האפליקציה מחפשת ב-Gmail שלך חשבונות מהחודשים של הקבצים שהועלו, ומצליבה אותם עם החיובים: חשבונות מאותו סוג (חשמל, גז, מים, ארנונה) או מבית עסק שמופיע בקבצים נקראים לבד. ${UP.mail&&UP.mail.st==='list'?'לא נמצאו מיילים חדשים שקשורים לחיובים. אפשר לסמן כאן מייל ולקרוא אותו בכל זאת.':''}</p>`;
+  let h=`<h4 class="uph">📧 חשבוניות מהמייל</h4><p class="muted">האפליקציה מחפשת ב-Gmail שלך חשבונות מהחודשים של הקבצים שהועלו, ומצליבה אותם עם החיובים שבקבצים ועם כל קטגוריות ההוצאות: חשבונות מאותו סוג (חשמל, גז, מים, ארנונה) או מבית עסק שמופיע בהם נקראים לבד. ${UP.mail&&UP.mail.st==='list'?'לא נמצאו מיילים חדשים שקשורים לחיובים. אפשר לסמן כאן מייל ולקרוא אותו בכל זאת.':''}</p>`;
   const E={nouser:'חיפוש במייל עובד רק כשמחוברים עם חשבון Google.',noai:'קריאת מיילים עוד לא הופעלה על ידי מנהל האפליקציה.',oldai:'מנהל האפליקציה צריך לעדכן את קוד השרת של הבינה המלאכותית (בתפריט החשבון: הגדרת בינה מלאכותית).',
     off:'הגישה ל-Gmail עוד לא הופעלה בפרויקט של האפליקציה. מנהל האפליקציה צריך להפעיל אותה פעם אחת:',cancel:'החיבור ל-Gmail בוטל. אפשר לנסות שוב.',popup:'הדפדפן חסם את חלון ההתחברות. צריך לאפשר חלונות קופצים ולנסות שוב.',fail:'החיפוש במייל נכשל. נסו שוב בעוד רגע.'};
   if(M.st==='load')h+=`<p>⏳ מחפש במייל…</p>`;
