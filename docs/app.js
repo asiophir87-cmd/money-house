@@ -657,7 +657,7 @@ function mergeFlow(nf,old){if(!old)return nf;const ok=x=>key(x.name);
   for(const c of nf.cats){const oc=old.cats.find(x=>ok(x)===ok(c));if(!oc)continue;for(const s of c.subs){const os=oc.subs.find(x=>ok(x)===ok(s));if(os&&os.lock!=null)s.lock=os.lock;if(os&&os.u)s.u={...os.u}}for(const os of oc.subs)if(os.man&&!c.subs.some(x=>ok(x)===ok(os)))c.subs.push(os)}
   for(const oc of old.cats)if(oc.man&&!nf.cats.some(x=>ok(x)===ok(oc)))nf.cats.push(oc);
   for(const i of nf.income){const oi=old.income.find(x=>ok(x)===ok(i));if(oi&&oi.m)i.m={...oi.m};if(oi&&oi.u)i.u={...oi.u}}
-  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;for(const k of ['chk','pinv','mok','sheetUrl','utx'])if(old[k])nf[k]=old[k];
+  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;for(const k of ['chk','pinv','mok','sheetUrl','utx','invk'])if(old[k])nf[k]=old[k];
   // the sheet no longer has the "מאזן כספים" tab: the incomes stay as they are here, and are kept and edited here from now on
   if(!nf.balTab&&!nf.income.length){nf.income=old.income.map(i=>({...i,man:true}));return nf}
   for(const oi of old.income)if(oi.man&&!nf.income.some(x=>ok(x)===ok(oi)))nf.income.push(oi);
@@ -1158,9 +1158,14 @@ const FAMS=[['elec',/חשמל|electric|אנרג/i],['gas',/גז(?![א-ת])|gas/i
 const famOf=s=>{for(const [f,rx] of FAMS)if(rx.test(s||''))return f;return ''};
 const dayOf=s=>{const d=upDate(s);return d?Date.UTC(+d.y,+d.m-1,+d.d)/864e5:null};
 const invSave=(v,F)=>{const m=invMap(v,F);if(m)return m;return v.hit&&/^(rules|learn)$/.test(v.hit.how)&&v.hit.sd.startsWith('e:')?v.hit.sd:''};
-function invMap(v,F){if(v.map)return v.map;const p=v.no&&(F.props||[]).find(x=>x.fam===v.fam&&x.no===v.no);return p?p.row:''}
+const FAMSUB={elec:/חשמל/,gas:/גז/,water:/מים/,city:/ארנונה|עירי/};
+// a bill whose address names a property that has its own category ("תשלומים על דירה מינץ") goes to that property's row of the same kind
+function addrRow(v,F){const rx=FAMSUB[v.fam];if(!rx||!v.addr)return '';const ws=String(v.addr).split(/[\s,.\-\/]+/).filter(w=>w.length>=3&&!/\d/.test(w)&&!/^(רחוב|רח|שדרות|דירה|בית|כניסה|קומה)$/.test(w));
+  for(const c of F.cats||[])if(ws.some(w=>c.name.includes(w))){const sb=c.subs.find(x=>rx.test(x.name));if(sb)return enc(c.name,sb.name)}return ''}
+function invMap(v,F){if(v.map)return v.map;const p=v.no&&(F.props||[]).find(x=>x.fam===v.fam&&x.no===v.no);return p?p.row:v.row||addrRow(v,F)}
 function invHit(it){if(!UP||it.dir!=='out')return null;const f=famOf(it.desc);if(!f)return null;const a=Math.abs(it.amt),di=dayOf(it.date);
-  return UP.invs.find(v=>v.fam===f&&Math.abs(v.amt-a)<.011&&(di==null||v.day==null||Math.abs(di-v.day)<=50))||null}
+  const ok=v=>v.fam===f&&Math.abs(v.amt-a)<.011&&(di==null||v.day==null||Math.abs(di-v.day)<=50);
+  const v=UP.invs.find(ok);if(v)return v;const F=flowData()||{},o=(F.invk||[]).find(ok);return o?{...o,old:true}:null}
 const gsum=g=>Math.round(sum(g.items.map(x=>x.v))*(g.dest.startsWith('i:')?-100:100))/100;
 const destLabel=d=>d==='s'?'🚫 לא להכניס':d.startsWith('i:')?'💰 '+d.slice(2):'🧾 '+d.slice(2).replace('|',' › ');
 // pension report balances go to the locked room of the month that is open in the house
@@ -1305,6 +1310,7 @@ function upApply(){if(!UP||UP.busy)return;const F=ensureFlow();F.learn=F.learn||
   if(F.pinv&&F.pinv.length){const its=UP.raw.flatMap(x=>x.r.items).filter(it=>it.dir==='out');F.pinv=F.pinv.filter(p=>{const pd=dayOf(p.date);return !its.some(it=>famOf(it.desc)===p.fam&&Math.abs(Math.abs(it.amt)-p.amt)<.011&&(pd==null||dayOf(it.date)==null||Math.abs(dayOf(it.date)-pd)<=50))})}
   for(const v of UP.invs){if(v.hit||(v.add&&invMap(v,F)))continue;F.pinv=(F.pinv||[]).filter(p=>!(p.fam===v.fam&&p.no===v.no&&p.amt===v.amt&&p.date===v.date));F.pinv.push({id:Math.random().toString(36).slice(2,9),sup:v.sup||'',no:v.no||'',addr:v.addr||'',amt:v.amt,date:v.date||'',period:v.period||'',fam:v.fam||'',row:invSave(v,F)||''});F.pinv=F.pinv.slice(-60)}
   if(UP.mx){const u=F.utx=F.utx||{};for(const k in UP.mx)u[k]=Math.max(u[k]||0,UP.mx[k]);const ks=Object.keys(u);if(ks.length>6000)for(const k of ks.slice(0,ks.length-6000))delete u[k]}
+  if(UP.invs.length){const now=Date.now()/864e5;F.invk=(F.invk||[]).filter(o=>!UP.invs.some(v=>v.fam===o.fam&&v.amt===o.amt&&v.day===o.day)).concat(UP.invs.map(v=>({fam:v.fam||'',amt:v.amt,day:v.day??null,date:v.date||'',addr:v.addr||'',no:v.no||'',sup:v.sup||'',row:invMap(v,F)||''}))).filter(o=>o.day==null||now-o.day<240).slice(-80)}
   F.upl=(F.upl||[]).concat(UP.hashes.map(h=>({h,at:Date.now()}))).slice(-300);normFlow(F);saveFlow();
   const m=B();if(m&&UP.bals.some(b=>b.dest!=='s')){for(const b of UP.bals){if(b.dest==='s')continue;const [t,a,c]=b.dest.split(':');
       if(t==='h'){const row=m.holdings[+a]&&m.holdings[+a].rows[+c];if(row){row.amt=b.amt;nb++}}
@@ -1355,12 +1361,12 @@ function mailView(F){const M=UP.mail||{st:'load',list:[]};const pid=(window.FIRE
   if(M.st==='load')h+=`<p>⏳ מחפש במייל…</p>`;
   else if(M.st==='err')h+=`<div class="upconf">${esc(E[M.err]||E.fail)}${M.err==='off'&&pid?` <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com?project=${encodeURIComponent(pid)}" target="_blank" rel="noopener">להפעלת Gmail API</a> (בעמוד שנפתח לוחצים <b>Enable</b> (פירוש: "הפעלה"), ואחרי דקה מנסים שוב)`:''}</div>`;
   else if(!M.list.length)h+=`<p class="muted">לא נמצאו מיילים עם חשבונות בחודשים האלה.</p>`;
-  else h+=`<div class="upgroups mailist">${M.list.map((m,i)=>`<label class="upg chk${m.done?' skip':''}"><input type="checkbox" data-um="${i}"${m.sel?' checked':''}${m.done?' disabled':''}><span><b>${esc(m.subj)}</b><small style="display:block">${esc(m.from)}${m.date?' · '+esc(m.date):''}${m.done?' · נקרא כבר':''}</small><small style="display:block">${esc(m.snip)}</small></span></label>`).join('')}</div>`;
-  return h+`<div class="abtn">${M.list.some(m=>!m.done)?'<button type="button" class="main" data-up="mread">קריאת המיילים שסומנו</button>':''}${M.st!=='load'?'<button type="button" data-up="msearch">חיפוש מחדש</button>':''}<button type="button" data-up="back">חזרה</button></div>`}
+  else h+=`<div class="upgroups mailist">${M.list.map((m,i)=>`<label class="upg chk${m.done?' skip':''}"><input type="checkbox" data-um="${i}"${m.sel?' checked':''}${UP.hashes.includes('gm:'+m.id)?' disabled':''}><span><b>${esc(m.subj)}</b><small style="display:block">${esc(m.from)}${m.date?' · '+esc(m.date):''}${m.done?' · נקרא כבר (אפשר לסמן ולקרוא שוב)':''}</small><small style="display:block">${esc(m.snip)}</small></span></label>`).join('')}</div>`;
+  return h+`<div class="abtn">${M.list.length?'<button type="button" class="main" data-up="mread">קריאת המיילים שסומנו</button>':''}${M.st!=='load'?'<button type="button" data-up="msearch">חיפוש מחדש</button>':''}<button type="button" data-up="back">חזרה</button></div>`}
 const b64u=s=>{s=String(s||'').replace(/-/g,'+').replace(/_/g,'/');return s+'='.repeat((4-s.length%4)%4)};
 const u8txt=s=>{try{const b=atob(b64u(s));return new TextDecoder('utf-8').decode(Uint8Array.from(b,c=>c.charCodeAt(0)))}catch(_){return ''}};
 const htmlTxt=h=>{try{const d=new DOMParser().parseFromString(String(h).replace(/<(br|\/p|\/div|\/tr|\/td|\/li|\/h\d)\b[^>]*>/gi,'$&\n'),'text/html');d.querySelectorAll('script,style').forEach(x=>x.remove());return (d.body&&d.body.textContent||'').replace(/[ \t\u00a0]+/g,' ').replace(/\n\s*\n+/g,'\n').trim()}catch(_){return ''}};
-async function mailRead(){if(!UP||!UP.mail)return;const sel=UP.mail.list.filter(m=>m.sel&&!m.done);if(!sel.length){toast('לא סומן אף מייל');return}UP.view='main';
+async function mailRead(){if(!UP||!UP.mail)return;const sel=UP.mail.list.filter(m=>m.sel&&!UP.hashes.includes('gm:'+m.id));if(!sel.length){toast('לא סומן אף מייל');return}UP.view='main';
   for(const m of sel){const f={name:'📧 '+m.subj,st:'wait',msg:'הבינה המלאכותית קוראת את המייל…'};UP.files.push(f);UP.busy++;upRender();
     try{const full=await gmailT(`messages/${m.id}?format=full`);const P=[];const walk=p=>{if(!p)return;P.push(p);(p.parts||[]).forEach(walk)};walk(full.payload);
       const pdf=P.find(p=>(/pdf/i.test(p.mimeType||'')||/\.pdf$/i.test(p.filename||''))&&p.body&&(p.body.attachmentId||p.body.data));let req;
