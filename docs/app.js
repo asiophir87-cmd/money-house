@@ -1380,10 +1380,12 @@ var FIREBASE_PROJECT = '${c.projectId||''}';
 var MODEL = 'claude-haiku-5-5';
 var PER_USER_MONTH = 30;   // כמה קבצים כל משתמש יכול לקרוא בחודש
 var ALL_USERS_MONTH = 2000; // תקרה חודשית לכל המשתמשים יחד
+var BIG_USERS = { '${user&&user.uid||''}': 300 }; // מנהל האפליקציה: מכסה גדולה יותר
+function lim_(uid) { return BIG_USERS[uid] || PER_USER_MONTH; }
 
 function doGet() {
   var key = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_KEY');
-  return out_({ ok: true, server: 'money-house-ai', v: 2, key: !!key });
+  return out_({ ok: true, server: 'money-house-ai', v: 3, key: !!key });
 }
 
 function doPost(e) {
@@ -1399,7 +1401,7 @@ function doPost(e) {
     if (q.err) return out_({ ok: false, err: q.err });
     var res = ask_(key, req);
     if (res.err) { give_(who.uid); return out_({ ok: false, err: res.err }); }
-    return out_({ ok: true, v: 2, data: res.data, used: q.used, limit: PER_USER_MONTH });
+    return out_({ ok: true, v: 3, data: res.data, used: q.used, limit: lim_(who.uid) });
   } catch (err) {
     return out_({ ok: false, err: 'read', msg: String(err).slice(0, 200) });
   }
@@ -1429,7 +1431,7 @@ function take_(uid) {
     var p = PropertiesService.getScriptProperties(), m = Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyyMM');
     var ku = 'u_' + m + '_' + uid, ka = 'all_' + m;
     var nu = Number(p.getProperty(ku) || 0), na = Number(p.getProperty(ka) || 0);
-    if (nu >= PER_USER_MONTH) return { err: 'limit' };
+    if (nu >= lim_(uid)) return { err: 'limit' };
     if (na >= ALL_USERS_MONTH) return { err: 'glimit' };
     p.setProperty(ku, String(nu + 1)); p.setProperty(ka, String(na + 1));
     return { used: nu + 1 };
@@ -1500,7 +1502,7 @@ function openAiSetup(){closeAddUI();const el=document.createElement('div');el.id
         await INFO().doc('ai').set({url:u,v:+j.v||1,at:Date.now()});AICFG={url:u,v:+j.v||1};msg.textContent=(+j.v||1)<2?'השרת עובד, אבל זה הקוד הישן: הוא לא יודע לקרוא מיילים וחשבוניות. צריך להעתיק שוב את הקוד, להדביק במקום הקוד הקודם, ולפרסם גרסה חדשה (ראו למעלה).':j.key?'✓ מעולה! השרת עובד והמפתח מוגדר. מעכשיו כל המשתמשים יכולים להעלות PDF, תמונות וחשבוניות מהמייל.':'השרת נשמר ועובד, אבל עוד חסר בו המפתח (צעד 3).'}
       catch(err){msg.textContent=err&&err.code==='permission-denied'?'אין הרשאה לשמור. צריך לעדכן את כללי האבטחה מתוך מאגר הנרשמים.':'לא הצלחנו להתחבר לשרת. בדקו שבחרתם "Anyone" (פירוש: "כל אחד") בצעד 5, ושהעתקתם את כל הכתובת.'}s.disabled=false}});
   let cur='',cv=0;Promise.resolve().then(()=>INFO().doc('ai').get()).then(d=>{const x=d&&d.exists&&d.data()||{};cur=x.url||'';cv=+x.v||1}).catch(()=>{}).then(()=>{const b=$('aiBody');if(!b)return;
-    b.innerHTML=`${cur&&cv<2?`<div class="upconf"><b>יש קוד שרת חדש</b> (קורא גם חשבוניות ומיילים). פעם אחת: לוחצים כאן למטה "העתקת קוד השרת", נכנסים לפרויקט ב-script.google.com, מוחקים את הקוד הישן ומדביקים את החדש, שומרים. אחר כך <b>Deploy</b> (פירוש: "פרסום") ← <b>Manage deployments</b> (פירוש: "ניהול פרסומים") ← סמל העיפרון ← ב-<b>Version</b> (פירוש: "גרסה") בוחרים <b>New version</b> (פירוש: "גרסה חדשה") ← <b>Deploy</b>. הכתובת נשארת אותה כתובת. בסוף לוחצים כאן "שמירה ובדיקה".</div>`:''}<p class="muted">${cur?'✓ השרת כבר מוגדר. אפשר להחליף אותו כאן.':'פעם אחת בלבד: מקימים שרת קטן וחינמי ב-Google Apps Script. הוא שומר את המפתח בצורה פרטית, וכך כל המשתמשים יכולים לקרוא קבצים בלי שהמפתח ייחשף.'}</p>
+    b.innerHTML=`${cur&&cv<3?`<div class="upconf"><b>יש קוד שרת חדש</b> (מכסה של 300 קבצים בחודש לחשבון שלך, ואצל שאר המשתמשים 30). פעם אחת: לוחצים כאן למטה "העתקת קוד השרת", נכנסים לפרויקט ב-script.google.com, מוחקים את הקוד הישן ומדביקים את החדש, שומרים. אחר כך <b>Deploy</b> (פירוש: "פרסום") ← <b>Manage deployments</b> (פירוש: "ניהול פרסומים") ← סמל העיפרון ← ב-<b>Version</b> (פירוש: "גרסה") בוחרים <b>New version</b> (פירוש: "גרסה חדשה") ← <b>Deploy</b>. הכתובת נשארת אותה כתובת. בסוף לוחצים כאן "שמירה ובדיקה".</div>`:''}<p class="muted">${cur?'✓ השרת כבר מוגדר. אפשר להחליף אותו כאן.':'פעם אחת בלבד: מקימים שרת קטן וחינמי ב-Google Apps Script. הוא שומר את המפתח בצורה פרטית, וכך כל המשתמשים יכולים לקרוא קבצים בלי שהמפתח ייחשף.'}</p>
     <ol class="aisteps"><li><b>מפתח מ-Anthropic:</b> נכנסים ל-console.anthropic.com ונרשמים. ב-<b>Billing</b> (פירוש: "חיוב") טוענים סכום קטן, למשל 5 דולר. ב-<b>Limits</b> (פירוש: "מגבלות") אפשר לקבוע תקרת הוצאה חודשית. ב-<b>API Keys</b> (פירוש: "מפתחות") לוחצים <b>Create Key</b> (פירוש: "יצירת מפתח") ומעתיקים אותו.</li>
     <li><b>פרויקט חדש:</b> נכנסים ל-script.google.com, לוחצים <b>New project</b> (פירוש: "פרויקט חדש"), מוחקים את מה שכתוב שם ומדביקים את הקוד:<br><button type="button" class="sbtn" data-ai="copy">העתקת קוד השרת</button><textarea id="aiCode" hidden rows="5" dir="ltr">${esc(aiServerScript())}</textarea> ואז שומרים (סמל הדיסקט).</li>
     <li><b>שמירת המפתח:</b> בתפריט הצד לוחצים על גלגל השיניים <b>Project Settings</b> (פירוש: "הגדרות הפרויקט"). למטה, ב-<b>Script Properties</b> (פירוש: "מאפייני הסקריפט"), לוחצים <b>Add script property</b> (פירוש: "הוספת מאפיין"). בשם כותבים <b dir="ltr">ANTHROPIC_KEY</b>, בערך מדביקים את המפתח, ולוחצים <b>Save</b> (פירוש: "שמירה").</li>
@@ -1510,7 +1512,7 @@ function openAiSetup(){closeAddUI();const el=document.createElement('div');el.id
     <label class="af"><span>כתובת השרת</span><input id="aiUrl" type="url" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(cur)}"></label>
     <div class="abtn"><button type="button" class="main" data-ai="save">שמירה ובדיקה</button><button type="button" data-ai="close">סגירה</button></div><div class="msg" id="aiMsg"></div>
     <p class="muted" style="font-size:12.5px">📧 לקריאת חשבוניות ישר מהמייל צריך גם להפעיל פעם אחת את הגישה ל-Gmail: <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com?project=${encodeURIComponent((window.FIREBASE_CONFIG||{}).projectId||'')}" target="_blank" rel="noopener">להפעלת Gmail API</a>, ובעמוד שנפתח לוחצים <b>Enable</b> (פירוש: "הפעלה").</p>
-    <p class="muted" style="font-size:12.5px">עלות משוערת עם Haiku: אגורה עד שתיים לכל קובץ. כל משתמש מוגבל ל-30 קבצים בחודש, וכל המשתמשים יחד ל-2,000 (אפשר לשנות בראש הקוד).</p>`})}
+    <p class="muted" style="font-size:12.5px">עלות משוערת עם Haiku: אגורה עד שתיים לכל קובץ. כל משתמש מוגבל ל-30 קבצים בחודש (החשבון שלך: 300), וכל המשתמשים יחד ל-2,000 (אפשר לשנות בראש הקוד).</p>`})}
 function demoFlow(){const s1=seqOf('נובמבר 26');const M=(base,vary,ph=0)=>{const m={};for(let k=0;k<12;k++){const v=Math.round(base*(1+vary*Math.sin(k*1.7+ph)));if(v>0)m[s1-11+k]=v}return m};const S=(name,m,x)=>({name,m,...x});
   return {type:'flow',v:1,income:[{name:'משכורת הורה א׳',exp:14500,m:{}},{name:'משכורת הורה ב׳',exp:11800,m:{}},{name:'שכירות מדירה מושכרת',exp:3400,m:{}}],
     cats:[{name:'רכב',subs:[S('דלק',M(850,.2,1)),S('ביטוח רכב',M(380,0)),S('טיפולים ותיקונים',M(250,.9,2))]},{name:'תקשורת',subs:[S('סלולר',M(120,0)),S('אינטרנט',M(95,0))]},
