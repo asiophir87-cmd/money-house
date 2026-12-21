@@ -657,7 +657,7 @@ function mergeFlow(nf,old){if(!old)return nf;const ok=x=>key(x.name);
   for(const c of nf.cats){const oc=old.cats.find(x=>ok(x)===ok(c));if(!oc)continue;for(const s of c.subs){const os=oc.subs.find(x=>ok(x)===ok(s));if(os&&os.lock!=null)s.lock=os.lock;if(os&&os.u)s.u={...os.u}}for(const os of oc.subs)if(os.man&&!c.subs.some(x=>ok(x)===ok(os)))c.subs.push(os)}
   for(const oc of old.cats)if(oc.man&&!nf.cats.some(x=>ok(x)===ok(oc)))nf.cats.push(oc);
   for(const i of nf.income){const oi=old.income.find(x=>ok(x)===ok(i));if(oi&&oi.m)i.m={...oi.m};if(oi&&oi.u)i.u={...oi.u}}
-  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;for(const k of ['chk','pinv','mok','sheetUrl'])if(old[k])nf[k]=old[k];
+  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;for(const k of ['chk','pinv','mok','sheetUrl','utx'])if(old[k])nf[k]=old[k];
   // the sheet no longer has the "מאזן כספים" tab: the incomes stay as they are here, and are kept and edited here from now on
   if(!nf.balTab&&!nf.income.length){nf.income=old.income.map(i=>({...i,man:true}));return nf}
   for(const oi of old.income)if(oi.man&&!nf.income.some(x=>ok(x)===ok(oi)))nf.income.push(oi);
@@ -1191,11 +1191,12 @@ function upResume(){let d;try{d=JSON.parse(localStorage.getItem(UPKEY)||'null')}
 window.__hold=()=>!!(UP&&$('addDlg')||document.getElementById('spDlg'));
 function upRender(){const b=$('upBody');if(!b||!UP)return;upSave();const F=flowData()||{income:[],cats:[]};
   if(UP.view==='rules'){b.innerHTML=rulesView(F);return}if(UP.view==='mail'){b.innerHTML=mailView(F);return}
-  const files=UP.files.map(f=>`<li class="${f.st}">${f.st==='wait'?'⏳':f.st==='ok'?'✅':'⚠️'} <b>${esc(f.name)}</b>${f.msg?`<small>${esc(f.msg)}</small>`:''}</li>`).join('');
+  const dn=UP.dupN||{},files=UP.files.map(f=>`<li class="${f.st}">${f.st==='wait'?'⏳':f.st==='ok'?'✅':'⚠️'} <b>${esc(f.name)}</b>${f.msg?`<small>${esc(f.msg)}</small>`:''}${dn[f.name]?`<small>🔁 ${dn[f.name]} שורות כבר הופיעו בקובץ אחר או בהעלאה קודמת, ולכן לא נספרו פעמיים</small>`:''}</li>`).join('');
   const R=F.rules,nR=R?Object.keys(R.list||{}).length+(R.cond||[]).length:0;
   let h=`<p class="muted">מעלים פירוט חיובי אשראי, דף חשבון בנק, תלוש משכורת, דוח פנסיה, גמל או השתלמות, או חשבונית (חשמל, גז, מים, ארנונה). האפליקציה מסדרת כל שורה במקום המתאים בבית, ואת/ה מאשר/ת לפני שמשהו נשמר.</p>
   <div class="uptools"><label class="tbtn main upick">➕ בחירת קבצים<input type="file" id="upFile" multiple accept=".xlsx,.xls,.csv,.txt,.pdf,image/*" hidden></label><button type="button" class="sbtn" data-up="mail">📧 חשבוניות מהמייל</button><button type="button" class="sbtn" data-up="rules">📋 הכללים שלי${nR?` (${nR})`:''}</button></div>
   <p class="muted" style="font-size:12.5px">📊 אקסל ו-CSV נקראים כאן במכשיר, בחינם. 📄 PDF, תמונות ומיילים נשלחים לקריאה לבינה מלאכותית (Anthropic), והאפליקציה לא שומרת את הקובץ עצמו${UP.quota?` (השתמשת ב-${UP.quota.used} מתוך ${UP.quota.limit} קבצים החודש)`:''}.</p>${files?`<ul class="uplist">${files}</ul>`:''}`;
+  if(!UP.busy&&UP.raw.length&&!UP.groups.length&&!UP.bals.length&&!UP.invs.length&&Object.keys(UP.dupN||{}).length)h+=`<div class="upsum">✓ כל השורות בקבצים האלה כבר נספרו קודם, ולכן אין מה להוסיף. אפשר לסגור.</div><div class="abtn"><button type="button" data-up="cancel">סגירה</button></div>`;
   if(UP.groups.length||UP.bals.length||UP.invs.length){const opts=upOpts(F);const n=sum(UP.groups.map(g=>g.items.length)),ms=[...new Set(UP.groups.flatMap(g=>g.items.map(x=>x.seq)))].sort((a,b)=>a-b);
     const tot=d=>sum(UP.groups.filter(g=>g.dest===d||(d==='in'?g.dest.startsWith('i:'):d==='out'?g.dest.startsWith('e:'):false)).map(gsum));
     if(UP.groups.length)h+=`<div class="upsum">נמצאו <b>${n}</b> שורות${ms.length?` · ${esc(ms.map(labelOf).join(', '))}`:''}<br>💰 הכנסות: <b class="n">${esc(fmt(tot('in')))}</b> · 🧾 הוצאות: <b class="n">${esc(fmt(tot('out')))}</b></div>`;
@@ -1268,8 +1269,15 @@ function upAdd(r,fname){if(!UP)return;UP.raw.push({r,fname});for(const b of r.ba
   if(r.invoice){const v=r.invoice;UP.invs.push({...v,id:++UP.nid,fam:famOf(v.sup)||famOf(fname),day:dayOf(v.date),file:fname,map:'',add:false,hit:null})}
   upRegroup()}
 // all the rows of all the files, grouped by business. Runs again after every change, so rules, bills and choices stay in step
-function upRegroup(){const F=flowData()||{income:[],cats:[]};const G=[];for(const v of UP.invs)v.hit=null;
-  for(const {r,fname} of UP.raw)for(const it0 of r.items){const it={...it0,seq:pickSeq(it0)};if(it.seq==null)continue;
+// the same purchase in two files (the card's Excel and its PDF, or a statement downloaded twice) is counted once; so is one already approved before
+const txKey=it=>{const d=String(it.desc||'').toLowerCase().replace(/[^a-z\u05d0-\u05ea]/g,'').slice(0,3),t=String(it.date||'')+'|'+(+it.amt||0).toFixed(2)+'|'+it.dir+'|'+d;let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)};
+function upDedup(F){const per=UP.raw.map(({r})=>{const c={};for(const it of r.items)if(it.type!=='salgross'){const k=txKey(it);c[k]=(c[k]||0)+1}return c}),mx={},rc={};
+  UP.raw.forEach((x,i)=>{for(const k in per[i]){mx[k]=Math.max(mx[k]||0,per[i][k]);if(UP.re[x.fname])rc[k]=Math.max(rc[k]||0,per[i][k])}});
+  const ap=F.utx||{},left={};for(const k in mx)left[k]=Math.max(0,mx[k]-Math.max(ap[k]||0,rc[k]||0));UP.mx=mx;
+  const drop=new Set();UP.dupN={};for(const {r,fname} of UP.raw){if(UP.re[fname])continue;for(const it of r.items){if(it.type==='salgross')continue;const k=txKey(it);if(left[k]>0)left[k]--;else{drop.add(it);UP.dupN[fname]=(UP.dupN[fname]||0)+1}}}
+  return drop}
+function upRegroup(){const F=flowData()||{income:[],cats:[]};const G=[];for(const v of UP.invs)v.hit=null;const drop=upDedup(F);
+  for(const {r,fname} of UP.raw)for(const it0 of r.items){if(drop.has(it0))continue;const it={...it0,seq:pickSeq(it0)};if(it.seq==null)continue;
     let s=upSuggest(it,F,r.kind);const v=invHit(it);if(v){if(!v.hit)v.hit={desc:it.desc,date:it.date,sd:s.d,how:s.how};const m=invMap(v,F);if(m)s={d:m,how:'inv',split:true,no:v.no}}
     const mk=it.type==='salgross'?'#salgross':mkOf(it.desc),k=s.split?mk+'#'+s.d+'#'+(s.how==='check'?'c':''):mk;let g=G.find(x=>x.k===k);
     if(!g){g={k,mk,label:it.desc,items:[],dest:s.d,how:s.how,note:s.note||'',rk:s.rk||'',slot:s.slot||null,nol:!!s.split,lock:!!s.lock,hint:it.hint||'',src:r.kind,sal:it.type==='salary'};G.push(g)}
@@ -1296,6 +1304,7 @@ function upApply(){if(!UP||UP.busy)return;const F=ensureFlow();F.learn=F.learn||
   // bills that came with no charge wait in the "what is missing" card; a charge that arrives later clears them
   if(F.pinv&&F.pinv.length){const its=UP.raw.flatMap(x=>x.r.items).filter(it=>it.dir==='out');F.pinv=F.pinv.filter(p=>{const pd=dayOf(p.date);return !its.some(it=>famOf(it.desc)===p.fam&&Math.abs(Math.abs(it.amt)-p.amt)<.011&&(pd==null||dayOf(it.date)==null||Math.abs(dayOf(it.date)-pd)<=50))})}
   for(const v of UP.invs){if(v.hit||(v.add&&invMap(v,F)))continue;F.pinv=(F.pinv||[]).filter(p=>!(p.fam===v.fam&&p.no===v.no&&p.amt===v.amt&&p.date===v.date));F.pinv.push({id:Math.random().toString(36).slice(2,9),sup:v.sup||'',no:v.no||'',addr:v.addr||'',amt:v.amt,date:v.date||'',period:v.period||'',fam:v.fam||'',row:invSave(v,F)||''});F.pinv=F.pinv.slice(-60)}
+  if(UP.mx){const u=F.utx=F.utx||{};for(const k in UP.mx)u[k]=Math.max(u[k]||0,UP.mx[k]);const ks=Object.keys(u);if(ks.length>6000)for(const k of ks.slice(0,ks.length-6000))delete u[k]}
   F.upl=(F.upl||[]).concat(UP.hashes.map(h=>({h,at:Date.now()}))).slice(-300);normFlow(F);saveFlow();
   const m=B();if(m&&UP.bals.some(b=>b.dest!=='s')){for(const b of UP.bals){if(b.dest==='s')continue;const [t,a,c]=b.dest.split(':');
       if(t==='h'){const row=m.holdings[+a]&&m.holdings[+a].rows[+c];if(row){row.amt=b.amt;nb++}}
