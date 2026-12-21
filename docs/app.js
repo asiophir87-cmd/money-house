@@ -677,7 +677,7 @@ function computeFlow(){
   for(let i=ms.length-1;i>=0;i--){const pv=ms.slice(Math.max(0,i-12),i).map(tot).sort((a,b)=>a-b);const med=pv.length?pv[pv.length>>1]:0;if(tot(ms[i])>=med*.5){L=ms[i];break}}
   let mode=fmodeGet();if(mode!=='avg'&&!ms.includes(mode))mode='avg';
   const nW=L==null?1:Math.max(1,Math.min(12,L-ms[0]+1)),auto=s=>L==null?0:Math.round(sum(Array.from({length:nW},(_,i)=>+s.m[L-i]||0))/nW);
-  const cats=F.cats.map((c,ci)=>{const subs=c.subs.map((s,si)=>{const a=auto(s),man=s.avg!=null&&s.avg!=='';return {s,ci,si,name:s.name,auto:a,v:mode==='avg'?(man?+s.avg:a):(+s.m[mode]||0),lock:subLock(c,s)}});
+  const cats=F.cats.map((c,ci)=>{const subs=c.subs.map((s,si)=>{const a=auto(s),man=s.avg!=null&&s.avg!=='';return {s,ci,si,name:s.name,auto:a,v:/להתעלם/.test(c.name+' '+s.name)?0:mode==='avg'?(man?+s.avg:a):(+s.m[mode]||0),lock:subLock(c,s)}});
     const t=sum(subs.map(x=>x.v));return {c,ci,name:c.name,subs,t,lockT:sum(subs.filter(x=>x.lock).map(x=>x.v))}});
   const inc=F.income.map((x,i)=>{const has=mode!=='avg'&&x.m[mode]!=null&&x.m[mode]!=='';return {x,i,name:x.name,v:has?+x.m[mode]:(+x.exp||0),est:mode!=='avg'&&!has}});
   const incT=sum(inc.map(x=>x.v)),expT=sum(cats.map(c=>c.t)),depT=sum(cats.map(c=>c.lockT)),spent=expT-depT,left=incT-spent;
@@ -917,7 +917,7 @@ async function spLoad(){if(!SP)return;SP.st='load';spRender();const id=sheetIdOf
   try{const r=await spCall(id+'/values/'+encodeURIComponent("'"+SPTAB+"'!A1:ZZ3000"));if(!SP)return;if(!r.ok){SP.err=await spErr(r);SP.st='err';spRender();return}
     const rows=(await r.json()).values||[],mp=expRowMap(rows);if(!mp){SP.err='בלשונית "פירוט הוצאות" לא נמצאה עמודה בשם "קטגוריה".';SP.st='err';spRender();return}
     const F=flowData();if(F.sheetUrl!==SP.url){F.sheetUrl=SP.url;saveFlow()}SP.cells=[];SP.miss=[];
-    for(const c of F.cats)for(const s of c.subs){if(!s.u)continue;const qs=Object.keys(s.u).filter(q=>s.u[q]!=null&&s.u[q]!=='').map(Number).sort((a,b)=>a-b);if(!qs.length)continue;
+    for(const c of F.cats)for(const s of c.subs){if(!s.u||/להתעלם/.test(c.name+' '+s.name))continue;const qs=Object.keys(s.u).filter(q=>s.u[q]!=null&&s.u[q]!=='').map(Number).sort((a,b)=>a-b);if(!qs.length)continue;
       const hit=mp.L.find(x=>key(x.cat)===key(c.name)&&key(x.sub)===key(s.name));
       for(const q of qs){const v=Math.round(+s.u[q]*100)/100,col=mp.mc[q];
         if(!hit||col==null){SP.miss.push(c.name+' › '+s.name+' · '+labelOf(q)+(hit?' (אין עמודה לחודש)':' (אין שורה כזו)'));continue}
@@ -935,7 +935,7 @@ function spClick(e){const b=e.target.closest('[data-sp]');if(!b||!SP)return;cons
 document.addEventListener('click',e=>{const b=e.target.closest('[data-spush]');if(b)openSheetPush()});
 // "what is missing this month": rows to check, bills that usually come and did not, bills with no charge
 function misRows(F,t){const L=[];if(t==null)return L;const ok=new Set(F.mok||[]);
-  for(const c of F.cats)for(const s of c.subs){const d=enc(c.name,s.name);if(ok.has(t+'|'+d))continue;const has=q=>s.m[q]!=null&&s.m[q]!==''&&+s.m[q]!==0;if(has(t))continue;
+  for(const c of F.cats)for(const s of c.subs){const d=enc(c.name,s.name);if(ok.has(t+'|'+d)||/להתעלם/.test(d))continue;const has=q=>s.m[q]!=null&&s.m[q]!==''&&+s.m[q]!==0;if(has(t))continue;
     const p6=Array.from({length:6},(_,i)=>t-6+i).filter(has);if(p6.length<3)continue;
     const p12=Array.from({length:12},(_,i)=>t-12+i).filter(has),gs=p12.slice(1).map((q,i)=>q-p12[i]).sort((a,b)=>a-b),gap=gs.length?Math.max(1,gs[gs.length>>1]):1,last=p12[p12.length-1];
     if(t-last<gap)continue;L.push({d,name:c.name+' › '+s.name,exp:Math.round(sum(p6.map(q=>+s.m[q]))/p6.length),gap})}
@@ -1138,7 +1138,8 @@ function rowDest(F,t,desc){const t2=rStrip(t);
   return enc((fcFind(F,/שונות|כללי/)||{}).name||'שונות',t2)}
 function rulesMissing(F){const R=F.rules;if(!R)return [];const T=new Set();for(const c of R.cond||[]){for(const a of c.amts)T.add(a.t);c.lt&&T.add(c.lt.t);c.ge&&T.add(c.ge.t);c.other&&T.add(c.other.t||c.other)}for(const k in R.list||{})R.list[k].t&&T.add(R.list[k].t);
   return [...T].filter(t=>!/^(להתעלם|לבירור)/.test(t)&&!upExists(F,rowDest(F,t,''))).map(rStrip)}
-function upSuggest(it,F,kind){const rh=it.type==='salgross'?null:ruleHit(F,it);
+function upSuggest(it,F,kind){const r=upSuggest0(it,F,kind);return r.d&&r.d!=='s'&&/להתעלם/.test(r.d)?{...r,d:'s',how:'ignore'}:r}
+function upSuggest0(it,F,kind){const rh=it.type==='salgross'?null:ruleHit(F,it);
   if(rh){if(rh.d)return {d:rh.d,how:'rules',rk:rh.rk,slot:rh.slot,split:true};const t=rh.t;
     if(/^להתעלם/.test(t))return {d:'s',how:'ignore',rk:rh.rk,slot:rh.slot,split:true};
     if(/^לבירור/.test(t)){const b=upBase(it,F,kind);return {...b,how:'check',note:t,rk:rh.rk,slot:rh.slot,split:true}}
