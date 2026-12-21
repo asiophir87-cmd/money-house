@@ -178,8 +178,8 @@ function buildObjects(){
       drawers:rs.map(x=>({ref:x.row,label:x.row.loc,amt:x.total,delta:x.delta}))})}
     [...zd,...free,...boxes.filter(x=>x.grp===g)].forEach((it,i)=>{const dr=it.kind==='lbox'||it.kind==='lzone',geo=liqGeo(li++,dr);
      o.push({...it,room:'liquid',...geo,type:dr?'dresser':'cabinet',color:mix(ZC[g],i%2?.12:0),short:it.short||shortName(it.title)})})}}
-  o.push({id:'no',room:'split',kind:'notours',title:'כספים לא שלנו',short:'כספים לא שלנו',total:c.notOursT,delta:p&&dlt(c.notOursT,p.notOursT),color:'#d9708e',u:30,v:2025,wu:190,wv:110,h:175,f:'v',type:'dresser'});
-  o.push({id:'ours',room:'split',kind:'ours',title:'כספים שלנו',short:'כספים שלנו',total:c.oursT,delta:p&&dlt(c.oursT,p.oursT),color:'#f0cd4a',u:780,v:2025,wu:190,wv:110,h:175,f:'v',type:'dresser'});
+  if(!bareHouse()||(b.buckets||[]).length)o.push({id:'no',room:'split',kind:'notours',title:'כספים לא שלנו',short:'כספים לא שלנו',total:c.notOursT,delta:p&&dlt(c.notOursT,p.notOursT),color:'#d9708e',u:30,v:2025,wu:190,wv:110,h:175,f:'v',type:'dresser'});
+  if(!bareHouse()||(b.buckets||[]).length)o.push({id:'ours',room:'split',kind:'ours',title:'כספים שלנו',short:'כספים שלנו',total:c.oursT,delta:p&&dlt(c.oursT,p.oursT),color:'#f0cd4a',u:780,v:2025,wu:190,wv:110,h:175,f:'v',type:'dresser'});
   const lcol=[['קופת גמל','#d9708e'],['חיסכון','#e8873a'],['קופות גמל','#5fae6b'],['קופות השתלמות','#9b6b45'],['קופות פנסיה','#8a3f2c']];
   const lockObj=(cat,id,color)=>{const pc=findCat(D.prev,cat.cat);const t=catSum(cat);return {id,kind:'drawers',title:cat.cat,total:t,delta:pc?dlt(t,catSum(pc)):null,color:color||(lcol.find(([k])=>cat.cat.startsWith(k))||[0,'#8b6cc6'])[1],cat,pc}};
   const pens=x=>x.cat.startsWith('קופות פנסיה')||x.cat.includes('פנסיה')?1:0;
@@ -583,7 +583,7 @@ function build3D(){
   wall3(R,'v',2200,0,1000,110,[KGATE],'#f6d6e0',-20,false);
   wall3(R,'u',2000,0,1000,INT,[[420,580]],'#efe5d6',20,false);
   // wall decor that hides with its wall
-  {const f=bx(R,40,1000,250,100,4,100,'#b98d5f');const p=bx(R,48,1004,258,84,2,84,'#e7c9a9');wPic[0].attach.push(f,p)}
+  if(!bareHouse()){const f=bx(R,40,1000,250,100,4,100,'#b98d5f');const p=bx(R,48,1004,258,84,2,84,'#e7c9a9');wPic[0].attach.push(f,p)}
   {const w=wWin[0];const a=bx(R,1000,90,190,4,210,160,'#b98d5f'),b=bx(R,1004,100,200,2,190,140,'#cfe8f3');w.attach.push(a,b)}
   // liquid room + split corner
   rugG(R,'liquid',[270,1270,730,1730],'#fff6dc','#c9a27a',[[['היכן נמצאים',.75],['הכספים הנזילים שלי',.75],[fmt(c.liqTotal),1.3]],'#6b4426'],[305,1315,390,370]);decoG(R,'p-liq',960,1960,g=>plant3(g,960,1960,.8));
@@ -619,7 +619,7 @@ function build3D(){
   if(LAY){LAYHL=null;layHilite()}
   // signs and plates
   {const L=c.liqTotal,S=c.notOursT+c.oursT,ok=Math.abs(L-S)<1;
-   label(`${ok?'✓ יש הלימה בין החדרים':'✗ אין הלימה בין החדרים'}<small>נזילים <span class="n">${esc(fmt(L))}</span> · ייעוד <span class="n">${esc(fmt(S))}</span>${ok?'':` · פער <span class="n">${esc(fmt(Math.abs(L-S)))}</span>`}</small>`,'sign match '+(ok?'good':'bad'),470,2000,160)}
+   if(!(bareHouse()&&!L&&!S))label(`${ok?'✓ יש הלימה בין החדרים':'✗ אין הלימה בין החדרים'}<small>נזילים <span class="n">${esc(fmt(L))}</span> · ייעוד <span class="n">${esc(fmt(S))}</span>${ok?'':` · פער <span class="n">${esc(fmt(Math.abs(L-S)))}</span>`}</small>`,'sign match '+(ok?'good':'bad'),470,2000,160)}
 
   for(const o of OBJ)if(o.kind!=='tv'&&!o.roof)label(plateHTML(o),o.kind==='safe'?'plate safe':'plate',o.u+o.wu/2,o.v+o.wv/2,16+o.h+26,o.id);
   buildFlow3D(R);
