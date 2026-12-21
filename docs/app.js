@@ -1199,7 +1199,7 @@ function upRender(){const b=$('upBody');if(!b||!UP)return;upSave();const F=flowD
   const dn=UP.dupN||{},files=UP.files.map(f=>`<li class="${f.st}">${f.st==='wait'?'⏳':f.st==='ok'?'✅':'⚠️'} <b>${esc(f.name)}</b>${f.msg?`<small>${esc(f.msg)}</small>`:''}${dn[f.name]?`<small>🔁 ${dn[f.name]} שורות כבר הופיעו בקובץ אחר או בהעלאה קודמת, ולכן לא נספרו פעמיים</small>`:''}</li>`).join('');
   const R=F.rules,nR=R?Object.keys(R.list||{}).length+(R.cond||[]).length:0;
   let h=`<p class="muted">מעלים פירוט חיובי אשראי, דף חשבון בנק, תלוש משכורת, דוח פנסיה, גמל או השתלמות, או חשבונית (חשמל, גז, מים, ארנונה). האפליקציה מסדרת כל שורה במקום המתאים בבית, ואת/ה מאשר/ת לפני שמשהו נשמר.</p>
-  <div class="uptools"><label class="tbtn main upick">➕ בחירת קבצים<input type="file" id="upFile" multiple accept=".xlsx,.xls,.csv,.txt,.pdf,image/*" hidden></label><button type="button" class="sbtn" data-up="mail">📧 חשבוניות מהמייל</button><button type="button" class="sbtn" data-up="rules">📋 הכללים שלי${nR?` (${nR})`:''}</button></div>
+  <div class="uptools"><label class="tbtn main upick">➕ בחירת קבצים<input type="file" id="upFile" multiple accept=".xlsx,.xls,.csv,.txt,.pdf,image/*" hidden></label><button type="button" class="sbtn" data-up="mail">📧 קריאת חשבונות מהמייל</button><button type="button" class="sbtn" data-up="rules">📋 הכללים שלי${nR?` (${nR})`:''}</button></div>
   <p class="muted" style="font-size:12.5px">📊 אקסל ו-CSV נקראים כאן במכשיר, בחינם. 📄 PDF, תמונות ומיילים נשלחים לקריאה לבינה מלאכותית (Anthropic), והאפליקציה לא שומרת את הקובץ עצמו${UP.quota?` (השתמשת ב-${UP.quota.used} מתוך ${UP.quota.limit} קבצים החודש)`:''}.</p>${files?`<ul class="uplist">${files}</ul>`:''}`;
   if(!UP.busy&&UP.raw.length&&!UP.groups.length&&!UP.bals.length&&!UP.invs.length&&Object.keys(UP.dupN||{}).length)h+=`<div class="upsum">✓ כל השורות בקבצים האלה כבר נספרו קודם, ולכן אין מה להוסיף. אפשר לסגור.</div><div class="abtn"><button type="button" data-up="cancel">סגירה</button></div>`;
   if(UP.groups.length||UP.bals.length||UP.invs.length){const opts=upOpts(F);const n=sum(UP.groups.map(g=>g.items.length)),ms=[...new Set(UP.groups.flatMap(g=>g.items.map(x=>x.seq)))].sort((a,b)=>a-b);
@@ -1310,7 +1310,7 @@ function upApply(){if(!UP||UP.busy)return;const F=ensureFlow();F.learn=F.learn||
   if(F.pinv&&F.pinv.length){const its=UP.raw.flatMap(x=>x.r.items).filter(it=>it.dir==='out');F.pinv=F.pinv.filter(p=>{const pd=dayOf(p.date);return !its.some(it=>famOf(it.desc)===p.fam&&Math.abs(Math.abs(it.amt)-p.amt)<.011&&(pd==null||dayOf(it.date)==null||Math.abs(dayOf(it.date)-pd)<=50))})}
   for(const v of UP.invs){if(v.hit||(v.add&&invMap(v,F)))continue;F.pinv=(F.pinv||[]).filter(p=>!(p.fam===v.fam&&p.no===v.no&&p.amt===v.amt&&p.date===v.date));F.pinv.push({id:Math.random().toString(36).slice(2,9),sup:v.sup||'',no:v.no||'',addr:v.addr||'',amt:v.amt,date:v.date||'',period:v.period||'',fam:v.fam||'',row:invSave(v,F)||''});F.pinv=F.pinv.slice(-60)}
   if(UP.mx){const u=F.utx=F.utx||{};for(const k in UP.mx)u[k]=Math.max(u[k]||0,UP.mx[k]);const ks=Object.keys(u);if(ks.length>6000)for(const k of ks.slice(0,ks.length-6000))delete u[k]}
-  if(UP.invs.length){const now=Date.now()/864e5;F.invk=(F.invk||[]).filter(o=>!UP.invs.some(v=>v.fam===o.fam&&v.amt===o.amt&&v.day===o.day)).concat(UP.invs.map(v=>({fam:v.fam||'',amt:v.amt,day:v.day??null,date:v.date||'',addr:v.addr||'',no:v.no||'',sup:v.sup||'',row:invMap(v,F)||''}))).filter(o=>o.day==null||now-o.day<240).slice(-80)}
+  if(UP.invs.length){const now=Date.now()/864e5;F.invk=(F.invk||[]).filter(o=>!UP.invs.some(v=>v.fam===o.fam&&v.amt===o.amt&&v.day===o.day)).concat(UP.invs.map(v=>({fam:v.fam||'',amt:v.amt,day:v.day??null,date:v.date||'',addr:v.addr||'',no:v.no||'',sup:v.sup||'',gm:v.gm||'',row:invMap(v,F)||''}))).filter(o=>o.day==null||now-o.day<240).slice(-80)}
   F.upl=(F.upl||[]).concat(UP.hashes.map(h=>({h,at:Date.now()}))).slice(-300);normFlow(F);saveFlow();
   const m=B();if(m&&UP.bals.some(b=>b.dest!=='s')){for(const b of UP.bals){if(b.dest==='s')continue;const [t,a,c]=b.dest.split(':');
       if(t==='h'){const row=m.holdings[+a]&&m.holdings[+a].rows[+c];if(row){row.amt=b.amt;nb++}}
@@ -1351,11 +1351,20 @@ async function mailSearch(){if(!UP)return;UP.view='mail';if(!canMail()){UP.mail=
     for(let i=0;i<ids.length;i+=8)L.push(...await Promise.all(ids.slice(i,i+8).map(id=>gmailT(`messages/${id}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date`).catch(()=>null))));
     const hd=(m,n)=>((m.payload&&m.payload.headers)||[]).find(x=>x.name.toLowerCase()===n.toLowerCase())?.value||'';
     UP.mail={st:'list',list:L.filter(Boolean).map(m=>{const subj=hd(m,'Subject')||'(בלי נושא)',from=hd(m,'From').replace(/<[^>]*>/,'').replace(/"/g,'').trim(),done=(F.upl||[]).some(x=>x.h==='gm:'+m.id)||UP.hashes.includes('gm:'+m.id);
-      const dt=new Date(+m.internalDate||Date.parse(hd(m,'Date')));return {id:m.id,subj,from,date:isNaN(dt)?'':dt.toLocaleDateString('he-IL'),snip:String(m.snippet||'').slice(0,110),done,sel:!done&&!!(famOf(subj+' '+from)||/חשבונית|invoice|חשבון תקופתי/i.test(subj))}})}}
+      const dt=new Date(+m.internalDate||Date.parse(hd(m,'Date')));return {id:m.id,subj,from,date:isNaN(dt)?'':dt.toLocaleDateString('he-IL'),snip:String(m.snippet||'').slice(0,110),done,sel:false}})};
+    mailPick(F)}
   catch(e){UP.mail={st:'err',err:mailErr(e),list:[]}}
+  if(UP.mail.st==='list'&&UP.mail.list.some(m=>m.sel)){UP.mail.auto=true;return mailRead()}
   upRender()}
+// which mails to read: bills of the same kind as the charges in the uploaded files (water, gas, electricity, city tax), or from a business that appears in them.
+// Ads are skipped, and so is a mail whose bill is already kept
+function mailPick(F){const its=UP.raw.flatMap(x=>x.r.items).filter(it=>it.dir==='out'),fams=new Set(its.map(it=>famOf(it.desc)).filter(Boolean)),
+    names=new Set(its.map(it=>mkOf(it.desc).split(' ')[0]).filter(w=>w&&w.length>=3)),kept=new Set((F.invk||[]).map(o=>o.gm).filter(Boolean));
+  for(const m of UP.mail.list){const t=m.subj+' '+m.from+' '+m.snip,f=famOf(m.subj+' '+m.from)||famOf(t);
+    if(UP.hashes.includes('gm:'+m.id)||kept.has(m.id)||/מבצע|הנחה|פרסומת|הטבה|newsletter|unsubscribe|הגרלה/i.test(m.subj)){m.sel=false;continue}
+    const byKind=f&&(!its.length||fams.has(f)),byName=/חשבונית|קבלה|invoice|receipt|חשבון/i.test(t)&&[...names].some(w=>t.includes(w));m.sel=!!(byKind||byName)}}
 function mailView(F){const M=UP.mail||{st:'load',list:[]};const pid=(window.FIREBASE_CONFIG||{}).projectId||'';
-  let h=`<h4 class="uph">📧 חשבוניות מהמייל</h4><p class="muted">האפליקציה מחפשת ב-Gmail שלך חשבונות חשמל, גז, מים וארנונה מהחודשים של הקבצים שהועלו (או משלושת החודשים האחרונים). מסמנים אילו מיילים לקרוא, והבינה המלאכותית קוראת את החשבונית שבכל אחד. רק המיילים שמסומנים נשלחים לקריאה.</p>`;
+  let h=`<h4 class="uph">📧 חשבוניות מהמייל</h4><p class="muted">האפליקציה מחפשת ב-Gmail שלך חשבונות מהחודשים של הקבצים שהועלו, ומצליבה אותם עם החיובים: חשבונות מאותו סוג (חשמל, גז, מים, ארנונה) או מבית עסק שמופיע בקבצים נקראים לבד. ${UP.mail&&UP.mail.st==='list'?'לא נמצאו מיילים חדשים שקשורים לחיובים. אפשר לסמן כאן מייל ולקרוא אותו בכל זאת.':''}</p>`;
   const E={nouser:'חיפוש במייל עובד רק כשמחוברים עם חשבון Google.',noai:'קריאת מיילים עוד לא הופעלה על ידי מנהל האפליקציה.',oldai:'מנהל האפליקציה צריך לעדכן את קוד השרת של הבינה המלאכותית (בתפריט החשבון: הגדרת בינה מלאכותית).',
     off:'הגישה ל-Gmail עוד לא הופעלה בפרויקט של האפליקציה. מנהל האפליקציה צריך להפעיל אותה פעם אחת:',cancel:'החיבור ל-Gmail בוטל. אפשר לנסות שוב.',popup:'הדפדפן חסם את חלון ההתחברות. צריך לאפשר חלונות קופצים ולנסות שוב.',fail:'החיפוש במייל נכשל. נסו שוב בעוד רגע.'};
   if(M.st==='load')h+=`<p>⏳ מחפש במייל…</p>`;
@@ -1375,7 +1384,7 @@ async function mailRead(){if(!UP||!UP.mail)return;const sel=UP.mail.list.filter(
         req={name:m.subj,mime:'text/plain',data:('נושא: '+m.subj+'\nמאת: '+m.from+'\nתאריך: '+m.date+'\n\n'+t).slice(0,30000)}}
       const r=await aiSend(req);m.done=true;
       if(!r.items.length&&!r.balances.length&&!r.invoice)throw new Error('לא נמצאה במייל חשבונית או סכומים.');
-      UP.hashes.push('gm:'+m.id);upAdd(r,f.name);f.st='ok';f.msg=upSay(r)}
+      UP.hashes.push('gm:'+m.id);upAdd(r,f.name);if(r.invoice&&UP.invs.length)UP.invs[UP.invs.length-1].gm=m.id;f.st='ok';f.msg=upSay(r)}
     catch(err){f.st='err';f.msg=err&&err.status?'לא הצלחנו לקרוא את המייל מ-Gmail.':err&&err.message||'שגיאה בקריאת המייל'}
     UP.busy--;upRender()}}
 // admin: the AI server is a small Google Apps Script web app that holds the key. The app keeps only its address (appinfo/ai)
