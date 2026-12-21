@@ -648,9 +648,10 @@ function parseBalTab(rows){const inc=[],exp=[];if(!rows)return {inc,exp};const h
   return {inc,exp}}
 function flowFromSheet(expRows,balRows){const cats=parseExpTab(expRows),{inc,exp}=parseBalTab(balRows);if(!cats.length&&!inc.length)return null;
   const ck=s=>key(s).replace(/^הוצאות/,'');
-  for(const e of exp){const k=ck(e.name);if(cats.some(c=>{const x=ck(c.name);return x&&k&&(x.includes(k)||k.includes(x))}))continue;cats.push({name:e.name,subs:[{name:e.name,avg:e.avg,m:{}}]})}
+  // the expense lines of "מאזן כספים" are not taken: the expenses come only from "פירוט הוצאות"
+  void exp;void ck;
   return {type:'flow',v:1,income:inc,cats,balTab:!!(balRows&&balRows.length)}}
-function normFlow(F){if(!F)return null;F.income=Array.isArray(F.income)?F.income:[];F.cats=Array.isArray(F.cats)?F.cats:[];const U=r=>{if(r.u&&typeof r.u==='object')for(const k in r.u)if(r.u[k]!=null&&r.u[k]!=='')r.m[k]=r.u[k]};for(const i of F.income){if(!i.m||typeof i.m!=='object')i.m={};U(i)}for(const c of F.cats){c.subs=Array.isArray(c.subs)?c.subs:[];for(const s of c.subs){if(!s.m||typeof s.m!=='object')s.m={};U(s)}}return F}
+function normFlow(F){if(!F)return null;F.income=Array.isArray(F.income)?F.income:[];F.cats=Array.isArray(F.cats)?F.cats:[];const U=r=>{if(r.u&&typeof r.u==='object')for(const k in r.u)if(r.u[k]!=null&&r.u[k]!=='')r.m[k]=r.u[k]};for(const i of F.income){if(!i.m||typeof i.m!=='object')i.m={};U(i)}F.cats=F.cats.filter(c=>!(!c.man&&Array.isArray(c.subs)&&c.subs.length===1&&key(c.subs[0].name)===key(c.name)&&c.subs[0].avg!=null&&!Object.keys(c.subs[0].m||{}).length&&!Object.keys(c.subs[0].u||{}).length));for(const c of F.cats){c.subs=Array.isArray(c.subs)?c.subs:[];for(const s of c.subs){if(!s.m||typeof s.m!=='object')s.m={};U(s)}}return F}
 // a new copy from the sheet keeps what was set here: the 🔒 marks, actual incomes, and rows that were added by hand
 function mergeFlow(nf,old){if(!old)return nf;const ok=x=>key(x.name);
   for(const c of nf.cats){const oc=old.cats.find(x=>ok(x)===ok(c));if(!oc)continue;for(const s of c.subs){const os=oc.subs.find(x=>ok(x)===ok(s));if(os&&os.lock!=null)s.lock=os.lock;if(os&&os.u)s.u={...os.u}}for(const os of oc.subs)if(os.man&&!c.subs.some(x=>ok(x)===ok(os)))c.subs.push(os)}
@@ -794,7 +795,7 @@ function buildFlow3D(R){
       fobj(id,'finc',x.name,x.v,col,{i,fref:fref(x.x,'exp')});label(`<b>💰 ${esc(x.name)}</b><strong>${esc(fmt(x.v))}</strong>${x.est?'<i>צפי (אין סכום בפועל)</i>':''}`,'plate fx fin',pu,pv,T.top+30,id)});
     if(n){for(const d of A.drops){const m=new THREE.Mesh(new THREE.CylinderGeometry((12*d.s+5)*K,(12*d.s+5)*K,4*K,18),mat('#f6d55c',{emissive:'#5a4200'}));m.visible=false;m.castShadow=true;R.add(m);d.m=m}FANIM=A}
     // the expenses stand on both sides of the track; the coins leave the track to them, and what is left goes on to the box before the house
-    const cs=V.cats.filter(c=>c.t||c.c.man),cm=Math.max(1,...cs.map(c=>c.t)),N=cs.length,per=Math.max(1,Math.ceil(N/2)),sp=1450/per,dests=[];
+    const cs=V.cats.filter(c=>!/להתעלם/.test(c.name)&&(c.t>0||(c.c.man&&c.c.subs.every(x=>!Object.keys(x.m||{}).length)))),cm=Math.max(1,...cs.map(c=>c.t)),N=cs.length,per=Math.max(1,Math.ceil(N/2)),sp=1450/per,dests=[];
     cs.forEach((c,i)=>{const row=i%2,k=Math.floor(i/2),cu=1160+(k+.5)*sp+(row?sp*.25:0),cv=row?-1040:-1610,col=COLS[i%COLS.length],[kind,emo]=ficon(c.name);
       const s=Math.min(1.05,(Math.min(sp*(N>2?1.3:1),560)-40)/270,.5+.55*Math.sqrt(Math.max(0,c.t)/cm));const id='fc:'+c.ci;
       let top=0;const [pu,pv]=fplace(R,'fc2:'+key(c.name),cu,cv,id,g=>{cyl(g,0,0,0,125*s,5,col,{cast:false});cyl(g,0,0,0,110*s,8,'#fff8ec',{cast:false});
@@ -981,10 +982,10 @@ function starterFlow(){const C=(name,subs)=>({name,man:true,subs:subs.map(n=>({n
   return {type:'flow',v:1,income:[{name:'משכורת',exp:0,m:{},man:true}],cats:[C('רכב',['דלק','ביטוח רכב','טיפולים']),C('תקשורת',['סלולר','אינטרנט']),C('הוצאות קבועות',['שכר דירה / משכנתא','ארנונה','חשמל','מים']),C('קניות',['סופר','ביגוד']),C('בריאות',['ביטוחי בריאות']),C('פנאי וחופשות',['אוכל בחוץ','חופשות']),C('חיסכון',['הפקדה לקופת גמל'])]}}
 async function importFlow(url,msgEl){const say=(t,ok)=>{msgEl.textContent=t;msgEl.style.background=ok?'#e2f6e7':''};
   const m=String(url||'').match(/\/d\/([a-zA-Z0-9_-]{20,})/);if(!m){say('הדביקו את הקישור המלא לגיליון.');return}say('מתחבר לגיליון…');
-  const rg=["'פירוט הוצאות'!A1:GZ600","'מאזן כספים'!A1:Z200"].map(x=>'ranges='+encodeURIComponent(x)).join('&');
+  const rg=["'פירוט הוצאות'!A1:GZ600"].map(x=>'ranges='+encodeURIComponent(x)).join('&');
   const go=async force=>{const t=await sheetToken(force);return fetch(`https://sheets.googleapis.com/v4/spreadsheets/${m[1]}/values:batchGet?${rg}`,{headers:{Authorization:'Bearer '+t}})};
   let r;try{r=await go(false);if(r.status===401)r=await go(true)}catch(e){say('לא הצלחנו לקבל אישור מ-Google ('+(e&&e.code||'שגיאה')+').');return}
-  if(!r.ok){let msg='';try{msg=(await r.json()).error.message||''}catch(_){}say(r.status===400?'לא מצאנו בגיליון את הלשוניות "פירוט הוצאות" ו"מאזן כספים".':r.status===403&&/has not been used|disabled/i.test(msg)?'צריך להפעיל בפרויקט את הרשות לקריאת גיליונות (Google Sheets API).':'שגיאה בקריאת הגיליון ('+r.status+').');return}
+  if(!r.ok){let msg='';try{msg=(await r.json()).error.message||''}catch(_){}say(r.status===400?'לא מצאנו בגיליון את הלשונית "פירוט הוצאות".':r.status===403&&/has not been used|disabled/i.test(msg)?'צריך להפעיל בפרויקט את הרשות לקריאת גיליונות (Google Sheets API).':'שגיאה בקריאת הגיליון ('+r.status+').');return}
   const j=await r.json(),vr=j.valueRanges||[];const nf=applyFlowRows((vr[0]||{}).values||[],(vr[1]||{}).values||[],Date.now());
   if(!nf){say('לא מצאנו בלשוניות את המבנה המוכר (עמודה "קטגוריה" וחודשים בשורה הראשונה).');return}
   localStorage.setItem('money-house:sheet',url.trim());rebuildAll();renderEditor();say(`יובאו ${nf.income.length} מקורות הכנסה ו-${nf.cats.length} קטגוריות הוצאה.`,true)}
