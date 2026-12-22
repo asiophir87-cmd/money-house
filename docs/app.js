@@ -209,7 +209,7 @@ function buildObjects(){
     ob.h=ob.type==='dresser'?Math.max(100,need):Math.max(ob.h,need);
     if(ob.type==='dresser'||ob.room==='kids')ob.roof=true;
     if(cols===2){const al=ob.f==='v'?'wu':'wv';const w=Math.max(ob[al],240),dx=(w-ob[al])/2;if(ob.f==='v')ob.u-=dx;else ob.v-=dx;ob[al]=w}}
-  for(const ob of o){const L=layOf('obj',layKey(ob));if(!L)continue;if(L.f&&L.f!==ob.f){const t=ob.wu;ob.wu=ob.wv;ob.wv=t;ob.f=L.f}ob.u=L.u;ob.v=L.v;ob.rot=L.r||0}
+  for(const ob of o){const L=layOf('obj',layKey(ob));if(!L)continue;if(L.f&&L.f!==ob.f){const t=ob.wu;ob.wu=ob.wv;ob.wv=t;ob.f=L.f}ob.u=L.u;ob.v=L.v;ob.rot=L.r||0;ob.sc=L.s||1}
   o.push({id:'tv',room:'trend',kind:'tv',title:'מגמת ההון',short:'מגמת ההון',total:L?L.total:c.total,delta:L?L.delta:null,color:'#7fb4e6'});
   OBJ=o;
 }
@@ -272,7 +272,7 @@ const bareHouse=()=>{try{return !!(PREFS&&PREFS.bare)}catch(_){return false}};
 const newBare=()=>{try{return !!(FB&&MODE==='live'&&user&&!isAdminDev(user.uid))}catch(_){return false}};
 const DECOR=/^(arch|bed|bench|bush|cab|car|chair|desk|lamp|p-|sand|sofa|table|tv)/;
 function decoG(par,id,cu,cv,fn){if(DECOR.test(id)&&bareHouse())return new THREE.Group();const L=layOf('deco',id)||{},u=L.u??cu,v=L.v??cv;
-  const g=new THREE.Group();g.position.set(u*K,0,v*K);g.rotation.y=L.r||0;g.userData.lay={t:'deco',id,u,v};par.add(g);
+  const g=new THREE.Group();g.position.set(u*K,0,v*K);g.rotation.y=L.r||0;if(L.s)g.scale.setScalar(L.s);g.userData.lay={t:'deco',id,u,v};par.add(g);
   const inner=new THREE.Group();inner.position.set(-cu*K,0,-cv*K);g.add(inner);fn(inner);return g}
 const decoAt=(id,cu,cv)=>{const L=layOf('deco',id)||{};return [L.u??cu,L.v??cv]};
 const layOf=(t,id)=>{const m=PREFS.layout&&PREFS.layout[t];return m&&m[id]};
@@ -611,9 +611,9 @@ function build3D(){
    for(const [u,v] of [[2350,2372],[2550,2372],[2350,2538],[2550,2538]]){const w=cyl(g,u,v,0,30,16,'#2a2a2e',{seg:20});w.rotation.x=Math.PI/2;w.position.y=.3}});
   // furniture
   for(const o of OBJ)if(o.kind!=='tv'){const cu=o.u+o.wu/2,cv=o.v+o.wv/2,n0=MOVERS.length;
-    const g=new THREE.Group();g.position.set(cu*K,0,cv*K);g.rotation.y=o.rot||0;g.userData.lay={t:'obj',id:o.id};R.add(g);
+    const g=new THREE.Group();g.position.set(cu*K,0,cv*K);g.rotation.y=o.rot||0;if(o.sc&&o.sc!==1)g.scale.setScalar(o.sc);g.userData.lay={t:'obj',id:o.id};R.add(g);
     const inner=new THREE.Group();inner.position.set(-cu*K,0,-cv*K);g.add(inner);dresser3(inner,o);
-    if(o.rot){g.updateMatrixWorld(true);for(const M of MOVERS.slice(n0))M.anchor.applyMatrix4(inner.matrixWorld)}}
+    if(o.rot||(o.sc&&o.sc!==1)){g.updateMatrixWorld(true);for(const M of MOVERS.slice(n0))M.anchor.applyMatrix4(inner.matrixWorld)}}
   if(OPEN){const k=OPEN.id+':'+OPEN.i;if(MOVERS.some(m=>m.key===k))setOpen(OPEN.id,OPEN.i,true);else OPEN=null}
   ghosts3(R);
   if(LAY){LAYHL=null;layHilite()}
@@ -621,7 +621,7 @@ function build3D(){
   {const L=c.liqTotal,S=c.notOursT+c.oursT,ok=Math.abs(L-S)<1;
    if(!(bareHouse()&&!L&&!S))label(`${ok?'✓ יש הלימה בין החדרים':'✗ אין הלימה בין החדרים'}<small>נזילים <span class="n">${esc(fmt(L))}</span> · ייעוד <span class="n">${esc(fmt(S))}</span>${ok?'':` · פער <span class="n">${esc(fmt(Math.abs(L-S)))}</span>`}</small>`,'sign match '+(ok?'good':'bad'),470,2000,160)}
 
-  for(const o of OBJ)if(o.kind!=='tv'&&!o.roof)label(plateHTML(o),o.kind==='safe'?'plate safe':'plate',o.u+o.wu/2,o.v+o.wv/2,16+o.h+26,o.id);
+  for(const o of OBJ)if(o.kind!=='tv'&&!o.roof)label(plateHTML(o),o.kind==='safe'?'plate safe':'plate',o.u+o.wu/2,o.v+o.wv/2,16+o.h*(o.sc||1)+26,o.id);
   buildFlow3D(R);
   dirty=true;
 }
@@ -693,6 +693,9 @@ function computeFlow(){
   return {F,ms,L,mode,cats,inc,incT,expT,depT,spent,left,act,label:mode==='avg'?'ממוצע חודשי':labelOf(mode)}}
 const sgn=n=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));
 const FICON=[[/גמל|השתלמות|פנסי|השקע|חיסכון|חסכון/,'piggy','🐷'],[/מעשר|תרומ|צדק/,'charity','💝'],[/תשלומים על|דירה|נכס|משכנת/,'house','🏠'],[/רכב|דלק|מוסך|תחבור/,'car','🚗'],[/תקשורת|סלול|אינטרנט|טלפון/,'phone','📱'],[/קבוע|ארנונה|חשמל|מים|גז/,'bulb','💡'],[/קניות|סופר|מזון|מכולת/,'cart','🛒'],[/בריאות|רפוא|ביטוח/,'aid','🩺'],[/הוואי|פנאי|חופש|בילוי|מסעד/,'beach','🏖️'],[/עוסק|עסק|מס|רואה חשבון/,'case','💼'],[/ילד|גן|חינוך|חוג/,'toys','🧸']];
+const FMODELS=[['cart','🛒','עגלת קניות'],['house','🏠','בית'],['bulb','💡','נורה'],['phone','📱','טלפון'],['car','🚗','מכונית'],['aid','🩺','עזרה ראשונה'],['toys','🧸','צעצועים'],['beach','🏖️','שמשייה'],['charity','💝','קופת צדקה'],['piggy','🐷','קופת חיסכון'],['case','💼','תיק עבודה'],['gov','🏛️','מבנה ממשלתי'],['shield','🛡️','מטרייה'],['gift','🎁','מתנה']];
+const ficonOf=n=>{const k=PREFS&&PREFS.ficon&&PREFS.ficon[key(n)],m=k&&FMODELS.find(x=>x[0]===k);return m?[m[0],m[1]]:ficon(n)};
+const fcatOf=id=>{const F=flowData();return F&&F.cats.find(c=>'fc2:'+key(c.name)===id)||null};
 const ficon=n=>{for(const [rx,m,e] of FICON)if(rx.test(n))return [m,e];return ['gift','🎁']};
 function giftBox(g,w,h,col,rc){bx(g,-w/2,-w/2,0,w,w,h-18,col,{edges:true});bx(g,-w/2-6,-w/2-6,h-22,w+12,w+12,22,mix(col,.12),{edges:true});
   bx(g,-w/2-7,-w*.07,0,w+14,w*.14,h+2,rc);bx(g,-w*.07,-w/2-7,0,w*.14,w+14,h+2,rc);ball(g,-w*.13,0,h+w*.07,w*.11,rc);ball(g,w*.13,0,h+w*.07,w*.11,rc)}
@@ -812,13 +815,13 @@ function buildFlow3D(R){
     if(n){for(const d of A.drops){const m=new THREE.Mesh(new THREE.CylinderGeometry((12*d.s+5)*K,(12*d.s+5)*K,4*K,18),mat('#f6d55c',{emissive:'#5a4200'}));m.visible=false;m.castShadow=true;R.add(m);d.m=m}FANIM=A}
     // the expenses stand on both sides of the track; the coins leave the track to them, and what is left goes on to the box before the house
     const cs=bare&&!hasAmt?[]:V.cats.filter(c=>c.c.wz!=='lock'&&!/להתעלם/.test(c.name)&&(c.t>0||(c.c.man&&c.c.subs.every(x=>!Object.keys(x.m||{}).length)))),cm=Math.max(1,...cs.map(c=>c.t)),N=cs.length,per=Math.max(1,Math.ceil(N/2)),sp=1450/per,dests=[];
-    cs.forEach((c,i)=>{const row=i%2,k=Math.floor(i/2),cu=1160+(k+.5)*sp+(row?sp*.25:0),cv=row?-1040:-1610,col=COLS[i%COLS.length],[kind,emo]=c.c.wz==='tax'?['gov','🏛️']:c.c.wz==='ni'?['shield','🛡️']:ficon(c.name);
+    cs.forEach((c,i)=>{const row=i%2,k=Math.floor(i/2),cu=1160+(k+.5)*sp+(row?sp*.25:0),cv=row?-1040:-1610,col=COLS[i%COLS.length],[kind,emo]=PREFS.ficon&&PREFS.ficon[key(c.name)]?ficonOf(c.name):c.c.wz==='tax'?['gov','🏛️']:c.c.wz==='ni'?['shield','🛡️']:ficon(c.name);
       const s=Math.min(1.05,(Math.min(sp*(N>2?1.3:1),560)-40)/270,.5+.55*Math.sqrt(Math.max(0,c.t)/cm));const id='fc:'+c.ci;
       let top=0;const [pu,pv]=fplace(R,'fc2:'+key(c.name),cu,cv,id,g=>{cyl(g,0,0,0,125*s,5,col,{cast:false});cyl(g,0,0,0,110*s,8,'#fff8ec',{cast:false});
       const inner=new THREE.Group();inner.scale.setScalar(s);inner.position.y=8*K;g.add(inner);top=fmodel(inner,kind,col)*s+8});
       dests.push({u:pu,v:pv,top,t:Math.max(0,c.t),at:pathNear(pu,pv)});
       const pct=V.expT?Math.round(c.t/V.expT*100):0;const lk=c.lockT>0;
-      fobj(id,'fcat',emo+' '+c.name,c.t,col,{ci:c.ci});label(`<b>${emo} ${esc(c.name)}</b><strong>${esc(fmt(c.t))}</strong><i>${pct}% מההוצאות${lk?' · 🔒 חיסכון':''}</i>`,'plate fx'+(lk?' lockp':''),pu,pv,top+30,id)});
+      fobj(id,'fcat',emo+' '+c.name,c.t,col,{ci:c.ci,kind3:kind});label(`<b>${emo} ${esc(c.name)}</b><strong>${esc(fmt(c.t))}</strong><i>${pct}% מההוצאות${lk?' · 🔒 חיסכון':''}</i>`,'plate fx'+(lk?' lockp':''),pu,pv,top+30,id)});
     const [lu,lv]=!bare||hasAmt?fplace(R,'fl-box',1650,-760,'ff',g=>coinBox(g,180,120,'#5aa86a','#fff6dc',11)):[1650,-760];
     if(V.incT>0){const tot=Math.max(V.incT,V.expT),L=FPLEN(),coins=[];
       for(let i=0;i<44;i++){const m=new THREE.Mesh(new THREE.CylinderGeometry(15*K,15*K,5*K,18),mat('#f6d55c',{emissive:'#5a4200'}));m.visible=false;m.castShadow=true;R.add(m);coins.push(m)}
@@ -863,6 +866,7 @@ function flowAdd(k,ci){if(!canEdit()){toast('אי אפשר לערוך כרגע')
   else if(k==='fcat')fDlg('קטגוריית הוצאה חדשה',[{n:'name',label:'שם הקטגוריה (למשל: רכב, ילדים)'},{n:'sub',label:'השורה הראשונה בקטגוריה (למשל: דלק)'},{n:'amt',label:MOFS(),t:'n'},{n:'lock',label:'🔒 זו הפקדה לחיסכון (עוברת לחדר הנעול)',t:'chk'}],v=>{if(!v.name)return 'צריך לכתוב שם לקטגוריה';const s={name:v.sub||v.name,man:true,lock:v.lock,m:{}};amtTo(s,'avg',v.amt);F.cats.push({name:v.name,man:true,subs:[s]});setTimeout(()=>goRoom('expense'),50)});
   else{if(!F.cats.length){flowAdd('fcat');return}fDlg('שורת הוצאה חדשה',[{n:'cat',label:'באיזו קטגוריה',t:'sel',opts:F.cats.map((c,i)=>[i,c.name]),val:ci??0},{n:'name',label:'שם השורה'},{n:'amt',label:MOFS(),t:'n'},{n:'lock',label:'🔒 זו הפקדה לחיסכון (עוברת לחדר הנעול)',t:'chk'}],v=>{if(!v.name)return 'צריך לכתוב שם לשורה';const s={name:v.name,man:true,lock:v.lock,m:{}};amtTo(s,'avg',v.amt);F.cats[+v.cat].subs.push(s)})}}
 function flowAct(btn){if(!canEdit())return;const F=ensureFlow(),[a,w,x,y]=btn.dataset.fx.split(':'),after=()=>{saveFlow();rebuildAll()};
+  if(a==='ico'){const c=F.cats[+w];if(!c)return;PREFS.ficon=PREFS.ficon||{};PREFS.ficon[key(c.name)]=x;saveMeta();rebuildAll();return}
   if(a==='lock'){const c=F.cats[+w],s=c&&c.subs[+x];if(!s)return;s.lock=!subLock(c,s);after();return}
   if(a==='add'){flowAdd('fsub',+x);return}
   const tgt=w==='inc'?F.income[+x]:w==='cat'?F.cats[+x]:F.cats[+x]&&F.cats[+x].subs[+y];if(!tgt)return;
@@ -879,7 +883,7 @@ function flowPanel(o){const V=FV;
   if(o.kind==='finc'){const x=V.inc[o.i];if(!x)return '';const ms=Object.keys(x.x.m).filter(k=>x.x.m[k]!=null&&x.x.m[k]!=='').map(Number).sort((a,b)=>b-a);
     return `<div class="box"><div class="coins">${'<i></i>'.repeat(10)}</div>${esc(x.name)} מכניס ${mlab}: <b class="n${canEdit()?' ed':''}"${edAttr(fref(x.x,'exp'))}>${esc(fmt(x.v))}</b>${x.est?'\n(זה הסכום הצפוי. אפשר לרשום סכום בפועל לחודש הזה בעריכה)':''}\nצפי חודשי: <span class="n">${esc(fmt(+x.x.exp||0))}</span> · <span class="n">${V.incT?Math.round(x.v/V.incT*100):0}%</span> מכל ההכנסות</div>${ms.length?`<div class="box" style="white-space:normal"><table><tr><th>חודש</th><th class="r">בפועל</th></tr>${ms.map(s=>`<tr><td>${esc(labelOf(s))}</td><td class="r"><span class="n">${esc(fmt(+x.x.m[s]))}</span></td></tr>`).join('')}</table></div>`:''}${canEdit()?`<div class="fxb main"><button type="button" data-fx="ren:inc:${o.i}">✏️ שינוי שם</button><button type="button" class="dang" data-fx="del:inc:${o.i}">🗑 מחיקת מקור ההכנסה</button></div>`:''}`}
   if(o.kind==='fcat'){const c=V.cats[o.ci];if(!c)return '';const tot=W.map(s=>[s,sum(c.subs.map(x=>+x.s.m[s]||0))]);
-    return `<div class="box">${mlab}: <b class="n">${esc(fmt(c.t))}</b> · <span class="n">${V.expT?Math.round(c.t/V.expT*100):0}%</span> מכל ההוצאות${c.lockT?`\n🔒 מזה <span class="n">${esc(fmt(c.lockT))}</span> הפקדות לחיסכון: הכסף לא נעלם, הוא עובר לחדר הנעול.`:''}</div>${W.length?`<div class="box"><b>12 החודשים האחרונים</b>${fbars(tot,o.color)}</div>`:''}<p class="edtip">לחיצה על שורה מראה את הפירוט שלה</p>`+
+    return `<div class="box">${mlab}: <b class="n">${esc(fmt(c.t))}</b> · <span class="n">${V.expT?Math.round(c.t/V.expT*100):0}%</span> מכל ההוצאות${c.lockT?`\n🔒 מזה <span class="n">${esc(fmt(c.lockT))}</span> הפקדות לחיסכון: הכסף לא נעלם, הוא עובר לחדר הנעול.`:''}</div>${W.length?`<div class="box"><b>12 החודשים האחרונים</b>${fbars(tot,o.color)}</div>`:''}${canEdit()?`<div class="box fico"><b>🎨 סוג האלמנט בחדר ההוצאות</b><div>${FMODELS.map(([k,e,n])=>`<button type="button" data-fx="ico:${o.ci}:${k}" class="${k===o.kind3?'on':''}" title="${n}" aria-label="${n}">${e}</button>`).join('')}</div></div>`:''}<p class="edtip">לחיצה על שורה מראה את הפירוט שלה</p>`+
       c.subs.map((x,si)=>drawerHTML('fs:'+o.ci+':'+si,{label:x.name+(x.lock?' 🔒':''),amt:x.v,delta:null,ref:fref(x.s,'avg'),tray:`${canEdit()?`<div class="fxb"><button type="button" data-fx="ren:sub:${o.ci}:${si}">✏️ שינוי שם</button><button type="button" data-fx="lock:${o.ci}:${si}">${x.lock?'🔓 זו הוצאה רגילה':'🔒 זו הפקדה לחיסכון'}</button><button type="button" class="dang" data-fx="del:sub:${o.ci}:${si}">🗑 מחיקה</button></div>`:''}${W.length?fbars(W.map(s=>[s,+x.s.m[s]||0]),o.color):''}<div>ממוצע 12 חודשים: <span class="n">${esc(fmt(x.auto))}</span>${x.s.avg!=null&&x.s.avg!==''?` · ממוצע שנקבע ידנית: <span class="n">${esc(fmt(+x.s.avg))}</span>`:''}</div>${x.s.note?`<div>${esc(x.s.note)}</div>`:''}${x.lock?'<div>🔒 הפקדה לחיסכון: נספרת בחדר הנעול ולא כהוצאה</div>':''}`},c.t)).join('')+(canEdit()?`<div class="fxb main"><button type="button" data-fx="add:sub:${o.ci}">➕ שורה חדשה</button><button type="button" data-fx="ren:cat:${o.ci}">✏️ שינוי שם הקטגוריה</button><button type="button" class="dang" data-fx="del:cat:${o.ci}">🗑 מחיקת הקטגוריה</button></div>`:'')}
   const a=V.act,gap=a?V.left-(a.liq+a.lock):null;
   return `<div class="box">${mlab}</div><div class="calc"><div class="row"><span>💰 נכנס (כל מקורות ההכנסה)</span><span class="n up">${esc(fmt(V.incT))}</span></div><div class="row"><span>🧾 יוצא לתשלומים</span><span class="n down">${esc(sgn(-V.spent))}</span></div>${V.depT?`<div class="row"><span>🔒 הפקדות לחיסכון (נשאר שלנו)</span><span class="n">${esc(fmt(V.depT))}</span></div>`:''}<div class="row tot"><span>נשאר לנו ועובר לבית</span><span class="n">${esc(fmt(V.left))}</span></div></div>
@@ -1595,10 +1599,11 @@ function layHilite(){if(LAYHL){LAYHL.parent&&LAYHL.parent.remove(LAYHL);LAYHL=nu
 function layBar(){const s=LAY&&LAY.sel;let t,btn='';
   if(!s)t='מצב סידור · לחץ/י על שטיח או רהיט כדי לבחור אותו';
   else if(s.t==='rug'){const g=layGroup(s);t='גרירה מזיזה את השטיח';btn=`<button data-ly="rl">↺ סיבוב</button><button data-ly="rr">↻ סיבוב</button><button data-ly="s-">שטיח −</button><button data-ly="s+">שטיח +</button>${g&&g.userData.lay.text?'<button data-ly="t-">כיתוב −</button><button data-ly="t+">כיתוב +</button>':''}<button data-ly="reset">איפוס</button>`}
-  else{const o=s.t==='obj'&&objById(s.id);t=(o?first(o.title)+' · ':'')+(s.t==='obj'?'גרירה מזיזה את הרהיט':'גרירה מזיזה את הפריט');btn='<button data-ly="r90l">↺ 90°</button><button data-ly="r90r">↻ 90°</button><button data-ly="rl">↺ 15°</button><button data-ly="rr">↻ 15°</button><button data-ly="reset">איפוס</button>'}
+  else{const o=s.t==='obj'&&objById(s.id);t=(o?first(o.title)+' · ':'')+(s.t==='obj'?'גרירה מזיזה את הרהיט':'גרירה מזיזה את הפריט');btn='<button data-ly="r90l">↺ 90°</button><button data-ly="r90r">↻ 90°</button><button data-ly="rl">↺ 15°</button><button data-ly="rr">↻ 15°</button><button data-ly="z-">גודל −</button><button data-ly="z+">גודל +</button><button data-ly="reset">איפוס</button>';
+    const fc=s.t==='deco'&&s.id.startsWith('fc2:')&&fcatOf(s.id);if(fc){const cur=ficonOf(fc.name)[0];btn+='<div class="lico"><span>סוג האלמנט:</span>'+FMODELS.map(([k,e,n])=>`<button data-ly="ico:${k}" class="${k===cur?'on':''}" title="${n}" aria-label="${n}">${e}</button>`).join('')+'</div>'}}
   $('layTxt').textContent=t;$('layBtns').innerHTML=btn+(s?'<button data-ly="desel" class="ldesel">✓ בטל סימון</button>':'')+'<button data-ly="done" class="ldone">יציאה מסידור</button>'}
-function enterLay(){if(!canEdit()){toast('אי אפשר לערוך כרגע');return}if(LAY)return;closeCardNow();LAY={sel:null};navPush({t:'lay'});$('layBar').hidden=false;$('addFab').classList.add('lay');layBar();$('hint').style.opacity=0}
-function exitLayUI(){LAY=null;layHilite();$('layBar').hidden=true;$('addFab').classList.remove('lay')}
+function enterLay(){if(!canEdit()){toast('אי אפשר לערוך כרגע');return}if(LAY)return;closeCardNow();LAY={sel:null};navPush({t:'lay'});$('layBar').hidden=false;$('addFab').classList.add('lay');layBar();$('hint').style.opacity=0;if(typeof wzBtnUpd==='function')wzBtnUpd()}
+function exitLayUI(){LAY=null;layHilite();$('layBar').hidden=true;$('addFab').classList.remove('lay');if(typeof wzBtnUpd==='function')wzBtnUpd()}
 function exitLay(){const t=navTop();if(t&&t.t==='lay')history.back();else exitLayUI()}
 function laySave(rebuildObjs){saveMeta();if(rebuildObjs)rebuildAll();else build3D();layHilite();layBar()}
 function layAct(a){if(!LAY)return;if(a==='done'){exitLay();return}if(a==='desel'){LAY.sel=null;layHilite();layBar();return}const s=LAY.sel;if(!s)return;const P=PREFS.layout||(PREFS.layout={rug:{},obj:{}});P.rug=P.rug||{};P.obj=P.obj||{};
@@ -1607,6 +1612,10 @@ function layAct(a){if(!LAY)return;if(a==='done'){exitLay();return}if(a==='desel'
     else if(a==='s+'||a==='s-')L.s=Math.min(3,Math.max(.4,(L.s||1)*(a==='s+'?1.1:1/1.1)));else if(a==='t+'||a==='t-')L.ts=Math.min(2.5,Math.max(.3,(L.ts||1)*(a==='t+'?1.12:1/1.12)));
     laySave(false)}
   else{const st={rl:Math.PI/12,rr:-Math.PI/12,r90l:Math.PI/2,r90r:-Math.PI/2}[a];
+    if(a.startsWith('ico:')&&s.t==='deco'){const c=fcatOf(s.id);if(c){PREFS.ficon=PREFS.ficon||{};PREFS.ficon[key(c.name)]=a.slice(4);laySave(false)}return}
+    const zf=a==='z+'?1.12:a==='z-'?1/1.12:0;
+    if(s.t==='deco'&&zf){const g=layGroup(s);if(!g)return;P.deco=P.deco||{};const L=P.deco[s.id]||(P.deco[s.id]={u:g.userData.lay.u,v:g.userData.lay.v});L.s=Math.min(3,Math.max(.35,(L.s||1)*zf));laySave(false);return}
+    if(s.t==='obj'&&zf){const ob=objById(s.id);if(!ob)return;const k=layKey(ob),L=P.obj[k]||(P.obj[k]={u:ob.u,v:ob.v,f:ob.f,r:ob.rot||0});L.s=Math.min(2.5,Math.max(.4,(L.s||1)*zf));laySave(true);return}
     if(s.t==='deco'){P.deco=P.deco||{};if(a==='reset')delete P.deco[s.id];else if(st){const g=layGroup(s);if(!g)return;const L=P.deco[s.id]||(P.deco[s.id]={u:g.userData.lay.u,v:g.userData.lay.v});L.r=((L.r||0)+st)%(2*Math.PI)}laySave(false);return}
     const ob=objById(s.id);if(!ob)return;const k=layKey(ob);
     if(a==='reset')delete P.obj[k];else if(st){const L=P.obj[k]||(P.obj[k]={u:ob.u,v:ob.v,f:ob.f});L.r=((L.r||0)+st)%(2*Math.PI)}

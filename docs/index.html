@@ -6,7 +6,7 @@
 /* עדכון אוטומטי: האתר בודק כל דקה (וגם בכל חזרה אליו) אם עלתה גרסה חדשה.
    אם כן, הוא שומר קודם את כל מה שבאמצע (window.__beforeUpdate באפליקציה) ואז נטען מחדש בגרסה החדשה,
    גם אם הוא פתוח באמצע עבודה. בכל עדכון קוד מעלים את המספר כאן ואת docs/version.txt לאותו מספר. */
-(function(){var V='85';window.APP_V=V;var busy=false,going=false;
+(function(){var V='86';window.APP_V=V;var busy=false,going=false;
 function go(t){if(going)return;going=true;
   var d=document.createElement('div');d.textContent='מתעדכן לגרסה חדשה…';d.style.cssText='position:fixed;z-index:99;left:50%;top:14px;transform:translateX(-50%);background:#3a2a1c;color:#fff8ec;padding:8px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)';
   (document.body||document.documentElement).appendChild(d);
@@ -304,6 +304,12 @@ body:has(#editor.on) #wzBtn,body:has(#addDlg) #wzBtn,body.guiding #wzBtn{display
 #guide .wzseg label:has(input:checked){background:#2e9b4f;color:#fff}
 #guide .wzseg input{display:none}
 #guide .wzhint{font-size:12.5px;margin:6px 0 0}
+#layBtns .lico{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px}
+#layBtns .lico span{font-size:12.5px;font-weight:700;margin-left:4px}
+#layBtns .lico button{font-size:18px;padding:3px 7px;min-width:0}
+#layBtns .lico button.on,.fico button.on{outline:3px solid #2e9b4f;background:#e6f4ea}
+.fico div{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.fico button{font-size:20px;border:1px solid #e3d6c3;background:#fff;border-radius:10px;padding:4px 7px;cursor:pointer}
 #guide .wzerr{color:#b3261e;font-size:13px;margin:6px 0 0}
 #guide .muted{color:#9a8670}
 #layBar{position:fixed;z-index:23;left:50%;transform:translateX(-50%);top:122px;width:max-content;max-width:calc(100% - 20px);background:#2e9b4f;color:#fff;border-radius:16px;padding:8px 10px;font-weight:700;font-size:13.5px;display:flex;flex-direction:column;gap:6px;align-items:center;box-shadow:0 4px 12px rgba(0,0,0,.2);text-align:center}
@@ -379,6 +385,6 @@ body.editmode .plate.fin strong{border-bottom:2px dashed #8a5a32;cursor:text}bod
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=85"></script>
+<script src="app.js?v=86"></script>
 </body>
 </html>
