@@ -996,7 +996,7 @@ async function cmpLoad(){if(!CMP)return;CMP.st='load';cmpRender();const id=sheet
   try{const r=await spCall(id+'/values/'+encodeURIComponent("'"+SPTAB+"'!A1:ZZ3000"));if(!CMP)return;if(!r.ok){CMP.err=await spErr(r);CMP.st='err';cmpRender();return}
     const rows=(await r.json()).values||[],mp=expRowMap(rows);if(!mp){CMP.err='בלשונית "פירוט הוצאות" לא נמצאה עמודה בשם "קטגוריה".';CMP.st='err';cmpRender();return}
     const F=flowData();if(F.sheetUrl!==CMP.url){F.sheetUrl=CMP.url;saveFlow()}normFlow(F);
-    CMP.rows=rows;CMP.mp=mp;CMP.only=[];CMP.diffs=[];const qs=Object.keys(mp.mc).map(Number).sort((a,b)=>a-b);
+    CMP.rows=rows;CMP.mp=mp;CMP.only=[];CMP.diffs=[];CMP.newr=mp.L.filter(x=>!F.cats.some(c=>key(c.name)===key(x.cat)&&c.subs.some(sb=>key(sb.name)===key(x.sub))));const qs=Object.keys(mp.mc).map(Number).sort((a,b)=>a-b);
     for(const c of F.cats){if(c.wz||/להתעלם/.test(c.name))continue;for(const sb of c.subs){if(/להתעלם/.test(sb.name))continue;
       const hit=mp.L.find(x=>key(x.cat)===key(c.name)&&key(x.sub)===key(sb.name));
       const ms=Object.keys(sb.m||{}).map(Number).filter(q=>cmpV(sb.m[q])).sort((a,b)=>a-b);
@@ -1016,6 +1016,8 @@ function cmpRender(){const b=$('cmpBody');if(!b||!CMP)return;let h='';
   else if(CMP.st==='err')h=`<div class="upconf">${CMP.err}</div><div class="fxb main"><button type="button" data-cmp="retry">לנסות שוב</button><button type="button" data-cmp="url">לשנות קישור</button><button type="button" data-cmp="x">סגירה</button></div>`;
   else if(CMP.st==='list'){
     h=`<p class="muted">כאן רואים מה שונה בין האפליקציה לבין הלשונית "פירוט הוצאות". שום דבר לא משתנה עד שבוחרים, ובסוף מאשרים כל תא שנכתב לגיליון.</p>`;
+    if(CMP.newr&&CMP.newr.length)h+=`<div class="upconf"><b>בגיליון יש ${CMP.newr.length===1?'שורה חדשה שעוד לא הגיעה':CMP.newr.length+' שורות חדשות שעוד לא הגיעו'} לאפליקציה:</b> ${CMP.newr.map(x=>esc(x.sub)+' <small>('+esc(x.cat)+')</small>').join(', ')}<br><button type="button" class="sbtn" data-cmp="pull">🔄 לעדכן את האפליקציה מהגיליון</button><br><small>מעתיק לאפליקציה את השורות והסכומים של הלשונית "פירוט הוצאות". שורות שקיימות רק באפליקציה, וסכומים מקבצים שהועלו, נשארים.</small></div>`;
+    else h+=`<p><button type="button" class="sbtn" data-cmp="pull">🔄 לעדכן את האפליקציה מהגיליון</button></p>`;
     if(!CMP.only.length&&!CMP.diffs.length)h+='<div class="box">✓ אין הבדלים. האפליקציה והגיליון זהים.</div>';
     if(CMP.only.length)h+=`<h4 class="uph">שורות שקיימות רק באפליקציה (${CMP.only.length}) <small>אפשר להעביר את הסכומים לשורה שקיימת בגיליון, או למחוק. שורה חדשה בגיליון מוסיפים בגיליון עצמו, והיא תתחבר לבד.</small></h4>`+CMP.only.map((o,i)=>`<div class="cmprow"><b>${esc(o.s.name)}</b> <small>(${esc(o.c.name)})</small><br><small>${o.ms.length?o.ms.map(q=>esc(labelOf(q))+': <span class="n">'+esc(fmt(+o.s.m[q]))+'</span>').join(' · '):(o.s.avg!=null&&o.s.avg!==''?'ממוצע שהוזן ידנית: <span class="n">'+esc(fmt(+o.s.avg))+'</span>':'בלי סכומים')}</small><div class="cmpsrc">${cmpSrc(flowData(),o.c,o.s,o.ms)}</div><select data-cmpo="${i}">${cmpRowOpts(o)}</select></div>`).join('');
     if(CMP.diffs.length)h+=`<h4 class="uph">סכומים שונים (${CMP.diffs.length})</h4>`+CMP.diffs.map((d,i)=>`<div class="cmprow"><b>${esc(d.s.name)}</b> <small>(${esc(d.c.name)})</small> · ${esc(labelOf(d.q))}<div class="cmpsrc">${cmpSrc(flowData(),d.c,d.s,[d.q])}</div><small>באפליקציה: <span class="n">${esc(cmpF(d.av))}</span> · בגיליון: <span class="n">${esc(d.cell?d.cell.replace(/\n/g,' · '):'ריק')}</span></small>
@@ -1087,7 +1089,7 @@ async function cmpApply(){const F=flowData(),P=CMP.plan,cs=CMP.cells.filter(c=>c
     cmpClose();toast(`✓ האפליקציה עודכנה ונכתבו ${cs.length} תאים לגיליון`,5000)}
   catch(e){if(!CMP)return;CMP.err='האפליקציה עודכנה, אבל הכתיבה לגיליון נכשלה: '+spAuthErr(e);CMP.st='err';cmpRender()}}
 function cmpClick(e){if(!CMP)return;if(e.target.id==='cmpDlg'){cmpClose();return}const b=e.target.closest('[data-cmp]');if(!b)return;const a=b.dataset.cmp;
-  if(a==='x')cmpClose();else if(a==='url'){CMP.st='url';cmpRender()}else if(a==='retry')cmpLoad();else if(a==='next')cmpPlan();else if(a==='back'){CMP.st='list';cmpRender()}else if(a==='apply')cmpApply();
+  if(a==='x')cmpClose();else if(a==='url'){CMP.st='url';cmpRender()}else if(a==='retry')cmpLoad();else if(a==='next')cmpPlan();else if(a==='pull'){try{applyFlowRows(CMP.rows,[],Date.now());rebuildAll();toast('✓ האפליקציה עודכנה מהגיליון',3500)}catch(_){toast('העדכון נכשל',3000)}cmpLoad()}else if(a==='back'){CMP.st='list';cmpRender()}else if(a==='apply')cmpApply();
   else if(a==='go'){const u=($('cmpUrl')||{}).value||'';if(!sheetIdOf(u)){toast('צריך להדביק את הקישור המלא לגיליון',3000);return}CMP.url=u.trim();cmpLoad()}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cmpopen]');if(b)openCompare()});
 
