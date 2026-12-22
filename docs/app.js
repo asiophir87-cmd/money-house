@@ -1042,16 +1042,18 @@ function cmpInput(e){if(!CMP)return;const t=e.target;let i=null;
   if(t.dataset.cmpl0!=null){i=+t.dataset.cmpl0;CMP.cells[i].l0=t.value}else if(t.dataset.cmpl!=null){const [a,b]=t.dataset.cmpl.split(':').map(Number);i=a;CMP.cells[a].adds[b].l=t.value}
   if(i!=null){const o=$('cmpo'+i);if(o)o.innerHTML=esc(String(cmpText(CMP.cells[i]))).replace(/\n/g,'<br>')}}
 // what the choices do: the plan is shown first, and only "לאשר" changes anything
-function cmpPlan(){const F=flowData(),mp=CMP.mp,rows=CMP.rows,app=[],miss=[],cells=[],ops=[],sums={};
+function cmpPlan(){const F=flowData(),mp=CMP.mp,rows=CMP.rows,app=[],miss=[],cells=[],ops=[],sums={};CMP.mk={};
   const addCell=(L,q,v,cat,sub,ad)=>{const col=mp.mc[q];if(col==null){miss.push(cat+' › '+sub+' · '+labelOf(q));return}const a1=colA(col)+(L.r+1),old=String((rows[L.r]||[])[col]??'').trim();
     let ex=cells.find(x=>x.a1===a1);if(ex)ex.v=v;else{ex={a1,q,v,old,cat,sub,on:true,adds:[],mode:'sum',l0:''};cells.push(ex)}if(ad)ex.adds.push(ad)};
   for(const o of CMP.only){if(o.act==='keep')continue;
     if(o.act==='del'){app.push(`🗑️ השורה <b>${esc(o.s.name)}</b> (${esc(o.c.name)}) תימחק מהאפליקציה`);ops.push({t:'del',o});continue}
-    const L=mp.L[+o.act.slice(3)],tc=F.cats.find(c=>key(c.name)===key(L.cat)),ts=tc&&tc.subs.find(x=>key(x.name)===key(L.sub));
-    if(!ts){app.push(`⚠️ השורה <b>${esc(L.sub)}</b> עוד לא קיימת באפליקציה. צריך קודם לסנכרן מהגיליון`);continue}
+    const L=mp.L[+o.act.slice(3)];let tc=F.cats.find(c=>key(c.name)===key(L.cat)),ts=tc&&tc.subs.find(x=>key(x.name)===key(L.sub)),mk=null;
+    // a row that was added to the sheet and has not reached the app yet is made in the app too
+    if(!ts){const k2=key(L.cat)+'|'+key(L.sub);mk=CMP.mk=CMP.mk||{};if(!mk[k2])mk[k2]={tc:tc||{name:L.cat,subs:[]},ts:{name:L.sub,m:{},u:{}},newc:!tc};tc=mk[k2].tc;ts=mk[k2].ts;mk=mk[k2];
+      app.push(`➕ השורה <b>${esc(L.sub)}</b> (${esc(L.cat)}) קיימת בגיליון ותיווצר עכשיו גם באפליקציה`)}
     app.push(`➡️ הסכומים של <b>${esc(o.s.name)}</b> (${esc(o.c.name)}) יתווספו לשורה <b>${esc(L.sub)}</b> (${esc(L.cat)}), והשורה הישנה תימחק מהאפליקציה`);
     const vals={};for(const q of o.ms){const k=ts.name+'|'+q,sc=mp.mc[q]!=null?cellAmt((rows[L.r]||[])[mp.mc[q]]):null,base=sums[k]!=null?sums[k]:sc!=null?sc:cmpV(ts.m[q])||0,nv=Math.round((base+(+o.s.m[q]||0))*100)/100;sums[k]=nv;vals[q]=nv;addCell(L,q,nv,L.cat,L.sub,{a:Math.round((+o.s.m[q]||0)*100)/100,l:cmpLbl(F,o.c,o.s,q)})}
-    ops.push({t:'mv',o,ts,tc,vals})}
+    ops.push({t:'mv',o,ts,tc,vals,mk})}
   for(const d of CMP.diffs){if(d.act==='keep')continue;
     if(d.act==='take'){app.push(`⬇️ <b>${esc(d.s.name)}</b> · ${esc(labelOf(d.q))}: באפליקציה יהיה ${esc(cmpF(d.sv))}, כמו בגיליון`);ops.push({t:'take',d});continue}
     const L=mp.L.find(x=>key(x.cat)===key(d.c.name)&&key(x.sub)===key(d.s.name));if(L)addCell(L,d.q,d.av,d.c.name,d.s.name)}
@@ -1078,7 +1080,7 @@ async function cmpApply(){const F=flowData(),P=CMP.plan,cs=CMP.cells.filter(c=>c
   const rm=(c,s)=>{const i=c.subs.indexOf(s);if(i>=0)c.subs.splice(i,1);if(!c.subs.length&&c.man){const j=F.cats.indexOf(c);if(j>=0)F.cats.splice(j,1)}};
   for(const op of P.ops){
     if(op.t==='del')rm(op.o.c,op.o.s);
-    else if(op.t==='mv'){const {o,ts,tc,vals}=op;ts.u=ts.u||{};for(const q of o.ms){const nv=vals[q];ts.m[q]=nv;ts.u[q]=nv}
+    else if(op.t==='mv'){const {o,ts,tc,vals,mk}=op;if(mk){if(mk.newc&&!F.cats.includes(tc))F.cats.push(tc);if(!tc.subs.includes(ts))tc.subs.push(ts)}ts.u=ts.u||{};for(const q of o.ms){const nv=vals[q];ts.m[q]=nv;ts.u[q]=nv}
       redest(F,enc(o.c.name,o.s.name),enc(tc.name,ts.name));rm(o.c,o.s)}
     else if(op.t==='take'){const {d}=op;if(d.s.u)delete d.s.u[d.q];if(d.sv==null)delete d.s.m[d.q];else d.s.m[d.q]=d.sv}}
   saveFlow();rebuildAll();
