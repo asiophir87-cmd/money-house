@@ -6,7 +6,7 @@
 /* עדכון אוטומטי: האתר בודק כל דקה (וגם בכל חזרה אליו) אם עלתה גרסה חדשה.
    אם כן, הוא שומר קודם את כל מה שבאמצע (window.__beforeUpdate באפליקציה) ואז נטען מחדש בגרסה החדשה,
    גם אם הוא פתוח באמצע עבודה. בכל עדכון קוד מעלים את המספר כאן ואת docs/version.txt לאותו מספר. */
-(function(){var V='106';window.APP_V=V;var busy=false,going=false;
+(function(){var V='107';window.APP_V=V;var busy=false,going=false;
 function go(t){if(going)return;going=true;
   var d=document.createElement('div');d.textContent='מתעדכן לגרסה חדשה…';d.style.cssText='position:fixed;z-index:99;left:50%;top:14px;transform:translateX(-50%);background:#3a2a1c;color:#fff8ec;padding:8px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)';
   (document.body||document.documentElement).appendChild(d);
@@ -342,7 +342,7 @@ body:has(#editor.on) #wzBtn,body:has(#addDlg) #wzBtn,body.guiding #wzBtn{display
 .uptools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.mailist .upg{flex-direction:row;align-items:flex-start;gap:8px;cursor:pointer}.mailist .upg input{flex:none;margin-top:2px}
 .aisteps{margin:0;padding-inline-start:20px;font-size:14px;line-height:1.55;display:flex;flex-direction:column;gap:6px}.aisteps .sbtn{margin:4px 0}
 #vidLayer{position:fixed;inset:0;z-index:200;background:rgba(30,20,12,.85);display:flex;align-items:center;justify-content:center;padding:12px}#vidLayer[hidden]{display:none}#vidLayer .vbox{position:relative;height:min(92vh,calc((100vw - 24px)*16/9));aspect-ratio:9/16;max-width:100%}#vidLayer video{width:100%;height:100%;border-radius:16px;background:#000;display:block}#vidLayer .vx{position:absolute;top:-6px;left:-6px;z-index:2;width:40px;height:40px;border-radius:50%;border:3px solid #fff;background:#8a5a32;color:#fff;font:inherit;font-weight:800;font-size:18px;cursor:pointer}
-.sign.flw{font-size:13px;pointer-events:none}.sign.flw.in{background:#c49a24}.sign.flw.left{background:#8a5a32}.sign.flw.lock{background:#4f9a5f}.sign.flw.liq{background:#4f86bd}
+.sign.flw{font-size:13px;pointer-events:none}.sign.flw.in{background:#c49a24}.sign.flw.left{background:#8a5a32}.plate.scl.ex strong{color:#b8463a}.plate.scl.ok strong{color:#2f6fa8}.plate.scl.bad strong{color:#c0392b}.sign.flw.lock{background:#4f9a5f}.sign.flw.liq{background:#4f86bd}
 .sign.fsign{pointer-events:auto;cursor:pointer;background:#fff8ec;color:var(--ink);border:3px solid #c49a24;font-size:11px;font-weight:600;min-width:170px;padding:4px 10px 6px}
 .sign.fsign .fm{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}.sign.fsign .fm em{font-style:normal;font-weight:800;font-size:13px}
 .sign.fsign .fm button{pointer-events:auto;border:0;border-radius:99px;background:#c49a24;color:#fff;width:30px;height:30px;font-size:18px;font-weight:800;cursor:pointer;line-height:1}
@@ -391,6 +391,6 @@ body.editmode .plate.fin strong{border-bottom:2px dashed #8a5a32;cursor:text}bod
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=106"></script>
+<script src="app.js?v=107"></script>
 </body>
 </html>

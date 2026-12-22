@@ -726,6 +726,20 @@ function coinBox(g,w,h,col,rc,seed=1){const t=9,dk=mix(col,-.18),R=k=>{const x=M
   for(let i=0;i<3;i++){const c=cyl(g,(R(i+200)-.5)*w*.5,(R(i+300)-.3)*w*.35,0,cr,5,'#f6d55c',{seg:18});c.rotation.x=Math.PI/2-.25;c.position.y=(lv+cr*.7)*K}
   const lid=new THREE.Group();lid.position.set(0,h*K,-w/2*K);g.add(lid);bx(lid,-w/2-5,0,0,w+10,w+6,16,mix(col,.12),{edges:true});bx(lid,-w*.08,-1,-1,w*.16,w+8,18,rc);lid.rotation.x=-1.95;
   for(let i=0;i<4;i++){const c=cyl(g,w/2+cr*1.6,(i-1.5)*cr*.4,i*6,cr,5,'#f6d55c',{seg:18});void c}}
+// the scales of the month: on one pan all the payments (savings and pension too), on the other what is left free. The beam leans to the heavier side
+const SCB=185,SCH=300;let SCPOS=[2250,2250];
+function scaleTilt(E,Lq){const l=Math.max(0,Lq),t=E+l;if(!(t>0))return 0;const r=(E-l)/t;return Math.abs(r)<.02?0:Math.sign(r)*(.12+.22*Math.abs(r))}
+function balanceScale(g,E,Lq){const th=scaleTilt(E,Lq),wood='#8a5a32',gold='#d9a72c';
+  cyl(g,0,0,0,80,14,mix(wood,-.15));cyl(g,0,0,14,62,10,wood);cyl(g,0,0,24,11,SCH-24,gold,{seg:14});ball(g,0,0,SCH+22,14,gold);
+  const beam=new THREE.Group();beam.position.set(0,SCH*K,0);beam.rotation.z=th;g.add(beam);
+  bx(beam,-SCB-10,-7,-7,2*SCB+20,14,14,gold,{edges:true});cyl(beam,0,0,-18,20,36,mix(gold,-.12)).rotation.x=Math.PI/2;
+  const pan=(side,amt,col)=>{const p=new THREE.Group();p.position.set(side*SCB*K,0,0);p.rotation.z=-th;beam.add(p);
+    for(const a of [0,2.09,4.19]){const c=cyl(p,Math.cos(a)*38,Math.sin(a)*38,-96,1.6,96,'#6b5a3a',{seg:6,cast:false});c.rotation.z=Math.cos(a)*.38;c.rotation.x=-Math.sin(a)*.38}
+    cyl(p,0,0,-104,88,9,col);cyl(p,0,0,-97,76,3,mix(col,.25),{cast:false});
+    const n=amt>0?Math.max(1,Math.min(9,Math.round(9*amt/Math.max(E,Lq,1)))):0;
+    for(let i=0;i<n;i++){const c=cyl(p,(i%3-1)*30,(Math.floor(i/3)-1)*22,-94+Math.floor(i/3)*7,17,6+((i*7)%5)*4,i%2?'#f6d55c':'#efc23f',{seg:18});void c}};
+  pan(-1,E,'#c85a4a');pan(1,Math.max(0,Lq),'#4f86bd');
+  return th}
 function wheel(g,u,v,r,col='#2a2a2e'){const w=cyl(g,u,v,0,r,14,col,{seg:16});w.rotation.x=Math.PI/2;w.position.y=r*K;return w}
 function fmodel(g,kind,col){
   if(kind==='car'){bx(g,-115,-60,22,230,120,60,'#d9433b',{edges:true});bx(g,-65,-52,82,115,104,46,'#a9d6ec',{edges:true});bx(g,-69,-56,126,123,112,10,'#c83a33');for(const [a,b] of [[-72,-62],[72,-62],[-72,62],[72,62]])wheel(g,a,b,24);return 140}
@@ -789,7 +803,7 @@ function flowCoins(F,t){const DT=.28,SP=430,JMP=.65,N=F.coins.length,hs=q=>{cons
     let r=hs(k),dst=null;for(const d of F.dests){if(r<d.p){dst=d;break}r-=d.p}
     const stop=dst?dst.at:F.len,tr=stop/SP;if(age>tr+JMP)continue;m.visible=true;
     if(age<=tr){const [u,v]=pathAt(age*SP);m.position.set(u*K,(14+15)*K,v*K);const [u2,v2]=pathAt(Math.min(F.len,age*SP+5));m.rotation.set(0,Math.atan2(u2-u,v2-v),Math.PI/2)}
-    else{const e=(age-tr)/JMP,[u0,v0]=pathAt(stop),[u1,v1]=dst?[dst.u,dst.v]:F.lbox,z1=dst?dst.top*.8:110,z0=29;
+    else{const e=(age-tr)/JMP,[u0,v0]=pathAt(stop),[u1,v1]=dst?[dst.u,dst.v]:F.lbox,z1=dst?dst.top*.8:(F.lz||110),z0=29;
       m.position.set((u0+(u1-u0)*e)*K,(z0+(z1-z0)*e+220*e*(1-e))*K,(v0+(v1-v0)*e)*K);m.rotation.set(e*8,0,0);if(e>.95)m.visible=false}}}
 // coins on the way from the box of what is left into the house; each way gets coins by its share
 function polyAt(P,d){for(let i=0;i<P.length-1;i++){const [u0,v0]=P[i],[u1,v1]=P[i+1],l=Math.hypot(u1-u0,v1-v0);if(d<=l||i===P.length-2){const e=l?Math.min(1,d/l):1;return [u0+(u1-u0)*e,v0+(v1-v0)*e]}d-=l}return P[P.length-1]}
@@ -842,10 +856,11 @@ function buildFlow3D0(R){
       dests.push({u:pu,v:pv,top,t:Math.max(0,c.t),at:pathNear(pu,pv)});
       const pct=V.expT?Math.round(c.t/V.expT*100):0;const lk=c.lockT>0;
       fobj(id,'fcat',emo+' '+c.name,c.t,col,{ci:c.ci,kind3:kind});label(`<b>${emo} ${esc(c.name)}</b><strong>${esc(fmt(c.t))}</strong><i>${pct}% מההוצאות${lk?' · 🔒 חיסכון':''}</i>`,'plate fx'+(lk?' lockp':''),pu,pv,top+30,id)});
-    const [lu,lv]=!bare||hasAmt?fplace(R,'fl-box',2250,2250,'ff',g=>coinBox(g,180,120,'#5aa86a','#fff6dc',11)):[2250,2250];
+    const SE=V.expT,SL=V.incT-V.expT,sth=scaleTilt(SE,SL);
+    const [lu,lv]=!bare||hasAmt?fplace(R,'fl-box',2250,2250,'ff',g=>balanceScale(g,SE,SL)):[2250,2250];SCPOS=[lu,lv];
     if(V.incT>0){const tot=Math.max(V.incT,V.expT),L=FPLEN(),coins=[];
       for(let i=0;i<44;i++){const m=new THREE.Mesh(new THREE.CylinderGeometry(15*K,15*K,5*K,18),mat('#f6d55c',{emissive:'#5a4200'}));m.visible=false;m.castShadow=true;R.add(m);coins.push(m)}
-      FANIM=FANIM||{root:R,box:[bu,bv],trees:[],drops:[]};FANIM.flow={coins,dests:dests.map(d=>({...d,p:d.t/tot})),lbox:[lu,lv],len:L}}
+      FANIM=FANIM||{root:R,box:[bu,bv],trees:[],drops:[]};FANIM.flow={coins,dests:dests.map(d=>({...d,p:d.t/tot})),lbox:[lu+SCB*Math.cos(sth),lv],lz:SCH+SCB*Math.sin(sth)-90,len:L}}
     // made by the creation guide: from the box of what is left, coins go on into the house: to the dressers of the funds in the locked room, and to a box in the locked room and a box in the liquid room
     if(bare&&V.incT>0){const rts=[],gr=[[lu,lv],[2250,1960]],bl=[[lu,lv],[750,2250],[750,1960]];
       for(const c of V.cats)if(c.c.wz==='lock')for(const x of c.subs){if(!(x.v>0))continue;const hk=/השתלמות/.test(x.name)?'השתלמות':'פנסי',o=OBJ.find(o=>o.cat&&!isLiq(o.cat)&&o.cat.cat.includes(hk));if(o)rts.push({pts:gr,to:[o.u+o.wu/2,o.v+o.wv/2,(o.h||120)+10],w:x.v})}
@@ -861,7 +876,10 @@ function buildFlow3D0(R){
   else if(empty)label(SHEETAT?'💸 צריך לעדכן את קוד הסנכרון<small>לחיצה כאן להסבר</small>':'💸 עוד אין כאן הכנסות והוצאות<small>לחיצה כאן להסבר ולהוספה</small>','sign fsign',1500,2750,330,'ff');
   else{const a=V.act;
     label(`💰 נכנס ${esc(fmt(V.incT))}`,'sign flw in',420,3700,140);
-    label(`נשאר ${esc(fmt(V.left))}${V.depT?`<small>מזה ${esc(fmt(V.depT))} הפקדות לחיסכון</small>`:''}`,'sign flw left',2250,2250,190,'ff');
+    {const SL=V.incT-V.expT,th=scaleTilt(V.expT,SL),[su,sv]=SCPOS;
+      label(`⚖️ המאזן החודשי<small>${SL>=0?'אחרי כל ההוצאות נשאר כסף נזיל':'ההוצאות גדולות מההכנסות'}</small>`,'sign flw left',su,sv+200,30);
+      label(`🧾 כל ההוצאות<strong>${esc(fmt(V.expT))}</strong>${V.depT?`<i>כולל ${esc(fmt(V.depT))} חיסכון ופנסיה</i>`:''}`,'plate fx scl ex',su-SCB*Math.cos(th),sv,SCH-SCB*Math.sin(th)-20,'ff');
+      label(`💧 נשאר נזיל<strong>${esc(sgn(SL))}</strong>`,'plate fx scl '+(SL>=0?'ok':'bad'),su+SCB*Math.cos(th),sv,SCH+SCB*Math.sin(th)-20,'ff')}
     if(!bare||lockIn)label(`🔒 לחדר הנעול${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.lock))}</span></small>`:V.depT?`<small>הפקדות <span class="n">${esc(fmt(V.depT))}</span></small>`:''}`,'sign flw lock',2420,1870,120);
     if(!bare||liqIn)label(`💧 לחדר הנזיל${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.liq))}</span></small>`:`<small>צפוי <span class="n">${esc(fmt(V.left-V.depT))}</span></small>`}`,'sign flw liq',650,1870,120);
     label(fsignHTML(V),'sign fsign',950,2420,260,'ff')}
