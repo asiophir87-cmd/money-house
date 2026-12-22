@@ -2255,7 +2255,14 @@ function startGuide(){if(!R3)return;if(WZ)wzPause();if(LAY)exitLay();if(!GDEMO){
 $('guide').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;const a=b.dataset.g;if(a==='skip')guideEnd();else if(a==='prev')guideShow(Math.max(0,GIDX-1));else if(GIDX>=GUIDE.length-1)guideEnd();else guideShow(GIDX+1)});
 /* ---------- "יצירת בית הכספים": a guide that builds an empty house with the user, step by step. Only in an empty house of a new user ---------- */
 let WZ=null;const WZK='mh.wz';
-const WZCATS=[['קניות','🛒','סופר, מכולת, פארם וקניות לבית'],['תשלומים על הדירה','🏠','שכירות או משכנתא, ועד בית'],['הוצאות קבועות','💡','חשמל, מים, גז וארנונה'],['תקשורת','📱','סלולר, אינטרנט וטלוויזיה'],['רכב ותחבורה','🚗','דלק, ביטוח רכב, טיפולים ותחבורה ציבורית'],['בריאות וביטוחים','🩺','קופת חולים, ביטוחים ותרופות'],['ילדים וחינוך','🧸','גן, בית ספר, צהרון וחוגים'],['פנאי ובילויים','🏖️','מסעדות, טיולים וחופשות'],['מעשרות ותרומות','💝','צדקה ותרומות']];
+// the kinds of expenses the guide shows as elements to choose; f = the rows asked (y = a yearly amount, divided by 12)
+const WZG=[{n:'תשלומים על הדירה',e:'🏠',f:[['שכר דירה'],['ארנונה','לחודש בממוצע (חשבון דו־חודשי מחלקים ב־2)'],['חשמל','לחודש בממוצע'],['מים','לחודש בממוצע'],['גז','לחודש בממוצע'],['ועד בית']]},
+  {n:'רכב ותחבורה',e:'🚗',sp:'car'},{n:'תקשורת',e:'📱',sp:'tel'},
+  {n:'קניות',e:'🛒',f:[['סופר ומכולת'],['פארם'],['קניות לבית']]},{n:'בריאות',e:'🩺',f:[['קופת חולים'],['תרופות'],['רופאים וטיפולים']]},
+  {n:'ביטוחים',e:'☂️',f:[['ביטוח חיים'],['ביטוח בריאות'],['ביטוח דירה ומבנה']]},{n:'ילדים וחינוך',e:'🧸',f:[['גן או מעון'],['צהרון'],['חוגים'],['בית ספר']]},
+  {n:'פנאי ובילויים',e:'🏖️',f:[['מסעדות ובילויים'],['טיולים וחופשות','לחודש בממוצע']]},{n:'ביגוד והנעלה',e:'👕',f:[['ביגוד והנעלה','לחודש בממוצע']]},
+  {n:'מעשרות ותרומות',e:'💝',f:[['מעשרות ותרומות']]},{n:'חיות מחמד',e:'🐶',f:[['אוכל וטיפולים']]}];
+const WZCAR=[['ביטוחים','עלות ביטוחים לכל השנה',1],['טסט ואגרה','עלות טסט לרכב + האגרה (לשנה)',1],['דלק','הוצאות דלק החודש'],['מוסך','הוצאות על טיפולים במוסך החודש'],['חניונים','הוצאות על חניונים בתשלום החודש'],['כביש 6','הוצאות על כביש 6 החודש']];
 const wzStore=()=>{try{const o=JSON.parse(localStorage.getItem(WZK)||'null');return o&&user&&o.who===user.uid?o:null}catch(_){return null}};
 const wzSave=()=>{try{if(WZ&&user)localStorage.setItem(WZK,JSON.stringify({who:user.uid,s:WZ.s,ix:WZ.ix,ci:WZ.ci}))}catch(_){}};
 const wzOn=()=>MODE==='live'&&!!user&&(bareHouse()||(newBare()&&!PREFS.noWz))&&!PREFS.wizDone&&!!D.cur&&canEdit();
@@ -2267,6 +2274,11 @@ function wzSync(F){const src=F.income.filter(x=>x.wz),nm=(x,t,f)=>src.filter(i=>
   put('lock','הפקדות לחיסכון ארוך טווח',src.flatMap(x=>[[nm(x,'הפקדה לפנסיה','pen'),x.wz.pen||0],[nm(x,'הפקדה לקרן השתלמות','hish'),x.wz.hish||0]]));
   put('ni','ביטוח לאומי',src.map(x=>[nm(x,'ביטוח לאומי ומס בריאות','ni'),x.wz.ni||0]));
   put('tax','מיסים למדינה',src.map(x=>[nm(x,'מס הכנסה','tax'),x.wz.tax||0]))}
+function wzCat(F,n){return F.cats.find(c=>key(c.name)===key(n))}
+function wzPut(F,n,pairs){let c=wzCat(F,n);if(!c){c={name:n,man:true,subs:[]};F.cats.push(c)}
+  for(const [sn,v] of pairs){const i=c.subs.findIndex(x=>key(x.name)===key(sn));if(v>0){if(i>=0)c.subs[i].avg=v;else c.subs.push({name:sn,avg:v,m:{},man:true})}else if(i>=0&&!Object.keys(c.subs[i].m||{}).length)c.subs.splice(i,1)}
+  if(!c.subs.length)F.cats.splice(F.cats.indexOf(c),1)}
+const wzSv=(F,n,sn)=>{const c=wzCat(F,n),x=c&&c.subs.find(x=>key(x.name)===key(sn));return x&&x.avg!=null&&x.avg!==''?+x.avg:0};
 function wzHold(name,loc){const b=B();if(!b)return;let c=b.holdings.find(h=>!isLiq(h)&&h.cat===name);if(!c){c={cat:name,kidFund:false,rows:[]};b.holdings.push(c)}if(!c.rows.some(r=>r.loc===loc))c.rows.push({loc,amt:0})}
 function wzBub(html,cheer){const el=$('guide');el.hidden=false;document.body.classList.add('guiding');
   el.innerHTML=`<img class="gface${cheer?' cheer':''}" src="guide-face.jpg" alt=""><div class="gbub wzb" role="dialog" aria-live="polite"><button type="button" class="wzx" data-wz="pause" aria-label="הפסקה">✕</button><div class="gtx">${html}</div></div>`;
@@ -2275,7 +2287,7 @@ const wzErr=t=>{const p=$('guide').querySelector('.wzerr');if(p){p.textContent=t
 function wzStart(){if(!wzOn())return;if(LAY)exitLay();closeCardNow();if(panelObj)closePanelUI();closeAddUI();
   // a house of a user that was made before the guide existed: the guide starts from an empty house, only if the user agrees
   if(!bareHouse()){WZ={s:'reset',ix:-1,ci:0};wzBtnUpd();goRoom('all');walkTo([1500,1880]);wzBub('🏗️ כדי לבנות את בית הכספים צעד אחר צעד, מתחילים <b>מבית ריק</b>.<br>⚠️ כל הרהיטים, המגירות, הסכומים, ההכנסות וההוצאות שכבר יש בבית הזה <b>יימחקו</b>.<br>להמשיך?<div class="wzb2"><button type="button" data-wz="reset">כן, להתחיל מבית ריק</button><button type="button" class="sec" data-wz="keep">לא, להשאיר את הבית</button></div>');return}const o=wzStore();WZ={s:'hi',ix:-1,ci:0};
-  if(o){WZ.ix=o.ix??-1;WZ.ci=o.ci||0;WZ.s=o.s==='up'?'upd':o.s==='amt'?'how':o.s||'hi';const F=flowData();if(/^(name|how)$/.test(WZ.s)&&!(F&&F.income[WZ.ix]))WZ.s='inc'}
+  if(o){WZ.ix=o.ix??-1;WZ.ci=o.ci||0;WZ.s=o.s==='up'?'upd':o.s==='amt'?'how':/^(cat|cf|car|carN|tel\d?)$/.test(o.s)?'cats':o.s||'hi';const F=flowData();if(/^(name|how)$/.test(WZ.s)&&!(F&&F.income[WZ.ix]))WZ.s='inc'}
   wzBtnUpd();wzGo(WZ.s)}
 function wzPause(){WZ=null;$('guide').hidden=true;document.body.classList.remove('guiding');walkerHide();wzBtnUpd()}
 const wzHint=()=>WZ&&WZ.gross?'המיסים, הפנסיה וקרן ההשתלמות יורדים מסכום הברוטו, ומה שנשאר הוא מה שנכנס לבנק.':'המיסים, הפנסיה וקרן ההשתלמות הם בנוסף לסכום שנכנס לבנק.';
@@ -2298,11 +2310,20 @@ function wzGo(s,extra){if(!WZ)return;WZ.s=s;wzSave();const F=ensureFlow(),x=F.in
   if(s==='upq'){go('expense',[1450,-800]);wzBub('💳 האם אתם מעוניינים להעלות לי לפה את <b>פירוט הוצאות האשראי</b> שלכם? אל דאגה, אני כבר אסתדר איתו...<div class="wzb2"><button type="button" data-wz="go:upy">כן</button><button type="button" class="sec" data-wz="cat0">לא</button></div>');return}
   if(s==='upy'){go('expense',[1450,-800]);wzBub('📤 מעולה! אפשר להעלות קובץ אקסל או CSV מאתר חברת האשראי או הבנק, או PDF ותמונה. אפשר גם כמה קבצים יחד.<button type="button" class="wzbig" data-wz="up">📤 ייבוא קובץ</button><div class="wzb2"><button type="button" class="sec" data-wz="cat0">בעצם לא, נגדיר ידנית</button></div>');return}
   if(s==='upd'){go('expense',[1450,-800]);wzBub('👍 ההוצאות מהקובץ נכנסו לחדר ההוצאות. רוצים להוסיף עוד קטגוריות ידנית?<div class="wzb2"><button type="button" data-wz="go:left">לא, להמשיך</button><button type="button" class="sec" data-wz="cat0">כן, להוסיף ידנית</button><button type="button" class="sec" data-wz="up">להעלות עוד קובץ</button></div>');return}
-  if(s==='cat'){const ks=new Set(F.cats.map(c=>key(c.name)));while(WZ.ci<WZCATS.length&&ks.has(key(WZCATS[WZ.ci][0])))WZ.ci++;if(WZ.ci>=WZCATS.length){wzGo('catx');return}wzSave();
-    const [nm,emo,d]=WZCATS[WZ.ci];go('expense',[1450,-800]);
-    wzBub(`${extra==='first'?'בסדר גמור, אז בואו נתחיל להגדיר את קטגוריות ההוצאות. נתחיל עם קניות...<br><br>':''}${emo} <b>${esc(nm)}</b> <small class="muted">(${esc(d)})</small><br>כמה יוצא על זה בערך בחודש?<input class="wzin" id="wzAmt" inputmode="decimal" placeholder="סכום בחודש">${B2}
-      <div class="wzb2"><button type="button" data-wz="cat">הוספה</button><button type="button" class="sec" data-wz="catno">אין לנו הוצאה כזו</button><button type="button" class="sec" data-wz="go:catx">סיימנו</button></div><span class="gcnt">${WZ.ci+1}/${WZCATS.length}</span>`);return}
-  if(s==='catx'){go('expense',[1450,-800]);wzBub(`➕ יש עוד הוצאה שלא הזכרנו?<input class="wzin" id="wzCn" maxlength="40" placeholder="שם ההוצאה"><input class="wzin" id="wzAmt" inputmode="decimal" placeholder="סכום בחודש">${B2}<div class="wzb2"><button type="button" data-wz="catx">הוספה</button><button type="button" class="sec" data-wz="go:left">זהו, סיימנו</button></div>`);return}
+  if(s==='cats'){go('expense',[1450,-800]);const tot=n=>{const c=wzCat(F,n);return c?sum(c.subs.map(x=>+x.avg||0)):0};
+    wzBub(`${extra==='first'?'בסדר גמור, אז בואו נתחיל להגדיר את קטגוריות ההוצאות. ':''}🧾 בחרו סוג הוצאה כדי להזין אותו. אפשר לחזור לכל אחד ולשנות:<div class="wzgrid">${WZG.map((g,i)=>{const t=tot(g.n);return `<button type="button" class="wzg${t?' on':''}" data-wz="pick:${i}"><i>${g.e}</i><b>${esc(g.n)}</b>${t?`<small>✓ ${esc(fmt(t))}</small>`:''}</button>`}).join('')}<button type="button" class="wzg" data-wz="go:catx"><i>➕</i><b>הוצאה אחרת</b></button></div><div class="wzb2"><button type="button" data-wz="go:left">סיימנו עם ההוצאות</button></div>`);return}
+  if(s==='cf'){const g=WZG[WZ.gi];go('expense',[1450,-800]);
+    wzBub(`${g.e} <b>${esc(g.n)}</b>: כמה יוצא בכל חודש? (שדה ריק = אין הוצאה כזו)<div class="wzf">${g.f.map(([sn,h],k)=>wzRow(esc(sn),'r'+k,wzSv(F,g.n,sn),h||'לחודש')).join('')}</div>${B2}<div class="wzb2"><button type="button" data-wz="cf">שמירה</button><button type="button" class="sec" data-wz="go:cats">חזרה</button></div>`);return}
+  if(s==='carN'){go('expense',[1450,-800]);wzBub(`🚗 <b>רכב ותחבורה</b><br>כמה רכבים בבעלותכם?<div class="wzb2">${[1,2,3,4].map(k=>`<button type="button" class="${k===1?'':'sec'}" data-wz="cars:${k}">${k}</button>`).join('')}<button type="button" class="sec" data-wz="cars:0">אין לנו רכב</button></div><div class="wzb2"><button type="button" class="sec" data-wz="go:cats">חזרה</button></div>`);return}
+  if(s==='car'){const k=WZ.car,sx=WZ.cars>1?' - רכב '+(k+1):'',N='רכב ותחבורה',rep0=wzSv(F,N,'דוחות'+sx);go('expense',[1450,-800]);
+    wzBub(`🚗 <b>${WZ.cars>1?'רכב '+(k+1)+' מתוך '+WZ.cars:'הרכב שלכם'}</b><div class="wzf">${WZCAR.map(([sn,lb,y],q)=>wzRow(lb,'c'+q,y?wzSv(F,N,sn+sx)*12:wzSv(F,N,sn+sx),y?'הסכום השנתי, יחולק ל־12 חודשים':'')).join('')}</div>
+      <div class="wzr"><span>👮 האם קיבלתי דו"ח החודש?</span></div><div class="wzseg"><label><input type="radio" name="rep" value="0"${rep0?'':' checked'}>לא</label><label><input type="radio" name="rep" value="1"${rep0?' checked':''}>כן</label></div><div class="wzrep"${rep0?'':' hidden'}>${wzRow('סכום הדו"ח','rp',rep0,'')}</div>${B2}
+      <div class="wzb2"><button type="button" data-wz="car">${k+1<WZ.cars?'לרכב הבא':'שמירה'}</button><button type="button" class="sec" data-wz="go:carN">חזרה</button></div>`);return}
+  if(s==='tel1'){go('expense',[1450,-800]);wzBub('📱 <b>תקשורת</b><br>האם רכשתם בשנה האחרונה מכשירי סלולר?<div class="wzb2"><button type="button" data-wz="go:tel2">כן</button><button type="button" class="sec" data-wz="tel0">לא</button><button type="button" class="sec" data-wz="go:cats">חזרה</button></div>');return}
+  if(s==='tel2'){go('expense',[1450,-800]);wzBub(`📱 כמה עלו כל המכשירים יחד?<div class="wzf">${wzRow('מכשירי סלולר','dev',wzSv(F,'תקשורת','מכשירי סלולר (ממוצע חודשי)')*12,'הסכום יחולק ל־12 ויתווסף לממוצע החודשי')}</div>${B2}<div class="wzb2"><button type="button" data-wz="dev">הבא</button><button type="button" class="sec" data-wz="go:tel1">חזרה</button></div>`);return}
+  if(s==='tel'){go('expense',[1450,-800]);const T=[['סלולר','עלות חודשית עבור חבילת הסלולר'],['אינטרנט','עלות חודשית עבור חבילת האינטרנט'],['טלוויזיה','עלות חודשית עבור חבילת טלוויזיה']];
+    wzBub(`📱 <b>תקשורת</b><div class="wzf">${T.map(([sn,lb],q)=>wzRow(lb,'t'+q,wzSv(F,'תקשורת',sn),'')).join('')}</div>${B2}<div class="wzb2"><button type="button" data-wz="tel">שמירה</button><button type="button" class="sec" data-wz="go:tel1">חזרה</button></div>`);return}
+  if(s==='catx'){go('expense',[1450,-800]);wzBub(`➕ איזו הוצאה עוד לא הזכרנו?<input class="wzin" id="wzCn" maxlength="40" placeholder="שם ההוצאה"><input class="wzin" id="wzAmt" inputmode="decimal" placeholder="סכום בחודש">${B2}<div class="wzb2"><button type="button" data-wz="catx">הוספה</button><button type="button" class="sec" data-wz="go:cats">חזרה</button></div>`);return}
   if(s==='left'){go('flow',[1300,-300]);const V=computeFlow(),free=V?Math.round(V.left-V.depT):0;WZ.free=free;
     if(free<=0){wzBub(`🤔 לפי מה שהזנו, אחרי כל ההוצאות <b>לא נשאר כסף</b> בסוף החודש (${esc(sgn(free))}). כדאי לבדוק את ההוצאות הגדולות. אפשר לשנות כל סכום בלחיצה על החפץ שלו.<div class="wzb2"><button type="button" data-wz="go:end">הבא</button></div>`);return}
     const sp=V.F.wz&&V.F.wz.split||{};
@@ -2328,16 +2349,24 @@ function wzAct(a){const F=ensureFlow(),el=$('guide'),val=n=>{const i=el.querySel
     x.wz=w;x.exp=w.net+w.tax+w.ni+w.pen+w.hish;wzSync(F);const one=f=>F.income.filter(i=>i.wz&&i.wz[f]>0).length>1?' - '+x.name:'',bb=B(),hasP=bb&&bb.holdings.some(h=>h.cat==='קופות פנסיה');
     if(w.pen||!hasP)wzHold('קופות פנסיה','פנסיה'+one('pen'));if(w.hish)wzHold('קופות השתלמות','קרן השתלמות'+one('hish'));saveCur();saveFlow();rebuildAll();wzGo('more');return}
   if(a==='up'){WZ.s='up';wzSave();$('guide').hidden=true;openUpload();return}
-  if(a==='cat0'){WZ.ci=0;wzGo('cat','first');return}
-  if(a==='catno'){WZ.ci++;wzGo('cat');return}
-  if(a==='cat'||a==='catx'){const amt=wzN($('wzAmt').value),nm=a==='cat'?WZCATS[WZ.ci][0]:($('wzCn').value||'').trim();if(!nm)return wzErr('צריך לכתוב שם להוצאה');if(!amt)return wzErr('צריך לכתוב סכום');
-    if(F.cats.some(c=>key(c.name)===key(nm)))return wzErr('כבר יש הוצאה בשם הזה');F.cats.push({name:nm,man:true,subs:[{name:nm,avg:amt,m:{},man:true}]});saveFlow();rebuildAll();
-    if(a==='cat'){WZ.ci++;wzGo('cat')}else wzGo('catx');toast('✓ '+nm+' נוסף לחדר ההוצאות',2500);return}
+  if(a==='cat0'){wzGo('cats','first');return}
+  const done=n=>{saveFlow();rebuildAll();toast('✓ '+n+' נשמר בחדר ההוצאות',2500);wzGo('cats')};
+  if(a.startsWith('pick:')){WZ.gi=+a.slice(5);const g=WZG[WZ.gi];wzGo(g.sp==='car'?'carN':g.sp==='tel'?'tel1':'cf');return}
+  if(a==='cf'){const g=WZG[WZ.gi];wzPut(F,g.n,g.f.map(([sn],k)=>[sn,wzN(val('r'+k))]));done(g.n);return}
+  if(a.startsWith('cars:')){WZ.cars=+a.slice(5);WZ.car=0;if(!WZ.cars){done('רכב ותחבורה');return}wzGo('car');return}
+  if(a==='car'){const sx=WZ.cars>1?' - רכב '+(WZ.car+1):'',rp=(el.querySelector('[name=rep]:checked')||{}).value==='1'?wzN(val('rp')):0;
+    wzPut(F,'רכב ותחבורה',[...WZCAR.map(([sn,,y],q)=>[sn+sx,y?Math.round(wzN(val('c'+q))/12):wzN(val('c'+q))]),['דוחות'+sx,rp]]);saveFlow();
+    if(++WZ.car<WZ.cars){rebuildAll();wzGo('car')}else done('רכב ותחבורה');return}
+  if(a==='tel0'){wzPut(F,'תקשורת',[['מכשירי סלולר (ממוצע חודשי)',0]]);wzGo('tel');return}
+  if(a==='dev'){const d=wzN(val('dev'));if(!d)return wzErr('צריך לכתוב כמה עלו המכשירים');wzPut(F,'תקשורת',[['מכשירי סלולר (ממוצע חודשי)',Math.round(d/12)]]);wzGo('tel');return}
+  if(a==='tel'){wzPut(F,'תקשורת',[['סלולר',wzN(val('t0'))],['אינטרנט',wzN(val('t1'))],['טלוויזיה',wzN(val('t2'))]]);done('תקשורת');return}
+  if(a==='catx'){const amt=wzN($('wzAmt').value),nm=($('wzCn').value||'').trim();if(!nm)return wzErr('צריך לכתוב שם להוצאה');if(!amt)return wzErr('צריך לכתוב סכום');
+    if(wzCat(F,nm))return wzErr('כבר יש הוצאה בשם הזה');wzPut(F,nm,[[nm,amt]]);done(nm);return}
   if(a==='split'){const inv=wzN(val('inv')),liq=wzN(val('liq'));if(inv+liq>WZ.free+1)return wzErr(`יחד זה יותר ממה שנשאר (${fmt(WZ.free)})`);F.wz={...(F.wz||{}),split:{inv,liq}};saveFlow();rebuildAll();wzGo('end');return}
   if(a==='done'){PREFS.wizDone=1;saveMeta();try{localStorage.removeItem(WZK)}catch(_){}wzPause();rebuildAll();return}}
 $('guide').addEventListener('click',e=>{const b=e.target.closest('[data-wz]');if(b&&WZ)wzAct(b.dataset.wz)});
 $('guide').addEventListener('change',e=>{const f=e.target.closest('[data-wzf]');if(f&&f.files&&f.files[0]&&WZ)wzSlip(f.files[0])});
-$('guide').addEventListener('change',e=>{const r=e.target;if(!WZ||r.name!=='kind')return;WZ.gross=r.value==='gross';const row=r.closest('.gtx').querySelector('[name=net]').closest('.wzr').querySelector('span');row.innerHTML=WZ.gross?'💵 סכום ברוטו<small>לפני כל הניכויים</small>':'💵 נכנס לחשבון (נטו)<small>הסכום שמגיע לבנק</small>';const h=$('guide').querySelector('.wzhint');if(h)h.textContent=wzHint()});
+$('guide').addEventListener('change',e=>{const r=e.target;if(WZ&&r.name==='rep'){const d=$('guide').querySelector('.wzrep');if(d)d.hidden=r.value!=='1';return}if(!WZ||r.name!=='kind')return;WZ.gross=r.value==='gross';const row=r.closest('.gtx').querySelector('[name=net]').closest('.wzr').querySelector('span');row.innerHTML=WZ.gross?'💵 סכום ברוטו<small>לפני כל הניכויים</small>':'💵 נכנס לחשבון (נטו)<small>הסכום שמגיע לבנק</small>';const h=$('guide').querySelector('.wzhint');if(h)h.textContent=wzHint()});
 $('guide').addEventListener('input',e=>{const i=e.target;if(!WZ||WZ.s!=='left'||!/^(inv|liq)$/.test(i.name))return;const o=$('guide').querySelector(`[name=${i.name==='inv'?'liq':'inv'}]`);if(o)o.value=Math.max(0,WZ.free-wzN(i.value))});
 $('guide').addEventListener('keydown',e=>{if(e.key!=='Enter'||!WZ||!e.target.matches('input'))return;e.preventDefault();const b=$('guide').querySelector('.wzb2 button:not(.sec)');if(b)b.click()});
 // the orange button can be dragged anywhere on the screen; a short tap opens the guide. Its place is kept on this device
