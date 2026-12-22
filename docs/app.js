@@ -1292,7 +1292,7 @@ function parseRules(txt){const L=String(txt||'').replace(/[\u200b-\u200f\u202a-\
     const ar=l.split(/\s*(?:⬅️|⬅|←|<-)\s*/);
     if(ar.length>1){const lhs=ar[0].trim(),t=ar.slice(1).join(' ').trim();if(!t)continue;
       if(/:\s*$/.test(lhs)||!cur){addL(lhs.replace(/:\s*$/,''),t);continue}
-      const dv=/דרייב|drive/i.test(lhs)&&lhs.match(/["״“”'׳]([^"״“”'׳]+)["״“”'׳]/);if(dv){cur.drive={folder:dv[1].trim(),t};continue}
+      const dv=/דרייב|drive/i.test(lhs)&&lhs.match(/["״“”'׳]([^"״“”'׳]+)["״“”'׳]/);if(dv){cur.drive={folder:dv[1].trim(),t};if(/חצי|מחצית/.test(lhs))cur.drive.half=1;continue}
       const lt=lhs.match(/מתחת ל-?\s*(\d[\d,]*(?:\.\d+)?)/),ge=lhs.match(/(\d[\d,]*(?:\.\d+)?)\s*₪?\s*ומעלה|מעל\s*(\d[\d,]*(?:\.\d+)?)/);
       if(lt)cur.lt={v:num(lt[1]),t};else if(ge)cur.ge={v:num(ge[1]||ge[2]),t};else if(/סכום אחר|כל סכום/.test(lhs))cur.other={t};
       else{const v=(lhs.replace(/\([^)]*\)/g,' ').match(/\d[\d,]*(?:\.\d+)?/g)||[]).map(num).filter(x=>x>0);const v2=(lhs.match(/\(([^)]*)\)/)||['',''])[1].match(/\d[\d,]*\.\d+/g)||[];v.push(...v2.map(num));if(v.length)cur.amts.push({v,t})}
@@ -1303,11 +1303,12 @@ function parseRules(txt){const L=String(txt||'').replace(/[\u200b-\u200f\u202a-\
   const C=cond.filter(c=>c.amts.length||c.lt||c.ge||c.other||c.drive);
   return {cond:C,list,n:nl+C.length,nl,nc:C.length}}
 // a rule can ask: is there a bill with exactly this amount in a Drive folder? Drive already keeps the text of PDFs, so it is searched there
-const DRV_SCOPE='https://www.googleapis.com/auth/drive.readonly',dKey=(f,a)=>f+'|'+(Math.round(a*100)/100).toFixed(2);
+const DRV_SCOPE='https://www.googleapis.com/auth/drive.readonly',dKey=(f,a,h)=>(h?'½':'')+f+'|'+(Math.round(a*100)/100).toFixed(2);
+const dAmts=(a,h)=>{const c=Math.round(a*100);return (h?[2*c,2*c-1,2*c+1]:[c]).map(x=>x/100)};
 function drvTodo(F){const R=F&&F.rules,out=[];if(!R||!UP)return out;UP.dhit=UP.dhit||{};
   for(const {r} of UP.raw)for(const it of r.items){if(it.dir==='in')continue;const d=rnorm(it.desc);if(d.length<2)continue;
     for(const c of R.cond||[]){if(!c.drive)continue;if(!c.names.some(n=>{const x=rnorm(n);return x&&(d===x||(x.length>=4&&d.startsWith(x)))}))continue;
-      const k=dKey(c.drive.folder,Math.abs(it.amt));if(!(k in UP.dhit)&&!out.some(o=>o.k===k))out.push({k,folder:c.drive.folder,a:Math.abs(it.amt)})}}
+      const k=dKey(c.drive.folder,Math.abs(it.amt),c.drive.half);if(!(k in UP.dhit)&&!out.some(o=>o.k===k))out.push({k,folder:c.drive.folder,a:Math.abs(it.amt),h:c.drive.half})}}
   return out}
 async function drvGet(path,force){const t=await gToken(DRV_SCOPE,force);return fetch('https://www.googleapis.com/drive/v3/'+path,{headers:{Authorization:'Bearer '+t}})}
 async function drvJ(path){let r=await drvGet(path,false);if(r.status===401)r=await drvGet(path,true);if(!r.ok)throw {code:'drive-'+r.status};return r.json()}
@@ -1317,8 +1318,8 @@ async function drvCheck(){const F=flowData();const todo=drvTodo(F);if(!todo.leng
     for(const p of par[id])if(await under(p,roots,depth+1))return true;return false};
   try{let nh=0;for(const o of todo){
       if(!fid[o.folder]){const j=await drvJ('files?pageSize=20&fields=files(id)&q='+encodeURIComponent("mimeType='application/vnd.google-apps.folder' and trashed=false and name="+q(o.folder)));fid[o.folder]=(j.files||[]).map(x=>x.id)}
-      let hit=null;if(fid[o.folder].length){const t1=o.a.toFixed(2),t2=o.a>=1000?o.a.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):null;
-        const qq="trashed=false and (fullText contains "+q('"'+t1+'"')+(t2?" or fullText contains "+q('"'+t2+'"'):'')+")";
+      let hit=null;if(fid[o.folder].length){const ts=[];for(const a of dAmts(o.a,o.h)){ts.push(a.toFixed(2));if(a>=1000)ts.push(a.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}))}
+        const qq="trashed=false and ("+ts.map(t=>"fullText contains "+q('"'+t+'"')).join(' or ')+")";
         const j=await drvJ('files?pageSize=30&fields=files(id,name,parents)&q='+encodeURIComponent(qq));
         for(const f of j.files||[]){par[f.id]=f.parents||[];if(await under(f.id,fid[o.folder],0)){hit=f.name;break}}}
       UP.dhit[o.k]={hit:!!hit,file:hit||''};if(hit)nh++}
@@ -1328,7 +1329,7 @@ async function drvCheck(){const F=flowData();const todo=drvTodo(F);if(!todo.leng
 function ruleHit(F,it){const R=F.rules;if(!R)return null;const d=rnorm(it.desc);if(d.length<2)return null;
   const len=x=>{if(!x)return 0;if(d===x)return 1e3;if(x.length>=4&&d.startsWith(x))return x.length;if(d.length>=12&&x.startsWith(d))return d.length;return 0};
   let cb=null,cl=0;for(const c of R.cond||[])for(const n of c.names){const l=len(rnorm(n));if(l>cl){cl=l;cb=c}}
-  if(cb&&cb.drive){const a=Math.abs(it.amt),r=UP&&UP.dhit&&UP.dhit[dKey(cb.drive.folder,a)];if(r&&r.hit)return {t:cb.drive.t,d:cb.drive.d,slot:cb.drive,cond:true,dfile:r.file}}
+  if(cb&&cb.drive){const a=Math.abs(it.amt),r=UP&&UP.dhit&&UP.dhit[dKey(cb.drive.folder,a,cb.drive.half)];if(r&&r.hit)return {t:cb.drive.t,d:cb.drive.d,slot:cb.drive,cond:true,dfile:r.file}}
   if(cb){const a=Math.abs(it.amt);let x=(cb.amts||[]).find(x=>x.v.some(v=>Math.abs(v-a)<.006))||null;
     if(!x&&cb.lt&&a<cb.lt.v)x=cb.lt;if(!x&&cb.ge&&a>=cb.ge.v)x=cb.ge;if(!x&&cb.other)x=typeof cb.other==='string'?{t:cb.other}:cb.other;if(x)return {t:x.t,d:x.d,slot:x,cond:true}}
   const L=R.list||{};let bk='',bl=0;for(const k in L){const l=len(k);if(l>bl){bl=l;bk=k}}return bk?{...L[bk],rk:bk}:null}
@@ -1539,7 +1540,7 @@ function rulesView(F){const R=F.rules,nc=R?(R.cond||[]).length:0,nl=R?Object.key
   ${R?`<div class="upsum">✓ פעילים <b>${nl}</b> עסקים ו-<b>${nc}</b> כללים לפי סכום${R.at?' · יובאו ב-'+esc(new Date(R.at).toLocaleDateString('he-IL')):''}</div>`:''}
   ${miss.length?`<p class="muted" style="font-size:13px">שורות מהכללים שעוד אין בבית. הן ייווצרו כשיגיע חיוב שלהן: ${esc(miss.join(' · '))}</p>`:''}
   <textarea id="rulesTxt" rows="7" style="width:100%;font:inherit;font-size:14px;border:2px solid #d9c6ad;border-radius:10px;padding:6px" placeholder="מדביקים כאן את הכללים…"></textarea>
-  <p class="muted" style="font-size:12.5px">צורת הכתיבה: בכל שורה שם השורה בבית, נקודתיים, ואחריהם העסקים מופרדים בנקודה-פסיק (;). כלל לפי סכום: שם העסק ונקודתיים, ומתחתיו שורות כמו "148.46 ⬅️ גז דירה", "מתחת ל-100 ⬅️ אוכל בחוץ", "סכום אחר ⬅️ לבירור". "להתעלם" = לא להכניס. "לבירור" = לסמן לבדיקה. בדיקה מול חשבונות בדרייב: מתחת לשם העסק כותבים שורה כמו 'נמצא בדרייב בתיקייה "דירה להשכרה" ⬅️ ארנונה (דירה להשכרה)'. "הוספה" שומרת את הכללים הקיימים, "החלפה" מוחקת אותם.</p>
+  <p class="muted" style="font-size:12.5px">צורת הכתיבה: בכל שורה שם השורה בבית, נקודתיים, ואחריהם העסקים מופרדים בנקודה-פסיק (;). כלל לפי סכום: שם העסק ונקודתיים, ומתחתיו שורות כמו "148.46 ⬅️ גז דירה", "מתחת ל-100 ⬅️ אוכל בחוץ", "סכום אחר ⬅️ לבירור". "להתעלם" = לא להכניס. "לבירור" = לסמן לבדיקה. בדיקה מול חשבונות בדרייב (כשהחיוב הוא חצי מהחשבון, מוסיפים לשורה את המילה "חצי"): מתחת לשם העסק כותבים שורה כמו 'נמצא בדרייב בתיקייה "דירה להשכרה" ⬅️ ארנונה (דירה להשכרה)'. "הוספה" שומרת את הכללים הקיימים, "החלפה" מוחקת אותם.</p>
   <div class="msg" id="rulesMsg">${esc(UP.rmsg||'')}</div>
   <div class="abtn">${R?'<button type="button" class="main" data-up="rapp">➕ הוספה לכללים הקיימים</button>':''}<button type="button"${R?'':' class="main"'} data-up="rimp">${R?'החלפת כל הכללים':'ייבוא הכללים'}</button>${R?'<button type="button" data-up="rclr">מחיקת הכללים</button>':''}<button type="button" data-up="back">חזרה</button></div>`}
 function rulesImport(add){const t=($('rulesTxt')||{}).value||'';const P=parseRules(t);
