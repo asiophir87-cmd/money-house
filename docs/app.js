@@ -1076,7 +1076,10 @@ function cmpText(c){if(c.mode!=='lines'||!c.adds.length||(!c.old&&c.adds.length<
 // the answers that sent a business to the old row now send it to the new one
 // where the amounts of a row came from: the charges kept since v96, or else the businesses that were sent to it
 function cmpSrc(F,c,s,ms){const d=enc(c.name,s.name),sr=F.src&&F.src[d],out=[];
-  if(sr)for(const q of ms){const l=sr[q];if(l&&l.length)out.push(esc(labelOf(q))+': '+l.map(([t,a,dt])=>esc(t)+' <span class="n">'+esc(fmt(a))+'</span>'+(dt?' <small>('+esc(dt)+')</small>':'')).join(' · '))}
+  // the charges kept may be only part of the amount: what came before they were kept, from another file or by hand is shown as the rest
+  if(sr)for(const q of ms){const l=sr[q];if(!l||!l.length)continue;const t=Math.round(l.reduce((x,e)=>x+(+e[1]||0),0)*100)/100,tot=cmpV(s.m[q]),rest=tot!=null?Math.round((tot-t)*100)/100:0;
+    out.push(esc(labelOf(q))+': '+l.map(([t,a,dt])=>esc(t)+' <span class="n">'+esc(fmt(a))+'</span>'+(dt?' <small>('+esc(dt)+')</small>':'')).join(' · ')
+      +(Math.abs(rest)>=.011?`<br><b>סך התשלומים האלה: <span class="n">${esc(fmt(t))}</span>. עוד <span class="n">${esc(fmt(rest))}</span> הגיעו ממקור שהפרטים שלו לא נשמרו</b> <small>(קובץ שהועלה לפני שהתחלנו לשמור פרטים, למשל דף בנק, או סכום שהוזן ידנית)</small>`:''))}
   if(out.length)return '🧾 מאיפה זה הגיע: '+out.join('<br>');
   const bz=Object.keys(F.learn||{}).filter(k=>F.learn[k]===d&&k&&k[0]!=='#'),rl=F.rules&&F.rules.list?Object.keys(F.rules.list).filter(k=>F.rules.list[k]&&F.rules.list[k].d===d):[],ch=(F.chk||[]).filter(x=>x.row===d);
   const t=[...bz,...rl].slice(0,8).map(esc);
