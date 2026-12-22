@@ -989,7 +989,7 @@ function cmpClose(){const el=$('cmpDlg');if(el)el.remove();CMP=null}
 function openCompare(){if(!canEdit())return;cmpClose();spClose();const F=flowData();if(!F){toast('עוד אין כאן הוצאות להשוות',3000);return}
   const url=F.sheetUrl||localStorage.getItem('money-house:sheet')||'';CMP={st:sheetIdOf(url)?'load':'url',url,only:[],diffs:[],cells:[],err:''};
   const el=document.createElement('div');el.id='cmpDlg';el.className='addwrap';el.innerHTML=`<div class="adlg fixed" role="dialog" aria-modal="true" aria-label="השוואה לקובץ המקור"><h3>🔍 השוואה לקובץ המקור</h3><div id="cmpBody"></div></div>`;document.body.appendChild(el);
-  el.addEventListener('click',cmpClick);el.addEventListener('change',cmpChange);cmpRender();if(CMP.st==='load')cmpLoad()}
+  el.addEventListener('click',cmpClick);el.addEventListener('change',cmpChange);el.addEventListener('input',cmpInput);cmpRender();if(CMP.st==='load')cmpLoad()}
 const cmpV=x=>x==null||x===''||isNaN(+x)?null:Math.round(+x*100)/100;
 const cmpF=v=>v==null?'ריק':fmt(v);
 async function cmpLoad(){if(!CMP)return;CMP.st='load';cmpRender();const id=sheetIdOf(CMP.url);
@@ -1025,29 +1025,41 @@ function cmpRender(){const b=$('cmpBody');if(!b||!CMP)return;let h='';
   else if(CMP.st==='ok'){const P=CMP.plan;
     h=`<p class="muted">זה מה שיקרה. רק התאים המסומנים ייכתבו לגיליון.</p>`;
     if(P.app.length)h+=`<h4 class="uph">באפליקציה</h4><ul class="cmpl">${P.app.map(t=>'<li>'+t+'</li>').join('')}</ul>`;
-    if(CMP.cells.length)h+=`<h4 class="uph">בגיליון (${CMP.cells.length} תאים)</h4>`+CMP.cells.map((c,i)=>`<label class="sprow"><input type="checkbox" data-cmpc="${i}"${c.on?' checked':''}><span><b>${esc(c.sub)}</b> <small>(${esc(c.cat)})</small> · ${esc(labelOf(c.q))}<br><small>בגיליון עכשיו: <span class="n">${esc(c.old?c.old.replace(/\n/g,' · '):'ריק')}</span><br>ייכתב: <span class="n">${esc(String(c.v))}</span></small></span></label>`).join('');
+    if(CMP.cells.length)h+=`<h4 class="uph">בגיליון (${CMP.cells.length} תאים)</h4>`+CMP.cells.map((c,i)=>`<label class="sprow"><input type="checkbox" data-cmpc="${i}"${c.on?' checked':''}><span><b>${esc(c.sub)}</b> <small>(${esc(c.cat)})</small> · ${esc(labelOf(c.q))}<br><small>בגיליון עכשיו: <span class="n">${esc(c.old?c.old.replace(/\n/g,' · '):'ריק')}</span></small></span></label>`+(c.old&&c.adds.length?`<div class="cmpmode"><label><input type="radio" name="cm${i}" data-cmpm="${i}" value="sum"${c.mode!=='lines'?' checked':''}> לחבר לסכום אחד בתא: <span class="n">${esc(fmt(c.v))}</span></label><label><input type="radio" name="cm${i}" data-cmpm="${i}" value="lines"${c.mode==='lines'?' checked':''}> לרשום בשורה נוספת באותו תא, מתחת לסכום הקיים, עם תיאור לכל סכום</label>
+      ${c.mode==='lines'?`${/\(/.test(c.old)?'':`<label class="f">מה הסכום הקיים (${esc(c.old.replace(/\n/g,' · '))})? <small>לא חובה</small><input type="text" data-cmpl0="${i}" value="${esc(c.l0)}" placeholder="למשל: ביטוח מקיף"></label>`}${c.adds.map((x,j)=>`<label class="f">מה הסכום החדש (${esc(fmt(x.a))})?<input type="text" data-cmpl="${i}:${j}" value="${esc(x.l)}"></label>`).join('')}`:''}</div>`:'')+`<div class="cmpout">ייכתב לתא: <span class="n" id="cmpo${i}">${esc(String(cmpText(c))).replace(/\n/g,'<br>')}</span></div>`).join('');
     if(P.miss.length)h+=`<h4 class="uph">לא ייכתב לגיליון <small>אין בגיליון עמודה לחודש הזה</small></h4><small>${P.miss.map(esc).join('<br>')}</small>`;
     h+=`<div class="fxb main"><button type="button" data-cmp="apply">✓ לאשר</button><button type="button" data-cmp="back">חזרה</button></div>`}
   b.innerHTML=h}
 function cmpChange(e){if(!CMP)return;const t=e.target;
   if(t.dataset.cmpo!=null){CMP.only[+t.dataset.cmpo].act=t.value;cmpRender()}
   else if(t.dataset.cmpd!=null){CMP.diffs[+t.dataset.cmpd].act=t.value;cmpRender()}
-  else if(t.dataset.cmpc!=null)CMP.cells[+t.dataset.cmpc].on=t.checked}
+  else if(t.dataset.cmpc!=null)CMP.cells[+t.dataset.cmpc].on=t.checked
+  else if(t.dataset.cmpm!=null){CMP.cells[+t.dataset.cmpm].mode=t.value;cmpRender()}}
+// typing a name changes only the line that shows what will be written
+function cmpInput(e){if(!CMP)return;const t=e.target;let i=null;
+  if(t.dataset.cmpl0!=null){i=+t.dataset.cmpl0;CMP.cells[i].l0=t.value}else if(t.dataset.cmpl!=null){const [a,b]=t.dataset.cmpl.split(':').map(Number);i=a;CMP.cells[a].adds[b].l=t.value}
+  if(i!=null){const o=$('cmpo'+i);if(o)o.innerHTML=esc(String(cmpText(CMP.cells[i]))).replace(/\n/g,'<br>')}}
 // what the choices do: the plan is shown first, and only "לאשר" changes anything
 function cmpPlan(){const F=flowData(),mp=CMP.mp,rows=CMP.rows,app=[],miss=[],cells=[],ops=[],sums={};
-  const addCell=(L,q,v,cat,sub)=>{const col=mp.mc[q];if(col==null){miss.push(cat+' › '+sub+' · '+labelOf(q));return}const a1=colA(col)+(L.r+1),old=String((rows[L.r]||[])[col]??'').trim();
-    const ex=cells.find(x=>x.a1===a1);if(ex){ex.v=v;return}cells.push({a1,q,v,old,cat,sub,on:true})};
+  const addCell=(L,q,v,cat,sub,ad)=>{const col=mp.mc[q];if(col==null){miss.push(cat+' › '+sub+' · '+labelOf(q));return}const a1=colA(col)+(L.r+1),old=String((rows[L.r]||[])[col]??'').trim();
+    let ex=cells.find(x=>x.a1===a1);if(ex)ex.v=v;else{ex={a1,q,v,old,cat,sub,on:true,adds:[],mode:'sum',l0:''};cells.push(ex)}if(ad)ex.adds.push(ad)};
   for(const o of CMP.only){if(o.act==='keep')continue;
     if(o.act==='del'){app.push(`🗑️ השורה <b>${esc(o.s.name)}</b> (${esc(o.c.name)}) תימחק מהאפליקציה`);ops.push({t:'del',o});continue}
     const L=mp.L[+o.act.slice(3)],tc=F.cats.find(c=>key(c.name)===key(L.cat)),ts=tc&&tc.subs.find(x=>key(x.name)===key(L.sub));
     if(!ts){app.push(`⚠️ השורה <b>${esc(L.sub)}</b> עוד לא קיימת באפליקציה. צריך קודם לסנכרן מהגיליון`);continue}
     app.push(`➡️ הסכומים של <b>${esc(o.s.name)}</b> (${esc(o.c.name)}) יתווספו לשורה <b>${esc(L.sub)}</b> (${esc(L.cat)}), והשורה הישנה תימחק מהאפליקציה`);
-    for(const q of o.ms){const k=ts.name+'|'+q,base=sums[k]!=null?sums[k]:cmpV(ts.m[q])||0,nv=Math.round((base+(+o.s.m[q]||0))*100)/100;sums[k]=nv;addCell(L,q,nv,L.cat,L.sub)}
-    ops.push({t:'mv',o,ts,tc})}
+    const vals={};for(const q of o.ms){const k=ts.name+'|'+q,sc=mp.mc[q]!=null?cellAmt((rows[L.r]||[])[mp.mc[q]]):null,base=sums[k]!=null?sums[k]:sc!=null?sc:cmpV(ts.m[q])||0,nv=Math.round((base+(+o.s.m[q]||0))*100)/100;sums[k]=nv;vals[q]=nv;addCell(L,q,nv,L.cat,L.sub,{a:Math.round((+o.s.m[q]||0)*100)/100,l:cmpLbl(F,o.c,o.s,q)})}
+    ops.push({t:'mv',o,ts,tc,vals})}
   for(const d of CMP.diffs){if(d.act==='keep')continue;
     if(d.act==='take'){app.push(`⬇️ <b>${esc(d.s.name)}</b> · ${esc(labelOf(d.q))}: באפליקציה יהיה ${esc(cmpF(d.sv))}, כמו בגיליון`);ops.push({t:'take',d});continue}
     const L=mp.L.find(x=>key(x.cat)===key(d.c.name)&&key(x.sub)===key(d.s.name));if(L)addCell(L,d.q,d.av,d.c.name,d.s.name)}
   CMP.plan={app,miss,ops};CMP.cells=cells;CMP.st='ok';cmpRender()}
+const cmpClean=t=>String(t||'').replace(/[()\n\r]/g,' ').replace(/\s+/g,' ').trim();
+// a name for an amount that moves: the businesses behind it if they are known, or else the name of its row
+function cmpLbl(F,c,s,q){const l=F.src&&F.src[enc(c.name,s.name)]&&F.src[enc(c.name,s.name)][q];const n=l&&l.length?[...new Set(l.map(x=>cmpClean(x[0])).filter(Boolean))].join(' + '):'';return n||cmpClean(s.name)}
+function cmpText(c){if(c.mode!=='lines'||!c.old||!c.adds.length)return c.v;
+  const first=c.l0&&!/\(/.test(c.old)?c.old+' ('+cmpClean(c.l0)+')':c.old;
+  return [first,...c.adds.map(x=>x.a+(cmpClean(x.l)?' ('+cmpClean(x.l)+')':''))].join('\n')}
 // the answers that sent a business to the old row now send it to the new one
 // where the amounts of a row came from: the charges kept since v96, or else the businesses that were sent to it
 function cmpSrc(F,c,s,ms){const d=enc(c.name,s.name),sr=F.src&&F.src[d],out=[];
@@ -1064,13 +1076,13 @@ async function cmpApply(){const F=flowData(),P=CMP.plan,cs=CMP.cells.filter(c=>c
   const rm=(c,s)=>{const i=c.subs.indexOf(s);if(i>=0)c.subs.splice(i,1);if(!c.subs.length&&c.man){const j=F.cats.indexOf(c);if(j>=0)F.cats.splice(j,1)}};
   for(const op of P.ops){
     if(op.t==='del')rm(op.o.c,op.o.s);
-    else if(op.t==='mv'){const {o,ts,tc}=op;ts.u=ts.u||{};for(const q of o.ms){const nv=Math.round(((cmpV(ts.m[q])||0)+(+o.s.m[q]||0))*100)/100;ts.m[q]=nv;ts.u[q]=nv}
+    else if(op.t==='mv'){const {o,ts,tc,vals}=op;ts.u=ts.u||{};for(const q of o.ms){const nv=vals[q];ts.m[q]=nv;ts.u[q]=nv}
       redest(F,enc(o.c.name,o.s.name),enc(tc.name,ts.name));rm(o.c,o.s)}
     else if(op.t==='take'){const {d}=op;if(d.s.u)delete d.s.u[d.q];if(d.sv==null)delete d.s.m[d.q];else d.s.m[d.q]=d.sv}}
   saveFlow();rebuildAll();
   if(!cs.length){cmpClose();toast('✓ האפליקציה עודכנה',4000);return}
   CMP.st='busy';cmpRender();
-  try{const r=await spCall(sheetIdOf(CMP.url)+'/values:batchUpdate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({valueInputOption:'USER_ENTERED',data:cs.map(c=>({range:"'"+SPTAB+"'!"+c.a1,values:[[c.v]]}))})});
+  try{const r=await spCall(sheetIdOf(CMP.url)+'/values:batchUpdate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({valueInputOption:'USER_ENTERED',data:cs.map(c=>({range:"'"+SPTAB+"'!"+c.a1,values:[[cmpText(c)]]}))})});
     if(!CMP)return;if(!r.ok){CMP.err='האפליקציה עודכנה, אבל הכתיבה לגיליון נכשלה: '+(await spErr(r));CMP.st='err';cmpRender();return}
     cmpClose();toast(`✓ האפליקציה עודכנה ונכתבו ${cs.length} תאים לגיליון`,5000)}
   catch(e){if(!CMP)return;CMP.err='האפליקציה עודכנה, אבל הכתיבה לגיליון נכשלה: '+spAuthErr(e);CMP.st='err';cmpRender()}}
