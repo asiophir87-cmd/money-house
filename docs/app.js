@@ -2630,6 +2630,10 @@ $('acctBtn').addEventListener('click',()=>{
   m.insertAdjacentHTML('beforeend',`<p class="muted" style="font-size:12px;opacity:.6;margin-top:8px">גרסה ${esc(String(window.APP_V||''))}</p>`);
   m.hidden=false;
 });
+// the admin: while the server runs an old code (or "#server" is in the address), its setup window opens by itself, once a visit
+{let aiPop=false;const t=setInterval(async()=>{if(aiPop)return;try{if(!(FB&&MODE==='live'&&user&&isAdminDev(user.uid))||$('addDlg')||document.body.classList.contains('guiding'))return;
+  aiPop=true;const force=/server/.test(location.hash);let old=force;if(!old){if(sessionStorage.getItem('mh.aipop'))return;const d=await INFO().doc('ai').get();const x=d&&d.exists&&d.data()||{};old=!x.url||(+x.v||1)<4}
+  if(old){sessionStorage.setItem('mh.aipop','1');openAiSetup()}clearInterval(t)}catch(_){aiPop=false}},2500)}
 document.addEventListener('click',e=>{const m=$('acctMenu');if(!m.hidden&&!e.target.closest('#acctMenu,#acctBtn'))m.hidden=true;if(e.target.id==='signOut'){m.hidden=true;firebase.auth().signOut()}if(e.target.id==='regBtn'){m.hidden=true;openRegistry()}if(e.target.id==='aiBtn'){m.hidden=true;openAiSetup()}});
 
 /* ---------- start ---------- */
