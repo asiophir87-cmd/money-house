@@ -2241,7 +2241,7 @@ let WZ=null;const WZK='mh.wz';
 const WZCATS=[['קניות','🛒','סופר, מכולת, פארם וקניות לבית'],['תשלומים על הדירה','🏠','שכירות או משכנתא, ועד בית'],['הוצאות קבועות','💡','חשמל, מים, גז וארנונה'],['תקשורת','📱','סלולר, אינטרנט וטלוויזיה'],['רכב ותחבורה','🚗','דלק, ביטוח רכב, טיפולים ותחבורה ציבורית'],['בריאות וביטוחים','🩺','קופת חולים, ביטוחים ותרופות'],['ילדים וחינוך','🧸','גן, בית ספר, צהרון וחוגים'],['פנאי ובילויים','🏖️','מסעדות, טיולים וחופשות'],['מעשרות ותרומות','💝','צדקה ותרומות']];
 const wzStore=()=>{try{const o=JSON.parse(localStorage.getItem(WZK)||'null');return o&&user&&o.who===user.uid?o:null}catch(_){return null}};
 const wzSave=()=>{try{if(WZ&&user)localStorage.setItem(WZK,JSON.stringify({who:user.uid,s:WZ.s,ix:WZ.ix,ci:WZ.ci}))}catch(_){}};
-const wzOn=()=>MODE==='live'&&!!user&&bareHouse()&&!PREFS.wizDone&&!!D.cur&&canEdit();
+const wzOn=()=>MODE==='live'&&!!user&&(bareHouse()||(newBare()&&!PREFS.noWz))&&!PREFS.wizDone&&!!D.cur&&canEdit();
 function wzBtnUpd(){const b=$('wzBtn');if(!b)return;const on=wzOn()&&!WZ&&GIDX<0&&!LAY;b.hidden=!on;if(on)b.innerHTML=wzStore()?'🏗️ המשך יצירת בית הכספים':'🏗️ יצירת בית הכספים'}
 const wzN=v=>{const n=num(String(v||'').replace(/[₪,\s]/g,''));return n==null||n<0?0:Math.round(n)};
 // the income sources of the guide make three rows of payments: income tax, national insurance, and the deposits for the long term (these go on to the locked room)
@@ -2255,7 +2255,9 @@ function wzBub(html,cheer){const el=$('guide');el.hidden=false;document.body.cla
   el.innerHTML=`<img class="gface${cheer?' cheer':''}" src="guide-face.jpg" alt=""><div class="gbub wzb" role="dialog" aria-live="polite"><button type="button" class="wzx" data-wz="pause" aria-label="הפסקה">✕</button><div class="gtx">${html}</div></div>`;
   el.style.bottom=(($('dock').offsetHeight||70)+10)+'px';const i=el.querySelector('input:not([type=file])');if(i)setTimeout(()=>i.focus(),60)}
 const wzErr=t=>{const p=$('guide').querySelector('.wzerr');if(p){p.textContent=t;p.hidden=false}};
-function wzStart(){if(!wzOn())return;if(LAY)exitLay();closeCardNow();if(panelObj)closePanelUI();closeAddUI();const o=wzStore();WZ={s:'hi',ix:-1,ci:0};
+function wzStart(){if(!wzOn())return;if(LAY)exitLay();closeCardNow();if(panelObj)closePanelUI();closeAddUI();
+  // a house of a user that was made before the guide existed: the guide starts from an empty house, only if the user agrees
+  if(!bareHouse()){WZ={s:'reset',ix:-1,ci:0};wzBtnUpd();goRoom('all');walkTo([1500,1880]);wzBub('🏗️ כדי לבנות את בית הכספים צעד אחר צעד, מתחילים <b>מבית ריק</b>.<br>⚠️ כל הרהיטים, המגירות, הסכומים, ההכנסות וההוצאות שכבר יש בבית הזה <b>יימחקו</b>.<br>להמשיך?<div class="wzb2"><button type="button" data-wz="reset">כן, להתחיל מבית ריק</button><button type="button" class="sec" data-wz="keep">לא, להשאיר את הבית</button></div>');return}const o=wzStore();WZ={s:'hi',ix:-1,ci:0};
   if(o){WZ.ix=o.ix??-1;WZ.ci=o.ci||0;WZ.s=o.s==='up'?'upd':o.s==='amt'?'how':o.s||'hi';const F=flowData();if(/^(name|how)$/.test(WZ.s)&&!(F&&F.income[WZ.ix]))WZ.s='inc'}
   wzBtnUpd();wzGo(WZ.s)}
 function wzPause(){WZ=null;$('guide').hidden=true;document.body.classList.remove('guiding');walkerHide();wzBtnUpd()}
@@ -2297,6 +2299,9 @@ async function wzSlip(file){wzGo('busy');try{if(!await aiCfg())throw new Error(a
   catch(e){if(!WZ)return;wzGo('how');wzErr(e&&e.message||'קריאת התלוש נכשלה.')}}
 function wzAct(a){const F=ensureFlow(),el=$('guide'),val=n=>{const i=el.querySelector(`[name=${n}]`);return i?i.value:''};
   if(a==='pause'){wzPause();return}
+  if(a==='keep'){PREFS.noWz=1;saveMeta();wzPause();return}
+  if(a==='reset'){if(typeof closeEditor==='function')closeEditor();for(const m of STATE.months)queueSave(m.id,null);if(FLOWDOC)queueSave('flow',null);FLOWDOC=null;CHANGES=[];PREFS.bare=true;PREFS.wizDone=0;
+    STATE={months:[starterBlock()],history:[]};viewIdx=0;for(const m of STATE.months)queueSave(m.id,monthDoc(m));saveMeta();try{localStorage.removeItem(WZK)}catch(_){}renderTodo();rebuildAll();WZ=null;wzStart();return}
   if(a.startsWith('go:')){wzGo(a.slice(3));return}
   if(a==='newinc'){const k=F.income.length+1;F.income.push({name:'מקור הכנסה '+k,exp:0,m:{},man:true,wz:{net:0}});WZ.ix=F.income.length-1;wzSync(F);saveFlow();rebuildAll();wzGo('name');return}
   if(a==='name'){const v=($('wzName').value||'').trim();if(!v)return wzErr('צריך לכתוב שם');if(F.income.some((x,i)=>i!==WZ.ix&&key(x.name)===key(v)))return wzErr('כבר יש מקור הכנסה בשם הזה');F.income[WZ.ix].name=v;wzSync(F);saveFlow();rebuildAll();wzGo('how');return}
