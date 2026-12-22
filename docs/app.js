@@ -2530,6 +2530,8 @@ function renderAcct(){
 
 /* ---------- registry of the people who signed up: each user writes only their own entry, and only the app's admin can read the list ---------- */
 const REG=()=>firebase.firestore().collection('registry');
+// a device the admin never used: only the admin may read the registry, so a read that works marks this device as the admin's
+function adminProbe(u){if(isAdminDev(u.uid))return;try{Promise.resolve(REG().limit(1).get()).then(()=>{if(!user||user.uid!==u.uid)return;try{localStorage.setItem('mh.admin','1');localStorage.setItem('mh.adminUid',u.uid)}catch(_){}renderAcct();try{wzBtnUpd()}catch(_){}}).catch(()=>{})}catch(_){}}
 const BLK=()=>firebase.firestore().collection('blocked');
 let IS_BLOCKED=false;
 const MSGS=()=>firebase.firestore().collection('messages');
@@ -2649,7 +2651,7 @@ document.addEventListener('click',e=>{const m=$('acctMenu');if(!m.hidden&&!e.tar
     if(u&&user&&u.uid===user.uid)return;
     stopListening();IS_BLOCKED=false;user=u||null;
     if(!u){MODE='signed-out';renderAcct();showWelcome('signin');status('לא מחובר','warn');return}
-    MODE='live';renderAcct();showWelcome('loading');regTouch(u);checkBlocked(u);adminInbox(u);
+    MODE='live';renderAcct();showWelcome('loading');regTouch(u);checkBlocked(u);adminInbox(u);adminProbe(u);
     listen(firebase.firestore().collection('users').doc(u.uid).collection('docs'));
   });
 })();
