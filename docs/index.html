@@ -6,7 +6,7 @@
 /* עדכון אוטומטי: האתר בודק כל דקה (וגם בכל חזרה אליו) אם עלתה גרסה חדשה.
    אם כן, הוא שומר קודם את כל מה שבאמצע (window.__beforeUpdate באפליקציה) ואז נטען מחדש בגרסה החדשה,
    גם אם הוא פתוח באמצע עבודה. בכל עדכון קוד מעלים את המספר כאן ואת docs/version.txt לאותו מספר. */
-(function(){var V='82';window.APP_V=V;var busy=false,going=false;
+(function(){var V='83';window.APP_V=V;var busy=false,going=false;
 function go(t){if(going)return;going=true;
   var d=document.createElement('div');d.textContent='מתעדכן לגרסה חדשה…';d.style.cssText='position:fixed;z-index:99;left:50%;top:14px;transform:translateX(-50%);background:#3a2a1c;color:#fff8ec;padding:8px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)';
   (document.body||document.documentElement).appendChild(d);
@@ -280,9 +280,12 @@ body.editmode #editBtn{background:#f2cf4a;color:#3a2a1c}
 #guide button{font:inherit;font-size:13.5px;font-weight:700;border:0;border-radius:999px;padding:6px 14px;background:#2e9b4f;color:#fff;cursor:pointer}
 #guide button.sec{background:#efe7da;color:#6b4426}
 body.guiding #addFab,body.guiding #todo,body.guiding #cam{display:none!important}
-#wzBtn{position:fixed;z-index:35;left:50%;top:118px;transform:translateX(-50%);font:inherit;font-size:19px;font-weight:800;color:#fff;border:3px solid #fff;border-radius:999px;padding:14px 28px;background:linear-gradient(135deg,#f2a23a,#e0702e);box-shadow:0 8px 24px rgba(160,70,10,.4);cursor:pointer;white-space:nowrap;animation:wzp 1.8s ease-in-out infinite}
+#wzBtn{position:fixed;z-index:35;left:50%;top:118px;transform:translateX(-50%);font:inherit;font-size:16px;font-weight:800;color:#fff;border:3px solid #fff;border-radius:999px;padding:10px 20px;background:linear-gradient(135deg,#f2a23a,#e0702e);box-shadow:0 6px 18px rgba(160,70,10,.4);cursor:grab;white-space:nowrap;touch-action:none;user-select:none;-webkit-user-select:none;animation:wzp 1.8s ease-in-out infinite}
+#wzBtn.moved{transform:none}
+#wzBtn.drag{cursor:grabbing;animation:none;opacity:.9}
 #wzBtn[hidden]{display:none}
-@keyframes wzp{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.06)}}
+body:has(#editor.on) #wzBtn,body:has(#addDlg) #wzBtn,body.guiding #wzBtn{display:none}
+@keyframes wzp{0%,100%{box-shadow:0 6px 18px rgba(160,70,10,.4),0 0 0 0 rgba(242,162,58,.55)}50%{box-shadow:0 6px 18px rgba(160,70,10,.4),0 0 0 12px rgba(242,162,58,0)}}
 #guide .wzb{position:relative;padding-top:14px}
 #guide .wzx{position:absolute;top:4px;left:6px;background:none!important;color:#9a8670!important;padding:2px 8px!important;font-size:15px!important}
 #guide .wzbig{display:block;width:100%;margin-top:10px;font-size:16px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#3fb565,#2e9b4f);color:#fff;font-weight:800;text-align:center;border:0;cursor:pointer;box-shadow:0 4px 12px rgba(46,155,79,.3)}
@@ -371,6 +374,6 @@ body.editmode .plate.fin strong{border-bottom:2px dashed #8a5a32;cursor:text}bod
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=82"></script>
+<script src="app.js?v=83"></script>
 </body>
 </html>

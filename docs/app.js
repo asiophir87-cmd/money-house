@@ -2320,7 +2320,17 @@ $('guide').addEventListener('click',e=>{const b=e.target.closest('[data-wz]');if
 $('guide').addEventListener('change',e=>{const f=e.target.closest('[data-wzf]');if(f&&f.files&&f.files[0]&&WZ)wzSlip(f.files[0])});
 $('guide').addEventListener('input',e=>{const i=e.target;if(!WZ||WZ.s!=='left'||!/^(inv|liq)$/.test(i.name))return;const o=$('guide').querySelector(`[name=${i.name==='inv'?'liq':'inv'}]`);if(o)o.value=Math.max(0,WZ.free-wzN(i.value))});
 $('guide').addEventListener('keydown',e=>{if(e.key!=='Enter'||!WZ||!e.target.matches('input'))return;e.preventDefault();const b=$('guide').querySelector('.wzb2 button:not(.sec)');if(b)b.click()});
-$('wzBtn').addEventListener('click',wzStart);
+// the orange button can be dragged anywhere on the screen; a short tap opens the guide. Its place is kept on this device
+{const b=$('wzBtn'),K2='mh.wzpos',fit=(x,y)=>[Math.max(4,Math.min(innerWidth-b.offsetWidth-4,x)),Math.max(4,Math.min(innerHeight-b.offsetHeight-4,y))];
+  const put=(x,y)=>{[x,y]=fit(x,y);b.style.left=x+'px';b.style.top=y+'px';b.classList.add('moved')};
+  const load=()=>{try{const o=JSON.parse(localStorage.getItem(K2)||'null');if(o&&!b.hidden)put(o.x*innerWidth,o.y*innerHeight)}catch(_){}};
+  new MutationObserver(load).observe(b,{attributes:true,attributeFilter:['hidden']});addEventListener('resize',load);
+  let D0=null,moved=false;
+  b.addEventListener('pointerdown',e=>{const r=b.getBoundingClientRect();D0={x:e.clientX,y:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top};moved=false;b.setPointerCapture(e.pointerId)});
+  b.addEventListener('pointermove',e=>{if(!D0)return;if(!moved&&Math.hypot(e.clientX-D0.x,e.clientY-D0.y)<8)return;moved=true;b.classList.add('drag');put(e.clientX-D0.dx,e.clientY-D0.dy)});
+  const up=()=>{if(!D0)return;D0=null;b.classList.remove('drag');if(moved){const r=b.getBoundingClientRect();try{localStorage.setItem(K2,JSON.stringify({x:r.left/innerWidth,y:r.top/innerHeight}))}catch(_){}}};
+  b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);
+  b.addEventListener('click',e=>{if(moved){e.preventDefault();moved=false;return}wzStart()})}
 function renderDock(){
   {const fb=$('addFab');fb.hidden=!(D.cur&&canEdit());fb.style.bottom=(($('dock').offsetHeight||70)+14)+'px'}
   if(!D.cur){$('dock').innerHTML='';return}
