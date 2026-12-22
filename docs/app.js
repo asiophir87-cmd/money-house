@@ -679,7 +679,7 @@ function mergeFlow(nf,old){if(!old)return nf;const ok=x=>key(x.name);
   for(const c of nf.cats){const oc=old.cats.find(x=>ok(x)===ok(c));if(!oc)continue;for(const s of c.subs){const os=oc.subs.find(x=>ok(x)===ok(s));if(os&&os.lock!=null)s.lock=os.lock;if(os&&os.u)s.u={...os.u}}for(const os of oc.subs)if(os.man&&!c.subs.some(x=>ok(x)===ok(os)))c.subs.push(os)}
   for(const oc of old.cats)if(oc.man&&!nf.cats.some(x=>ok(x)===ok(oc)))nf.cats.push(oc);
   for(const i of nf.income){const oi=old.income.find(x=>ok(x)===ok(i));if(oi&&oi.m)i.m={...oi.m};if(oi&&oi.u)i.u={...oi.u}}
-  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;for(const k of ['chk','pinv','mok','sheetUrl','utx','invk','wz'])if(old[k])nf[k]=old[k];
+  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;for(const k of ['chk','pinv','mok','sheetUrl','utx','invk','wz','src'])if(old[k])nf[k]=old[k];
   // the sheet no longer has the "מאזן כספים" tab: the incomes stay as they are here, and are kept and edited here from now on
   if(!nf.balTab&&!nf.income.length){nf.income=old.income.map(i=>({...i,man:true}));return nf}
   for(const oi of old.income)if(oi.man&&!nf.income.some(x=>ok(x)===ok(oi)))nf.income.push(oi);
@@ -1017,8 +1017,8 @@ function cmpRender(){const b=$('cmpBody');if(!b||!CMP)return;let h='';
   else if(CMP.st==='list'){
     h=`<p class="muted">כאן רואים מה שונה בין האפליקציה לבין הלשונית "פירוט הוצאות". שום דבר לא משתנה עד שבוחרים, ובסוף מאשרים כל תא שנכתב לגיליון.</p>`;
     if(!CMP.only.length&&!CMP.diffs.length)h+='<div class="box">✓ אין הבדלים. האפליקציה והגיליון זהים.</div>';
-    if(CMP.only.length)h+=`<h4 class="uph">שורות שקיימות רק באפליקציה (${CMP.only.length}) <small>אפשר להעביר את הסכומים לשורה שקיימת בגיליון, או למחוק. שורה חדשה בגיליון מוסיפים בגיליון עצמו, והיא תתחבר לבד.</small></h4>`+CMP.only.map((o,i)=>`<div class="cmprow"><b>${esc(o.s.name)}</b> <small>(${esc(o.c.name)})</small><br><small>${o.ms.length?o.ms.map(q=>esc(labelOf(q))+': <span class="n">'+esc(fmt(+o.s.m[q]))+'</span>').join(' · '):(o.s.avg!=null&&o.s.avg!==''?'ממוצע שהוזן ידנית: <span class="n">'+esc(fmt(+o.s.avg))+'</span>':'בלי סכומים')}</small><select data-cmpo="${i}">${cmpRowOpts(o)}</select></div>`).join('');
-    if(CMP.diffs.length)h+=`<h4 class="uph">סכומים שונים (${CMP.diffs.length})</h4>`+CMP.diffs.map((d,i)=>`<div class="cmprow"><b>${esc(d.s.name)}</b> <small>(${esc(d.c.name)})</small> · ${esc(labelOf(d.q))}<br><small>באפליקציה: <span class="n">${esc(cmpF(d.av))}</span> · בגיליון: <span class="n">${esc(d.cell?d.cell.replace(/\n/g,' · '):'ריק')}</span></small>
+    if(CMP.only.length)h+=`<h4 class="uph">שורות שקיימות רק באפליקציה (${CMP.only.length}) <small>אפשר להעביר את הסכומים לשורה שקיימת בגיליון, או למחוק. שורה חדשה בגיליון מוסיפים בגיליון עצמו, והיא תתחבר לבד.</small></h4>`+CMP.only.map((o,i)=>`<div class="cmprow"><b>${esc(o.s.name)}</b> <small>(${esc(o.c.name)})</small><br><small>${o.ms.length?o.ms.map(q=>esc(labelOf(q))+': <span class="n">'+esc(fmt(+o.s.m[q]))+'</span>').join(' · '):(o.s.avg!=null&&o.s.avg!==''?'ממוצע שהוזן ידנית: <span class="n">'+esc(fmt(+o.s.avg))+'</span>':'בלי סכומים')}</small><div class="cmpsrc">${cmpSrc(flowData(),o.c,o.s,o.ms)}</div><select data-cmpo="${i}">${cmpRowOpts(o)}</select></div>`).join('');
+    if(CMP.diffs.length)h+=`<h4 class="uph">סכומים שונים (${CMP.diffs.length})</h4>`+CMP.diffs.map((d,i)=>`<div class="cmprow"><b>${esc(d.s.name)}</b> <small>(${esc(d.c.name)})</small> · ${esc(labelOf(d.q))}<div class="cmpsrc">${cmpSrc(flowData(),d.c,d.s,[d.q])}</div><small>באפליקציה: <span class="n">${esc(cmpF(d.av))}</span> · בגיליון: <span class="n">${esc(d.cell?d.cell.replace(/\n/g,' · '):'ריק')}</span></small>
       <select data-cmpd="${i}"><option value="keep"${d.act==='keep'?' selected':''}>להשאיר כמו שזה</option><option value="take"${d.act==='take'?' selected':''}>⬇️ לקחת את הסכום מהגיליון (${esc(cmpF(d.sv))})</option>${d.av!=null?`<option value="put"${d.act==='put'?' selected':''}>⬆️ לכתוב לגיליון את הסכום מהאפליקציה (${esc(cmpF(d.av))})</option>`:''}</select></div>`).join('');
     const n=CMP.only.filter(o=>o.act!=='keep').length+CMP.diffs.filter(d=>d.act!=='keep').length;
     h+=`<div class="fxb main">${n?`<button type="button" data-cmp="next">המשך (${n} שינויים)</button>`:''}<button type="button" data-cmp="x">סגירה</button></div>`}
@@ -1049,7 +1049,17 @@ function cmpPlan(){const F=flowData(),mp=CMP.mp,rows=CMP.rows,app=[],miss=[],cel
     const L=mp.L.find(x=>key(x.cat)===key(d.c.name)&&key(x.sub)===key(d.s.name));if(L)addCell(L,d.q,d.av,d.c.name,d.s.name)}
   CMP.plan={app,miss,ops};CMP.cells=cells;CMP.st='ok';cmpRender()}
 // the answers that sent a business to the old row now send it to the new one
-function redest(F,from,to){const walk=o=>{if(!o||typeof o!=='object')return;for(const k of Object.keys(o)){if(o[k]===from)o[k]=to;else if(typeof o[k]==='object')walk(o[k])}};if(F.learn)walk(F.learn);if(F.rules)walk(F.rules)}
+// where the amounts of a row came from: the charges kept since v96, or else the businesses that were sent to it
+function cmpSrc(F,c,s,ms){const d=enc(c.name,s.name),sr=F.src&&F.src[d],out=[];
+  if(sr)for(const q of ms){const l=sr[q];if(l&&l.length)out.push(esc(labelOf(q))+': '+l.map(([t,a,dt])=>esc(t)+' <span class="n">'+esc(fmt(a))+'</span>'+(dt?' <small>('+esc(dt)+')</small>':'')).join(' · '))}
+  if(out.length)return '🧾 מאיפה זה הגיע: '+out.join('<br>');
+  const bz=Object.keys(F.learn||{}).filter(k=>F.learn[k]===d&&k&&k[0]!=='#'),rl=F.rules&&F.rules.list?Object.keys(F.rules.list).filter(k=>F.rules.list[k]&&F.rules.list[k].d===d):[],ch=(F.chk||[]).filter(x=>x.row===d);
+  const t=[...bz,...rl].slice(0,8).map(esc);
+  if(ch.length)return '🧾 מאיפה זה הגיע: '+ch.slice(-6).map(x=>esc(x.label)+' · '+esc(labelOf(x.seq))+' <span class="n">'+esc(fmt(x.amt))+'</span>').join('<br>');
+  if(t.length)return '🧾 בתי עסק שנשלחו לשורה הזאת מקבצים שהועלו: '+t.join(', ');
+  if(s.avg!=null&&s.avg!=='')return '✍️ הסכום הוזן ידנית';
+  return '❔ אין פרטים על המקור. כנראה הוזן ידנית או הגיע מקובץ שהועלה לפני ששמרנו את הפרטים'}
+function redest(F,from,to){if(F.src&&F.src[from]){const a=F.src[from],b=F.src[to]=F.src[to]||{};for(const q in a)b[q]=(b[q]||[]).concat(a[q]);delete F.src[from]}const walk=o=>{if(!o||typeof o!=='object')return;for(const k of Object.keys(o)){if(o[k]===from)o[k]=to;else if(typeof o[k]==='object')walk(o[k])}};if(F.learn)walk(F.learn);if(F.rules)walk(F.rules)}
 async function cmpApply(){const F=flowData(),P=CMP.plan,cs=CMP.cells.filter(c=>c.on);
   const rm=(c,s)=>{const i=c.subs.indexOf(s);if(i>=0)c.subs.splice(i,1);if(!c.subs.length&&c.man){const j=F.cats.indexOf(c);if(j>=0)F.cats.splice(j,1)}};
   for(const op of P.ops){
@@ -1436,6 +1446,9 @@ function upApply(){if(!UP||UP.busy)return;const F=ensureFlow();F.learn=F.learn||
     if(g.dest==='s')continue;const inc=g.dest.startsWith('i:');
     const per={},pc={};for(const it of g.items){const v=inc?-it.v:it.v;pc[it.seq]=(pc[it.seq]||0)+v;if(!UP.re[it.file])per[it.seq]=(per[it.seq]||0)+v}
     const r=Object.keys(per).length?upRow(F,g.dest,true,g.lock||PENRX.test(g.dest)||LOCKRX.test(g.dest)):upRow(F,g.dest,false)||{u:{},m:{}};if(!r)continue;r.u=r.u&&typeof r.u==='object'?r.u:{};
+    // where each amount came from: the charges behind it, kept to show later (F.src[row][month])
+    {const sr=((F.src=F.src||{})[g.dest]=F.src[g.dest]||{});for(const q in per)if(r.u[q]==null&&!add)sr[q]=[];
+     for(const it of g.items){if(UP.re[it.file])continue;const l=sr[it.seq]=sr[it.seq]||[];l.push([String(it.desc||'').slice(0,50),Math.round((inc?-it.v:it.v)*100)/100,String(it.date||'').slice(0,10)]);if(l.length>40)l.shift()}}
     for(const s in per){const v=Math.round(per[s]*100)/100;const base=r.u[s]!=null?+r.u[s]:add?(+r.m[s]||0):0;r.u[s]=Math.round((base+v)*100)/100;nr++}
     if(g.how==='guess'||g.how==='check')for(const q in pc)F.chk=(F.chk||[]).filter(x=>!(x.seq===+q&&x.row===g.dest&&x.label===g.label)).concat({id:Math.random().toString(36).slice(2,9),seq:+q,row:g.dest,label:g.label,amt:Math.round(pc[q]*100)/100,note:g.how==='check'?(g.note||'לבירור'):'',at:Date.now()}).slice(-150);
     if(r.newr){delete r.newr;const vs=Object.values(r.u).map(Number);r.exp=Math.round(sum(vs)/vs.length)}}
