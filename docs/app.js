@@ -1347,6 +1347,9 @@ function rowGuess(F,t,desc){const T=rtok(t),D=rtok(desc).slice(0,4),cp=T.filter(
     const sc=pos-cp*nNum(CT,hitC)-.5*nNum(ST,hitS)-.5*um;if(sc>bs){bs=sc;best=enc(c.name,s.name)}}}
   return best}
 function rowDest(F,t,desc){const t2=rStrip(t);
+  // "קטגוריה › שורה", or "שורה (קטגוריה)": the row in that category, when two categories have a row with the same name
+  {const m=t.split(/\s*[›>]\s*/),p=t.match(/^(.+?)\s*\(([^)]+)\)\s*$/),cs=m.length===2?[[m[0],m[1]]]:p?[[p[2],p[1]]]:[];
+    for(const [cn,sn] of cs){const c=F.cats.find(x=>key(x.name)===key(cn));if(c){const s=c.subs.find(x=>key(x.name)===key(sn));if(s)return enc(c.name,s.name)}}}
   for(const n of [t,t2]){const k=key(n);for(const c of F.cats){const s=c.subs.find(x=>key(x.name)===k);if(s)return enc(c.name,s.name)}}
   for(const n of [t,t2]){const c=F.cats.find(x=>key(x.name)===key(n));if(c){const s=c.subs.find(x=>key(x.name)===key(n))||(c.subs.length===1?c.subs[0]:null);return enc(c.name,s?s.name:t2)}}
   const g=rowGuess(F,t2,desc);if(g)return g;
@@ -1359,7 +1362,7 @@ function upSuggest0(it,F,kind){const rh=it.type==='salgross'?null:ruleHit(F,it);
   if(rh){if(rh.d)return {d:rh.d,how:'rules',rk:rh.rk,slot:rh.slot,split:true,note:rh.dfile?'נמצא בדרייב: '+rh.dfile:''};const t=rh.t;
     if(/^להתעלם/.test(t))return {d:'s',how:'ignore',rk:rh.rk,slot:rh.slot,split:true};
     if(/^לבירור/.test(t)){const b=upBase(it,F,kind);return {...b,how:'check',note:t,rk:rh.rk,slot:rh.slot,split:true}}
-    return {d:rowDest(F,t,it.desc),how:'rules',rk:rh.rk,slot:rh.slot,split:true}}
+    return {d:rowDest(F,t,it.desc),how:'rules',rk:rh.rk,slot:rh.slot,split:true,note:rh.dfile?'נמצא בדרייב: '+rh.dfile:''}}
   return upBase(it,F,kind)}
 // bills (electricity, gas, water, city tax): the consumer number on the bill says which property it is for
 const FAMS=[['elec',/חשמל|electric|אנרג/i],['gas',/גז(?![א-ת])|gas/i],['water',/(^|\s)מי(\s|-)|מים|תאגיד|water/i],['city',/עירי|ארנונה|מועצה|municipal/i]];
