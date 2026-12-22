@@ -397,7 +397,7 @@ const objEd=o=>canEdit()&&((!!o.cat&&/^(lk|kg)/.test(o.id))||o.kind==='lbox');
 const canAdd=o=>canEdit()&&(o.kind==='safe'||o.type==='cabinet'||addTargets().some(t=>t.id===o.id));
 function cardHTML(o,i){const d=o.dl[i];if(!d)return '';const ed=d.ref&&canEdit(),ne=nameEd(d),te=!!(d.ref&&canEdit());const notes=d.ref?rest(d.ref[fldOf(d.ref)]):rest(d.label);
   const ttl=o.kind==='safe'?'':`<span class="dk${objEd(o)?' ren':''}"${objEd(o)?' data-dc="renobj" role="button" tabindex="0" title="שינוי שם השידה"':''}>${esc(/^lk/.test(o.id)?roofName(o):first(o.title))}</span>`;
-  return `<div class="dcard" style="--c:${esc(mix(o.color,-.15))}"><button class="dx" type="button" data-dc="close" aria-label="סגירה">✕</button>${ttl}<b class="dn${ne?' ren':''}"${ne?' data-dc="ren" role="button" tabindex="0" title="שינוי השם"':''}>${esc(first(d.label))}</b><strong class="n dam${ed?' ed':''}"${ed?' data-dc="edit" role="button" tabindex="0" title="לחיצה לשינוי הסכום"':''}>${esc(fmt(d.amt??0))}</strong>${d.delta!=null?`<div class="dd">${chip(d.delta,'מהחודש הקודם')}</div>`:''}<p class="dnote${te?' ren':''}"${te?' data-dc="note" role="button" tabindex="0" title="שינוי ההערה"':''}>${notes?esc(notes):te?'הוספת הערה':'אין הערות'}</p>${d.extra?`<p class="dextra">${esc(d.extra)}</p>`:''}${o.onote?`<p class="dextra onote">${esc(o.onote)}</p>`:''}<div class="dbtns"><button class="dmore" type="button" data-dc="more">פרטים נוספים</button>${canAdd(o)?`<button class="dmore" type="button" data-dc="add">${o.type==='cabinet'?'➕ ארונית נוספת':'➕ מגירה נוספת'}</button>`:''}</div>${nameEd(d)||delObjOk(o)?`<div class="dbtns">${nameEd(d)?`<button class="dmore ddel" type="button" data-dc="del">${o.type==='cabinet'?'🗑 הסרת הארונית':'🗑 הסרת המגירה'}</button>`:''}${delObjOk(o)&&o.type!=='cabinet'?`<button class="dmore ddel" type="button" data-dc="delobj">🗑 הסרת כל השידה</button>`:''}</div>`:''}</div>`}
+  return `<div class="dcard" style="--c:${esc(mix(o.color,-.15))}"><button class="dx" type="button" data-dc="close" aria-label="סגירה">✕</button>${ttl}<b class="dn${ne?' ren':''}"${ne?' data-dc="ren" role="button" tabindex="0" title="שינוי השם"':''}>${esc(first(d.label))}</b><strong class="n dam${ed?' ed':''}"${ed?' data-dc="edit" role="button" tabindex="0" title="לחיצה לשינוי הסכום"':''}>${esc(fmt(d.amt??0))}</strong>${d.delta!=null?`<div class="dd">${chip(d.delta,'מהחודש הקודם')}</div>`:''}<p class="dnote${te?' ren':''}"${te?' data-dc="note" role="button" tabindex="0" title="שינוי ההערה"':''}>${notes?esc(notes):te?'הוספת הערה':'אין הערות'}</p>${d.extra?`<p class="dextra">${esc(d.extra)}</p>`:''}${o.onote?`<p class="dextra onote">${esc(o.onote)}</p>`:''}${typeof wzEst==='function'&&wzEst(o,d)?'<p class="dextra onote">⚠️ הסכום משוער: הוא מחושב מההפקדות שבתלוש המשכורת ומצטבר מחודש לחודש. הסכום האמיתי תלוי ברווחים או בהפסדים של המסלול שהוגדר לקופה. כדאי לעדכן אותו לפי הדוח של הקופה, ואז החישוב נעצר.</p>':''}<div class="dbtns"><button class="dmore" type="button" data-dc="more">פרטים נוספים</button>${canAdd(o)?`<button class="dmore" type="button" data-dc="add">${o.type==='cabinet'?'➕ ארונית נוספת':'➕ מגירה נוספת'}</button>`:''}</div>${nameEd(d)||delObjOk(o)?`<div class="dbtns">${nameEd(d)?`<button class="dmore ddel" type="button" data-dc="del">${o.type==='cabinet'?'🗑 הסרת הארונית':'🗑 הסרת המגירה'}</button>`:''}${delObjOk(o)&&o.type!=='cabinet'?`<button class="dmore ddel" type="button" data-dc="delobj">🗑 הסרת כל השידה</button>`:''}</div>`:''}</div>`}
 const delObjOk=o=>canEdit()&&((/^lk/.test(o.id)&&!!o.cat&&!isLiq(o.cat))||o.kind==='lbox');
 function dropChanges(month,pred){CHANGES=CHANGES.filter(c=>!(c.month===month&&pred(c.k)))}
 function afterRemove(sm,msg){recordDiff(sm,STATE.months);saveMeta();renderTodo();saveCur();rebuildAll();toast(msg);if(MODE==='demo')setSave('מצב הדגמה · השינויים לא נשמרים','warn')}
@@ -1955,7 +1955,7 @@ function openEditor(s){if(!B())return;{const t=navTop();if(!(t&&t.t==='editor'))
   if(s){const d=$('eb').querySelector(`[data-sec="${s}"]`);if(d)setTimeout(()=>d.scrollIntoView({block:'start',behavior:'smooth'}),60)}setTimeout(()=>$('closeE').focus({preventScroll:true}),300)}
 function closeEditorUI(){if(edOpen&&edSnap){try{recordDiff(JSON.parse(edSnap).months.map(normBlock),STATE.months)}catch(_){}}edOpen=false;$('editor').classList.remove('on');$('editor').setAttribute('aria-hidden','true');flush()}
 let rbT=null;function scheduleRebuild(now){clearTimeout(rbT);rbT=setTimeout(rebuildAll,now?0:350)}
-function rebuildAll(){derive();buildObjects();build3D();renderDock();if(panelObj){const o=objById(panelObj.id);if(o)openPanel(o,false);else closePanel()}}
+function rebuildAll(){if(typeof wzDrawers==='function')wzDrawers();derive();buildObjects();build3D();renderDock();if(panelObj){const o=objById(panelObj.id);if(o)openPanel(o,false);else closePanel()}}
 let armed=null;
 function arm(btn,txt){if(armed===btn){armed=null;return true}armed=btn;const old=btn.textContent;btn.textContent=txt;btn.classList.add('armed');setTimeout(()=>{if(armed===btn){armed=null;btn.textContent=old;btn.classList.remove('armed')}},4000);return false}
 $('eb').addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k)return;let v;
@@ -2279,6 +2279,24 @@ function wzPut(F,n,pairs){let c=wzCat(F,n);if(!c){c={name:n,man:true,subs:[]};F.
   for(const [sn,v] of pairs){const i=c.subs.findIndex(x=>key(x.name)===key(sn));if(v>0){if(i>=0)c.subs[i].avg=v;else c.subs.push({name:sn,avg:v,m:{},man:true})}else if(i>=0&&!Object.keys(c.subs[i].m||{}).length)c.subs.splice(i,1)}
   if(!c.subs.length)F.cats.splice(F.cats.indexOf(c),1)}
 const wzSv=(F,n,sn)=>{const c=wzCat(F,n),x=c&&c.subs.find(x=>key(x.name)===key(sn));return x&&x.avg!=null&&x.avg!==''?+x.avg:0};
+// the drawers of the funds in a house made by the guide: one drawer per job, named alike with the name of the job when there are more than one.
+// Each month the deposits of the payslip are added to the drawer: an estimate, until the user writes the real balance
+const WZF2=[['pen','קופות פנסיה','פנסיה'],['hish','קופות השתלמות','קרן השתלמות']];
+function wzDrawers(){const F=flowData();if(GDEMO||MODE!=='live'||!F||!bareHouse()||!STATE.months.length)return;const E=PREFS.est=Array.isArray(PREFS.est)?PREFS.est:[];let meta=false;const ch=new Set();
+  const cur=D&&D.cur?seqOf(D.cur.month):null,tail=l=>{const i=String(l).indexOf('\n');return i<0?'':String(l).slice(i)};
+  const rowOf=(b,cat,loc)=>{const h=b.holdings.find(h=>h.cat===cat);return h&&h.rows.find(r=>first(r.loc)===loc)};
+  for(const [f,cat,lb] of WZF2){const src=F.income.filter(x=>x.wz&&x.wz[f]>0),many=src.length>1;
+    for(const x of src){const want=many?lb+' - '+x.name:lb;let e=E.find(e=>e.f===f&&e.inc===x.name);
+      if(!e){const B0=STATE.months[viewIdx]||STATE.months[STATE.months.length-1],old=[want,lb,lb+' - '+x.name].find(l=>rowOf(B0,cat,l)&&!E.some(o=>o.cat===cat&&o.loc===l));
+        e={f,inc:x.name,cat,loc:old||want,s:seqOf(B0.month)??cur,w:{}};E.push(e);meta=true}
+      if(e.loc!==want){for(const b of STATE.months){const r=rowOf(b,cat,e.loc);if(r){r.loc=want+tail(r.loc);ch.add(b)}}e.loc=want;meta=true}
+      const dep=+x.wz[f]||0;
+      for(const b of STATE.months){const sq=seqOf(b.month);if(sq==null||sq<e.s||e.man)continue;const val=dep*(sq-e.s+1);let r=rowOf(b,cat,e.loc);
+        if(!r){let h=b.holdings.find(h=>h.cat===cat);if(!h){h={cat,kidFund:false,rows:[]};b.holdings.push(h)}r={loc:e.loc,amt:val};h.rows.push(r);ch.add(b)}
+        else{const prev=e.w[b.id];if((prev!=null&&r.amt!==prev)||(prev==null&&r.amt&&r.amt!==val&&!Object.values(e.w).includes(r.amt))){e.man=1;meta=true;break}if(r.amt!==val){r.amt=val;ch.add(b)}}
+        if(e.w[b.id]!==val){e.w[b.id]=val;meta=true}}}}
+  for(const b of ch)queueSave(b.id,monthDoc(b));if(meta)saveMeta()}
+const wzEst=(o,d)=>{const E=PREFS&&Array.isArray(PREFS.est)?PREFS.est:[];return !!(o&&o.cat&&d&&d.ref&&E.some(e=>!e.man&&e.cat===o.cat.cat&&e.loc===first(d.ref.loc)))};
 function wzHold(name,loc){const b=B();if(!b)return;let c=b.holdings.find(h=>!isLiq(h)&&h.cat===name);if(!c){c={cat:name,kidFund:false,rows:[]};b.holdings.push(c)}if(!c.rows.some(r=>r.loc===loc))c.rows.push({loc,amt:0})}
 function wzBub(html,cheer){const el=$('guide');el.hidden=false;document.body.classList.add('guiding');
   el.innerHTML=`<img class="gface${cheer?' cheer':''}" src="guide-face.jpg" alt=""><div class="gbub wzb" role="dialog" aria-live="polite"><button type="button" class="wzx" data-wz="pause" aria-label="הפסקה">✕</button><div class="gtx">${html}</div></div>`;
@@ -2347,7 +2365,7 @@ function wzAct(a){const F=ensureFlow(),el=$('guide'),val=n=>{const i=el.querySel
   if(a==='amt'){const x=F.income[WZ.ix];if(!x)return;const w={net:wzN(val('net')),tax:wzN(val('tax')),ni:wzN(val('ni')),pen:wzN(val('pen')),hish:wzN(val('hish'))};if(!w.net)return wzErr(WZ.gross?'צריך לכתוב את סכום הברוטו':'צריך לכתוב כמה נכנס לחשבון');
     if(WZ.gross&&el.querySelector('[name=kind]')){const g=w.net,n=g-w.tax-w.ni-w.pen-w.hish;if(n<=0)return wzErr('הניכויים גדולים מסכום הברוטו. כדאי לבדוק את הסכומים');w.net=n;w.gross=g}
     x.wz=w;x.exp=w.net+w.tax+w.ni+w.pen+w.hish;wzSync(F);const one=f=>F.income.filter(i=>i.wz&&i.wz[f]>0).length>1?' - '+x.name:'',bb=B(),hasP=bb&&bb.holdings.some(h=>h.cat==='קופות פנסיה');
-    if(w.pen||!hasP)wzHold('קופות פנסיה','פנסיה'+one('pen'));if(w.hish)wzHold('קופות השתלמות','קרן השתלמות'+one('hish'));saveCur();saveFlow();rebuildAll();wzGo('more');return}
+    if(!w.pen&&!hasP)wzHold('קופות פנסיה','פנסיה');saveCur();saveFlow();rebuildAll();wzGo('more');return}
   if(a==='up'){WZ.s='up';wzSave();$('guide').hidden=true;openUpload();return}
   if(a==='cat0'){wzGo('cats','first');return}
   const done=n=>{saveFlow();rebuildAll();toast('✓ '+n+' נשמר בחדר ההוצאות',2500);wzGo('cats')};
