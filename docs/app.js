@@ -1068,8 +1068,11 @@ function cmpPlan(){const F=flowData(),mp=CMP.mp,rows=CMP.rows,app=[],miss=[],cel
   CMP.plan={app,miss,ops};CMP.cells=cells;CMP.st='ok';cmpRender()}
 const cmpClean=t=>String(t||'').replace(/[()\n\r]/g,' ').replace(/\s+/g,' ').trim();
 // a name for an amount that moves: the businesses behind it if they are known, or else the name of its row
-function cmpLbl(F,c,s,q){const l=F.src&&F.src[enc(c.name,s.name)]&&F.src[enc(c.name,s.name)][q];const n=l&&l.length?[...new Set(l.map(x=>cmpClean(x[0])).filter(Boolean))].join(' + '):'';return n||cmpClean(s.name)}
-function cmpCh(F,c,s,q){const l=F.src&&F.src[enc(c.name,s.name)]&&F.src[enc(c.name,s.name)][q];return l&&l.length?l.map(x=>({a:x[1],l:cmpClean(x[0])+(x[2]?' '+x[2].split('-').reverse().slice(0,2).join('.'):'')})):null}
+// one kept charge: {t: business, a: amount, d: date}. The database cannot hold a list inside a list, so they are kept as objects
+const SE=x=>Array.isArray(x)?{t:x[0],a:x[1],d:x[2]}:x||{};
+const shortD=d=>{d=String(d||'');let m=d.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return +m[3]+'.'+(+m[2]);m=d.match(/^(\d{1,2})[\/.](\d{1,2})/);return m?+m[1]+'.'+(+m[2]):''};
+function cmpLbl(F,c,s,q){const l=F.src&&F.src[enc(c.name,s.name)]&&F.src[enc(c.name,s.name)][q];const n=l&&l.length?[...new Set(l.map(x=>cmpClean(SE(x).t)).filter(Boolean))].join(' + '):'';return n||cmpClean(s.name)}
+function cmpCh(F,c,s,q){const l=F.src&&F.src[enc(c.name,s.name)]&&F.src[enc(c.name,s.name)][q];return l&&l.length?l.map(SE).map(x=>({a:x.a,l:cmpClean(x.t)+(shortD(x.d)?' '+shortD(x.d):'')})):null}
 function cmpText(c){if(c.mode!=='lines'||!c.adds.length||(!c.old&&c.adds.length<2&&!c.split))return c.v;
   const first=c.split||!c.old?null:c.l0&&!/\(/.test(c.old)?c.old+' ('+cmpClean(c.l0)+')':c.old;
   return [first,...c.adds.map(x=>x.a+(cmpClean(x.l)?' ('+cmpClean(x.l)+')':''))].filter(x=>x!=null).join('\n')}
@@ -1077,8 +1080,8 @@ function cmpText(c){if(c.mode!=='lines'||!c.adds.length||(!c.old&&c.adds.length<
 // where the amounts of a row came from: the charges kept since v96, or else the businesses that were sent to it
 function cmpSrc(F,c,s,ms){const d=enc(c.name,s.name),sr=F.src&&F.src[d],out=[];
   // the charges kept may be only part of the amount: what came before they were kept, from another file or by hand is shown as the rest
-  if(sr)for(const q of ms){const l=sr[q];if(!l||!l.length)continue;const t=Math.round(l.reduce((x,e)=>x+(+e[1]||0),0)*100)/100,tot=cmpV(s.m[q]),rest=tot!=null?Math.round((tot-t)*100)/100:0;
-    out.push(esc(labelOf(q))+': '+l.map(([t,a,dt])=>esc(t)+' <span class="n">'+esc(fmt(a))+'</span>'+(dt?' <small>('+esc(dt)+')</small>':'')).join(' · ')
+  if(sr)for(const q of ms){const l=sr[q];if(!l||!l.length)continue;const t=Math.round(l.reduce((x,e)=>x+(+SE(e).a||0),0)*100)/100,tot=cmpV(s.m[q]),rest=tot!=null?Math.round((tot-t)*100)/100:0;
+    out.push(esc(labelOf(q))+': '+l.map(SE).map(({t,a,d:dt})=>esc(t)+' <span class="n">'+esc(fmt(a))+'</span>'+(dt?' <small>('+esc(dt)+')</small>':'')).join(' · ')
       +(Math.abs(rest)>=.011?`<br><b>סך התשלומים האלה: <span class="n">${esc(fmt(t))}</span>. עוד <span class="n">${esc(fmt(rest))}</span> הגיעו ממקור שהפרטים שלו לא נשמרו</b> <small>(קובץ שהועלה לפני שהתחלנו לשמור פרטים, למשל דף בנק, או סכום שהוזן ידנית)</small>`:''))}
   if(out.length)return '🧾 מאיפה זה הגיע: '+out.join('<br>');
   const bz=Object.keys(F.learn||{}).filter(k=>F.learn[k]===d&&k&&k[0]!=='#'),rl=F.rules&&F.rules.list?Object.keys(F.rules.list).filter(k=>F.rules.list[k]&&F.rules.list[k].d===d):[],ch=(F.chk||[]).filter(x=>x.row===d);
@@ -1482,7 +1485,7 @@ function upApply(){if(!UP||UP.busy)return;const F=ensureFlow();F.learn=F.learn||
     const r=Object.keys(per).length?upRow(F,g.dest,true,g.lock||PENRX.test(g.dest)||LOCKRX.test(g.dest)):upRow(F,g.dest,false)||{u:{},m:{}};if(!r)continue;r.u=r.u&&typeof r.u==='object'?r.u:{};
     // where each amount came from: the charges behind it, kept to show later (F.src[row][month])
     {const sr=((F.src=F.src||{})[g.dest]=F.src[g.dest]||{});for(const q in per)if(r.u[q]==null&&!add)sr[q]=[];
-     for(const it of g.items){const l=sr[it.seq]=sr[it.seq]||[];const e0=[String(it.desc||'').slice(0,50),Math.round((inc?-it.v:it.v)*100)/100,String(it.date||'').slice(0,10)];if(l.some(x=>x[0]===e0[0]&&x[1]===e0[1]&&x[2]===e0[2]))continue;l.push([String(it.desc||'').slice(0,50),Math.round((inc?-it.v:it.v)*100)/100,String(it.date||'').slice(0,10)]);if(l.length>40)l.shift()}}
+     for(const it of g.items){const l=sr[it.seq]=(sr[it.seq]||[]).map(SE);const e0={t:String(it.desc||'').slice(0,50),a:Math.round((inc?-it.v:it.v)*100)/100,d:String(it.date||'').slice(0,10)};if(l.some(x=>x.t===e0.t&&x.a===e0.a&&x.d===e0.d))continue;l.push(e0);if(l.length>40)l.shift()}}
     for(const s in per){const v=Math.round(per[s]*100)/100;const base=r.u[s]!=null?+r.u[s]:add?(+r.m[s]||0):0;r.u[s]=Math.round((base+v)*100)/100;nr++}
     if(g.how==='guess'||g.how==='check')for(const q in pc)F.chk=(F.chk||[]).filter(x=>!(x.seq===+q&&x.row===g.dest&&x.label===g.label)).concat({id:Math.random().toString(36).slice(2,9),seq:+q,row:g.dest,label:g.label,amt:Math.round(pc[q]*100)/100,note:g.how==='check'?(g.note||'לבירור'):'',at:Date.now()}).slice(-150);
     if(r.newr){delete r.newr;const vs=Object.values(r.u).map(Number);r.exp=Math.round(sum(vs)/vs.length)}}
