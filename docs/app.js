@@ -2287,7 +2287,7 @@ const wzErr=t=>{const p=$('guide').querySelector('.wzerr');if(p){p.textContent=t
 function wzStart(){if(!wzOn())return;if(LAY)exitLay();closeCardNow();if(panelObj)closePanelUI();closeAddUI();
   // a house of a user that was made before the guide existed: the guide starts from an empty house, only if the user agrees
   if(!bareHouse()){WZ={s:'reset',ix:-1,ci:0};wzBtnUpd();goRoom('all');walkTo([1500,1880]);wzBub('🏗️ כדי לבנות את בית הכספים צעד אחר צעד, מתחילים <b>מבית ריק</b>.<br>⚠️ כל הרהיטים, המגירות, הסכומים, ההכנסות וההוצאות שכבר יש בבית הזה <b>יימחקו</b>.<br>להמשיך?<div class="wzb2"><button type="button" data-wz="reset">כן, להתחיל מבית ריק</button><button type="button" class="sec" data-wz="keep">לא, להשאיר את הבית</button></div>');return}const o=wzStore();WZ={s:'hi',ix:-1,ci:0};
-  if(o){WZ.ix=o.ix??-1;WZ.ci=o.ci||0;WZ.s=o.s==='up'?'upd':o.s==='amt'?'how':/^(cat|cf|car|carN|tel\d?)$/.test(o.s)?'cats':o.s||'hi';const F=flowData();if(/^(name|how)$/.test(WZ.s)&&!(F&&F.income[WZ.ix]))WZ.s='inc'}
+  if(o){WZ.ix=o.ix??-1;WZ.ci=o.ci||0;WZ.s=o.s==='up'?'upd':o.s==='amt'?'how':/^(cat|catx|cf|car|carN|tel\d?)$/.test(o.s)?'cats':o.s||'hi';const F=flowData();if(/^(name|how)$/.test(WZ.s)&&!(F&&F.income[WZ.ix]))WZ.s='inc'}
   wzBtnUpd();wzGo(WZ.s)}
 function wzPause(){WZ=null;$('guide').hidden=true;document.body.classList.remove('guiding');walkerHide();wzBtnUpd()}
 const wzHint=()=>WZ&&WZ.gross?'המיסים, הפנסיה וקרן ההשתלמות יורדים מסכום הברוטו, ומה שנשאר הוא מה שנכנס לבנק.':'המיסים, הפנסיה וקרן ההשתלמות הם בנוסף לסכום שנכנס לבנק.';
