@@ -1621,6 +1621,10 @@ function bindLay(el){let drag=null;
     if(!LAY.sel||LAY.sel.t!==l.t||LAY.sel.id!==l.id)return;
     e.stopPropagation();e.preventDefault();
     const p=floorAt(e);if(!p)return;drag={g,p0:p,g0:g.position.clone(),id:e.pointerId,moved:false,x:e.clientX,y:e.clientY};R3.controls.enabled=false},true);
+  // a long press outside "arranging the house": selects the item under the finger, and the same finger can go on and drag it
+  el.__layGrab=e=>{const g=layHit(e);if(!g||!canEdit()||PLACE||GDEMO)return false;const l=g.userData.lay;enterLay();if(!LAY)return false;LAY.sel={t:l.t,id:l.id};layHilite();layBar();
+    try{navigator.vibrate&&navigator.vibrate(30)}catch(_){}const p=floorAt(e);if(p){drag={g,p0:p,g0:g.position.clone(),id:e.pointerId,moved:false,x:e.clientX,y:e.clientY};R3.controls.enabled=false}
+    toast('✋ האלמנט סומן: גוררים אותו באצבע. כשמסיימים לוחצים "יציאה מסידור" למעלה',3500);return true};
   addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4)return;drag.moved=true;const p=floorAt(e);if(!p)return;
     drag.g.position.set(drag.g0.x+p.x-drag.p0.x,drag.g0.y,drag.g0.z+p.z-drag.p0.z);if(LAYHL)LAYHL.position.set(LAYHL.userData.c0.x+p.x-drag.p0.x,LAYHL.userData.c0.y,LAYHL.userData.c0.z+p.z-drag.p0.z);dirty=true});
   const end=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;R3.controls.enabled=true;if(!d.moved)return;
@@ -1646,7 +1650,11 @@ function bindInput(){
   el.addEventListener('contextmenu',e=>e.preventDefault());
   if(matchMedia('(pointer:coarse)').matches)$('hint').textContent='אצבע אחת מזיזה · צביטה לזום · סיבוב בשתי אצבעות מסובב את הבית · לחיצה על מגירה פותחת אותה';
   else $('hint').textContent='גרירה מזיזה · גרירה בכפתור ימני מסובבת · גלגלת לזום · לחיצה על מגירה פותחת אותה';
-  el.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now(),n:(down&&down.n)||0}});
+  let lp=null;const lpOff=()=>{if(lp){clearTimeout(lp.t);lp=null}};
+  el.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now(),n:(down&&down.n)||0};lpOff();
+    if(LAY||!e.isPrimary||e.button>0||!canEdit())return;const ev={clientX:e.clientX,clientY:e.clientY,pointerId:e.pointerId};lp={x:e.clientX,y:e.clientY,t:setTimeout(()=>{lp=null;if(el.__layGrab(ev))down=null},550)}});
+  el.addEventListener('pointermove',e=>{if(lp&&(!e.isPrimary||Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>8))lpOff()});
+  el.addEventListener('pointerup',lpOff);el.addEventListener('pointercancel',lpOff);el.addEventListener('pointerdown',e=>{if(!e.isPrimary)lpOff()});
   el.addEventListener('pointerup',e=>{if(!down)return;const mv=Math.hypot(e.clientX-down.x,e.clientY-down.y),dt=performance.now()-down.t;down=null;if(LAY){if(mv<=7&&dt<=600){const g=layHit(e),l=g&&g.userData.lay;LAY.sel=l?{t:l.t,id:l.id}:null;layHilite();layBar()}return}if(mv>7||dt>600)return;
     const hits=pick(e);
     if(PLACE){const g=hits.find(x=>x.object.userData.ghost);if(g){chooseGhost(g.object.userData.ghost);return}
