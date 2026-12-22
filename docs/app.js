@@ -2285,10 +2285,17 @@ const WZF2=[['pen','קופות פנסיה','פנסיה'],['hish','קופות ה�
 function wzDrawers(){const F=flowData();if(GDEMO||MODE!=='live'||!F||!bareHouse()||!STATE.months.length)return;const E=PREFS.est=Array.isArray(PREFS.est)?PREFS.est:[];let meta=false;const ch=new Set();
   const cur=D&&D.cur?seqOf(D.cur.month):null,tail=l=>{const i=String(l).indexOf('\n');return i<0?'':String(l).slice(i)};
   const rowOf=(b,cat,loc)=>{const h=b.holdings.find(h=>h.cat===cat);return h&&h.rows.find(r=>first(r.loc)===loc)};
+  // each job has a fixed id, so a drawer follows its job also when the job is renamed
+  let fl=false;for(const x of F.income)if(x.wz&&!x.wz.id){x.wz.id=Math.random().toString(36).slice(2,9);fl=true}if(fl)saveFlow();
+  for(const e of E)if(!e.id){const x=F.income.find(x=>x.wz&&x.name===e.inc);if(x){e.id=x.wz.id;meta=true}}
+  // a drawer whose job was renamed before the ids: it goes back to its job, and a drawer made by mistake for the new name is removed
+  for(const e of E.filter(e=>!e.id)){const ix=x=>{const o=E.find(o=>o!==e&&o.f===e.f&&o.id===x.wz.id);return o?E.indexOf(o):1e9};const x=F.income.filter(x=>x.wz&&x.wz[e.f]>0&&ix(x)>E.indexOf(e)).sort((a,b)=>ix(b)-ix(a))[0];if(!x)continue;
+    const dup=E.find(o=>o!==e&&o.f===e.f&&o.id===x.wz.id);if(dup){for(const b of STATE.months){const h=b.holdings.find(h=>h.cat===dup.cat);const i=h?h.rows.findIndex(r=>first(r.loc)===dup.loc):-1;if(i>=0){h.rows.splice(i,1);ch.add(b)}}E.splice(E.indexOf(dup),1)}
+    e.id=x.wz.id;meta=true}
   for(const [f,cat,lb] of WZF2){const src=F.income.filter(x=>x.wz&&x.wz[f]>0),many=src.length>1;
-    for(const x of src){const want=many?lb+' - '+x.name:lb;let e=E.find(e=>e.f===f&&e.inc===x.name);
+    for(const x of src){const want=many?lb+' - '+x.name:lb;let e=E.find(e=>e.f===f&&e.id===x.wz.id);if(e&&e.inc!==x.name){e.inc=x.name;meta=true}
       if(!e){const B0=STATE.months[viewIdx]||STATE.months[STATE.months.length-1],old=[want,lb,lb+' - '+x.name].find(l=>rowOf(B0,cat,l)&&!E.some(o=>o.cat===cat&&o.loc===l));
-        e={f,inc:x.name,cat,loc:old||want,s:seqOf(B0.month)??cur,w:{}};E.push(e);meta=true}
+        e={f,id:x.wz.id,inc:x.name,cat,loc:old||want,s:seqOf(B0.month)??cur,w:{}};E.push(e);meta=true}
       if(e.loc!==want){for(const b of STATE.months){const r=rowOf(b,cat,e.loc);if(r){r.loc=want+tail(r.loc);ch.add(b)}}e.loc=want;meta=true}
       const dep=+x.wz[f]||0;
       for(const b of STATE.months){const sq=seqOf(b.month);if(sq==null||sq<e.s||e.man)continue;const val=dep*(sq-e.s+1);let r=rowOf(b,cat,e.loc);
