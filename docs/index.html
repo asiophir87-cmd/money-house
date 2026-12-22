@@ -6,7 +6,7 @@
 /* עדכון אוטומטי: האתר בודק כל דקה (וגם בכל חזרה אליו) אם עלתה גרסה חדשה.
    אם כן, הוא שומר קודם את כל מה שבאמצע (window.__beforeUpdate באפליקציה) ואז נטען מחדש בגרסה החדשה,
    גם אם הוא פתוח באמצע עבודה. בכל עדכון קוד מעלים את המספר כאן ואת docs/version.txt לאותו מספר. */
-(function(){var V='83';window.APP_V=V;var busy=false,going=false;
+(function(){var V='84';window.APP_V=V;var busy=false,going=false;
 function go(t){if(going)return;going=true;
   var d=document.createElement('div');d.textContent='מתעדכן לגרסה חדשה…';d.style.cssText='position:fixed;z-index:99;left:50%;top:14px;transform:translateX(-50%);background:#3a2a1c;color:#fff8ec;padding:8px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)';
   (document.body||document.documentElement).appendChild(d);
@@ -299,6 +299,11 @@ body:has(#editor.on) #wzBtn,body:has(#addDlg) #wzBtn,body.guiding #wzBtn{display
 #guide .wzr small{display:block;font-weight:400;font-size:11.5px;color:#9a8670}
 #guide .wzr .wzin{width:110px;flex:none;margin-top:4px;text-align:left;direction:ltr}
 #guide .wzb2{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+#guide .wzseg{display:flex;gap:0;margin-top:8px;border:1.5px solid #d9c9b3;border-radius:999px;overflow:hidden}
+#guide .wzseg label{flex:1;text-align:center;padding:7px 4px;font-weight:700;font-size:14px;cursor:pointer;background:#fffdf9}
+#guide .wzseg label:has(input:checked){background:#2e9b4f;color:#fff}
+#guide .wzseg input{display:none}
+#guide .wzhint{font-size:12.5px;margin:6px 0 0}
 #guide .wzerr{color:#b3261e;font-size:13px;margin:6px 0 0}
 #guide .muted{color:#9a8670}
 #layBar{position:fixed;z-index:23;left:50%;transform:translateX(-50%);top:122px;width:max-content;max-width:calc(100% - 20px);background:#2e9b4f;color:#fff;border-radius:16px;padding:8px 10px;font-weight:700;font-size:13.5px;display:flex;flex-direction:column;gap:6px;align-items:center;box-shadow:0 4px 12px rgba(0,0,0,.2);text-align:center}
@@ -374,6 +379,6 @@ body.editmode .plate.fin strong{border-bottom:2px dashed #8a5a32;cursor:text}bod
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=83"></script>
+<script src="app.js?v=84"></script>
 </body>
 </html>

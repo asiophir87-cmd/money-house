@@ -2261,6 +2261,7 @@ function wzStart(){if(!wzOn())return;if(LAY)exitLay();closeCardNow();if(panelObj
   if(o){WZ.ix=o.ix??-1;WZ.ci=o.ci||0;WZ.s=o.s==='up'?'upd':o.s==='amt'?'how':o.s||'hi';const F=flowData();if(/^(name|how)$/.test(WZ.s)&&!(F&&F.income[WZ.ix]))WZ.s='inc'}
   wzBtnUpd();wzGo(WZ.s)}
 function wzPause(){WZ=null;$('guide').hidden=true;document.body.classList.remove('guiding');walkerHide();wzBtnUpd()}
+const wzHint=()=>WZ&&WZ.gross?'המיסים, הפנסיה וקרן ההשתלמות יורדים מסכום הברוטו, ומה שנשאר הוא מה שנכנס לבנק.':'המיסים, הפנסיה וקרן ההשתלמות הם בנוסף לסכום שנכנס לבנק.';
 function wzRow(lbl,name,v,hint){return `<label class="wzr"><span>${lbl}${hint?`<small>${hint}</small>`:''}</span><input class="wzin" name="${name}" inputmode="decimal" value="${v?esc(String(v)):''}" placeholder="0"></label>`}
 function wzGo(s,extra){if(!WZ)return;WZ.s=s;wzSave();const F=ensureFlow(),x=F.income[WZ.ix],n=F.income.filter(i=>i.wz).length,B2='<p class="wzerr" hidden></p>';
   const go=(r,at,ch)=>{goRoom(r);if(at)walkTo(at,ch)};
@@ -2271,7 +2272,7 @@ function wzGo(s,extra){if(!WZ)return;WZ.s=s;wzSave();const F=ensureFlow(),x=F.in
   if(s==='busy'){wzBub('⏳ קורא את התלוש… זה לוקח כמה שניות.');return}
   if(s==='amt'){const p=extra||{};go('income',[760,-760]);
     wzBub(`${p.from?'✓ קראתי את התלוש. כדאי לבדוק שהסכומים נכונים:':`✍️ <b>${esc(x?x.name:'')}</b>: כמה נכנס כל חודש?`}${p.from&&!p.tax&&!p.ni?'<br><small class="muted">מס הכנסה וביטוח לאומי לא נקראו מהתלוש. אפשר להשלים אותם כאן.</small>':''}
-      <div class="wzf">${wzRow('💵 נכנס לחשבון (נטו)','net',p.net,'הסכום שמגיע לבנק')}${wzRow('🏛️ מס הכנסה','tax',p.tax,'לא חובה')}${wzRow('🛡️ ביטוח לאומי ומס בריאות','ni',p.ni,'לא חובה')}${wzRow('🐷 הפקדה לפנסיה','pen',p.pen,'עובד ומעסיק יחד, לא חובה')}${wzRow('📚 הפקדה לקרן השתלמות','hish',p.hish,'לא חובה')}</div>${B2}
+      ${p.from?'':`<div class="wzseg" role="radiogroup"><label><input type="radio" name="kind" value="net"${WZ.gross?'':' checked'}>נטו לבנק</label><label><input type="radio" name="kind" value="gross"${WZ.gross?' checked':''}>ברוטו</label></div><p class="wzhint muted">${wzHint()}</p>`}<div class="wzf">${wzRow(WZ.gross&&!p.from?'💵 סכום ברוטו':'💵 נכנס לחשבון (נטו)','net',p.net,WZ.gross&&!p.from?'לפני כל הניכויים':'הסכום שמגיע לבנק')}${wzRow('🏛️ מס הכנסה','tax',p.tax,'לא חובה')}${wzRow('🛡️ ביטוח לאומי ומס בריאות','ni',p.ni,'לא חובה')}${wzRow('🐷 הפקדה לפנסיה','pen',p.pen,'עובד ומעסיק יחד, לא חובה')}${wzRow('📚 הפקדה לקרן השתלמות','hish',p.hish,'לא חובה')}</div>${B2}
       <div class="wzb2"><button type="button" data-wz="amt">שמירה</button><button type="button" class="sec" data-wz="go:how">חזרה</button></div>`);return}
   if(s==='more'){go('flow',[1300,-300],true);const pen=F.income.some(i=>i.wz&&i.wz.pen);
     wzBub(`🎉 העץ של <b>${esc(x?x.name:'')}</b> מוכן!<br>המטבעות נופלות מהעץ לקופסת ההכנסות, עוברות בחדר ההוצאות, וחלק מהן קופצות ל<b>מיסים למדינה</b> ול<b>ביטוח לאומי</b>. שאר הכסף מגיע לקופסה שבקצה חדר ההוצאות${pen?', וממנה ההפקדות ממשיכות לשידות בחדר הכספים הנעולים':''}.<br><br><b>האם יש מקור הכנסה נוסף?</b><div class="wzb2"><button type="button" data-wz="go:inc">כן</button><button type="button" class="sec" data-wz="go:a1">לא</button></div>`,true);return}
@@ -2305,7 +2306,8 @@ function wzAct(a){const F=ensureFlow(),el=$('guide'),val=n=>{const i=el.querySel
   if(a.startsWith('go:')){wzGo(a.slice(3));return}
   if(a==='newinc'){const k=F.income.length+1;F.income.push({name:'מקור הכנסה '+k,exp:0,m:{},man:true,wz:{net:0}});WZ.ix=F.income.length-1;wzSync(F);saveFlow();rebuildAll();wzGo('name');return}
   if(a==='name'){const v=($('wzName').value||'').trim();if(!v)return wzErr('צריך לכתוב שם');if(F.income.some((x,i)=>i!==WZ.ix&&key(x.name)===key(v)))return wzErr('כבר יש מקור הכנסה בשם הזה');F.income[WZ.ix].name=v;wzSync(F);saveFlow();rebuildAll();wzGo('how');return}
-  if(a==='amt'){const x=F.income[WZ.ix];if(!x)return;const w={net:wzN(val('net')),tax:wzN(val('tax')),ni:wzN(val('ni')),pen:wzN(val('pen')),hish:wzN(val('hish'))};if(!w.net)return wzErr('צריך לכתוב כמה נכנס לחשבון');
+  if(a==='amt'){const x=F.income[WZ.ix];if(!x)return;const w={net:wzN(val('net')),tax:wzN(val('tax')),ni:wzN(val('ni')),pen:wzN(val('pen')),hish:wzN(val('hish'))};if(!w.net)return wzErr(WZ.gross?'צריך לכתוב את סכום הברוטו':'צריך לכתוב כמה נכנס לחשבון');
+    if(WZ.gross&&el.querySelector('[name=kind]')){const g=w.net,n=g-w.tax-w.ni-w.pen-w.hish;if(n<=0)return wzErr('הניכויים גדולים מסכום הברוטו. כדאי לבדוק את הסכומים');w.net=n;w.gross=g}
     x.wz=w;x.exp=w.net+w.tax+w.ni+w.pen+w.hish;wzSync(F);const one=f=>F.income.filter(i=>i.wz&&i.wz[f]>0).length>1?' - '+x.name:'',bb=B(),hasP=bb&&bb.holdings.some(h=>h.cat==='קופות פנסיה');
     if(w.pen||!hasP)wzHold('קופות פנסיה','פנסיה'+one('pen'));if(w.hish)wzHold('קופות השתלמות','קרן השתלמות'+one('hish'));saveCur();saveFlow();rebuildAll();wzGo('more');return}
   if(a==='up'){WZ.s='up';wzSave();$('guide').hidden=true;openUpload();return}
@@ -2318,6 +2320,7 @@ function wzAct(a){const F=ensureFlow(),el=$('guide'),val=n=>{const i=el.querySel
   if(a==='done'){PREFS.wizDone=1;saveMeta();try{localStorage.removeItem(WZK)}catch(_){}wzPause();rebuildAll();return}}
 $('guide').addEventListener('click',e=>{const b=e.target.closest('[data-wz]');if(b&&WZ)wzAct(b.dataset.wz)});
 $('guide').addEventListener('change',e=>{const f=e.target.closest('[data-wzf]');if(f&&f.files&&f.files[0]&&WZ)wzSlip(f.files[0])});
+$('guide').addEventListener('change',e=>{const r=e.target;if(!WZ||r.name!=='kind')return;WZ.gross=r.value==='gross';const row=r.closest('.gtx').querySelector('[name=net]').closest('.wzr').querySelector('span');row.innerHTML=WZ.gross?'💵 סכום ברוטו<small>לפני כל הניכויים</small>':'💵 נכנס לחשבון (נטו)<small>הסכום שמגיע לבנק</small>';const h=$('guide').querySelector('.wzhint');if(h)h.textContent=wzHint()});
 $('guide').addEventListener('input',e=>{const i=e.target;if(!WZ||WZ.s!=='left'||!/^(inv|liq)$/.test(i.name))return;const o=$('guide').querySelector(`[name=${i.name==='inv'?'liq':'inv'}]`);if(o)o.value=Math.max(0,WZ.free-wzN(i.value))});
 $('guide').addEventListener('keydown',e=>{if(e.key!=='Enter'||!WZ||!e.target.matches('input'))return;e.preventDefault();const b=$('guide').querySelector('.wzb2 button:not(.sec)');if(b)b.click()});
 // the orange button can be dragged anywhere on the screen; a short tap opens the guide. Its place is kept on this device
