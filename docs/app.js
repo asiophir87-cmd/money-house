@@ -122,13 +122,20 @@ const COLS=['#3f5d91','#2e8c86','#e3b53a','#d9708e','#8b6cc6','#c74f88','#e8873a
 const shortName=s=>{let t=first(s).split(' - ')[0].replace(/\s*\(.*$/,'').trim();
   const map=[['קופת גמל "הראל"','גמל הראל · ילדים'],['חיסכון לכל ילד','חיסכון לכל ילד'],['קופות גמל נוספות','גמל נוספות'],['קופות השתלמות','השתלמות'],['קופות פנסיה','פנסיה']];
   for(const [a,b] of map)if(t.startsWith(a))return b;return t.length>18?t.slice(0,17)+'…':t};
+// a piece of furniture placed in the old plan, moved by the middle of it to the new one
+function obMove(g){const cu=g.u+g.wu/2,cv=g.v+g.wv/2,[nu,nv]=mv0(cu,cv);return {...g,u:g.u+nu-cu,v:g.v+nv-cv}}
 function place(sl,w,d,h){return sl.f==='v'?{u:sl.at-w/2,v:sl.wall+28,wu:w,wv:d,h,f:'v'}:{u:sl.wall+28,v:sl.at-w/2,wu:d,wv:w,h,f:'u'}}
 function spare(r,i){const cols=3;return {u:r[0]+260+(i%cols)*220,v:r[1]+430+Math.floor(i/cols)*200,f:'v'}}
 
 /* ---------- house plan (plan units: 100 = 1 metre) ---------- */
-const CELLS={liquid:[0,1000,1000,2000],locked:[1000,0,2200,1000],kids:[2200,0,3000,1000],hall:[1000,1000,2000,2000],trend:[2000,1000,3000,2000],garden:[1000,2000,2750,2750]};
+// the rooms stand in a cross: in the middle row ייעוד | נזילים | מרכז הבית | נעולים | ילדים, the trend room above the hall, and below the hall the expenses and then the income.
+// the things of each room are still written in the old plan (OC); MV moves a point of the old plan to its place in the new one, room by room
+const OC={liquid:[0,1000,1000,2000],locked:[1000,0,2200,1000],kids:[2200,0,3000,1000],hall:[1000,1000,2000,2000],trend:[2000,1000,3000,2000],garden:[1000,2000,2750,2750]};
+const CELLS={liquid:[0,1000,1000,2000],locked:[2000,1000,3200,2000],kids:[3200,1000,4000,2000],hall:[1000,1000,2000,2000],trend:[1000,0,2000,1000],garden:[2500,2000,4250,2750]};
+function mv0(u,v){if(v>=2000)return u<1000?[u-1000,v-875]:[u+1500,v];if(v<1000&&u>=1000)return [u+1000,v+1000];if(v>=1000&&u>=2000)return [u-1000,v-1000];return [u,v]}
+let MVOFF=false;const MV=(u,v)=>MVOFF?[u,v]:mv0(u,v);
 const NAMES={liquid:'היכן נמצאים הכספים הנזילים',locked:'כספים נעולים',hall:'מרכז הבית',kids:'פינת הילדים',trend:'חדר המגמה',garden:'החצר',split:'מה הייעוד של הכספים',all:'כל הבית'};
-const SPLITR=[0,2000,1000,2750],KGATE=[400,620];
+const SPLITR=[-1000,1125,0,1875],KGATE=[400,620],KG2=[KGATE[0]+1000,KGATE[1]+1000];
 /* zones inside the liquid room */
 const ZR={bank:[60,1040,480,1380],cash:[510,1040,730,1380],apps:[740,1040,980,1380],inv:[40,1400,440,1980]};
 const ZN=[['bank','בנקים','#e3effa','#5b93cc'],['inv','השקעות','#e6f4e0','#5aa86a'],['cash','מזומנים','#fff4d2','#e0b53a'],['apps','אפליקציות תשלומים','#f1e6fa','#9a6fcf']];
@@ -162,10 +169,10 @@ function drawersOf(o,c,p){
   return [];
 }
 let OBJ=[];
-function buildObjects(){
+function buildObjects(){layMig();
   const o=[];const b=D.cur;if(!b){OBJ=o;return}
   const c=calc(b),p=calc(D.prev);
-  const put=(room,items,slots,dims)=>{let sp=0;items.forEach((it,i)=>{const sl=slots[i];const [w,d,h,type]=typeof dims==='function'?dims(it,i):dims;const g=sl?place(sl,w,d,h):{...spare(CELLS[room],sp++),wu:w,wv:d,h};o.push({...it,room,...g,type,short:it.short||shortName(it.title)})})};
+  const put=(room,items,slots,dims)=>{let sp=0;items.forEach((it,i)=>{const sl=slots[i];const [w,d,h,type]=typeof dims==='function'?dims(it,i):dims;const g=sl?place(sl,w,d,h):{...spare(OC[room],sp++),wu:w,wv:d,h};o.push({...it,room,...g,type,short:it.short||shortName(it.title)})})};
   {const rows=(c.liq?.rows||[]).map((r,i)=>({id:'liq'+i,kind:'safe',row:r,title:r.loc,total:r.amt,delta:p&&p.liq?dlt(r.amt,findRow(p.liq,r.loc)?.amt):null,color:COLS[i%COLS.length],grp:liqGroup(r.loc)}));
    const boxOf=r=>{const bk=PREFS.lrow[key(r.loc)];return bk&&PREFS.lbox[bk]?bk:null};
    const boxes=Object.entries(PREFS.lbox).map(([bk,bx_])=>{const rs=rows.filter(x=>boxOf(x.row)===bk);
@@ -189,7 +196,7 @@ function buildObjects(){
   // the kids' funds stand like gateposts at the entrance of the kids corner
   const GP=[[KGATE[0]-150,'#e98fb0'],[KGATE[1]+30,'#6fb6e0'],[60,'#9fdc9a'],[820,'#f6d55c']];
   c.locked.filter(isKidFund).forEach((cat,i)=>{const g=GP[i];const base=lockObj(cat,'kg'+i,g?g[1]:COLS[i%COLS.length]);
-    o.push({...base,onote:/הראל/.test(cat.cat)?'תוספת 207 ש"ח לכל אחד בכל חודש מקצבת הילדים':/חיסכון לכל ילד/.test(cat.cat)?'תוספת 116 ש"ח לכל אחד בכל חודש':'',room:'locked',gate:true,...(g?{u:2010,v:g[0]}:spare(CELLS.locked,i)),wu:170,wv:120,h:175,f:'v',type:'dresser',short:shortName(cat.cat)})});
+    o.push({...base,onote:/הראל/.test(cat.cat)?'תוספת 207 ש"ח לכל אחד בכל חודש מקצבת הילדים':/חיסכון לכל ילד/.test(cat.cat)?'תוספת 116 ש"ח לכל אחד בכל חודש':'',room:'locked',gate:true,...(g?{u:2010,v:g[0]}:spare(OC.locked,i)),wu:170,wv:120,h:175,f:'v',type:'dresser',short:shortName(cat.cat)})});
   // the general (non-kids) money of the Harel kids' fund is shown as a drawer in the provident-funds dresser
   {const kf=c.locked.find(x=>isKidFund(x)&&x.cat.includes('הראל')),gr=kf&&kf.rows.find(r=>/^כללי/.test(first(r.loc)));
    const kgO=kf&&o.find(x=>x.cat===kf),gm=o.find(x=>/^lk/.test(x.id)&&x.cat&&x.cat.cat.includes('גמל')&&!x.cat.cat.includes('פנסיה'));
@@ -209,6 +216,7 @@ function buildObjects(){
     ob.h=ob.type==='dresser'?Math.max(100,need):Math.max(ob.h,need);
     if(ob.type==='dresser'||ob.room==='kids')ob.roof=true;
     if(cols===2){const al=ob.f==='v'?'wu':'wv';const w=Math.max(ob[al],240),dx=(w-ob[al])/2;if(ob.f==='v')ob.u-=dx;else ob.v-=dx;ob[al]=w}}
+  for(const ob of o)Object.assign(ob,obMove(ob));
   for(const ob of o){const L=layOf('obj',layKey(ob));if(!L)continue;if(L.f&&L.f!==ob.f){const t=ob.wu;ob.wu=ob.wv;ob.wv=t;ob.f=L.f}ob.u=L.u;ob.v=L.v;ob.rot=L.r||0;ob.sc=L.s||1}
   o.push({id:'tv',room:'trend',kind:'tv',title:'מגמת ההון',short:'מגמת ההון',total:L?L.total:c.total,delta:L?L.delta:null,color:'#7fb4e6'});
   OBJ=o;
@@ -260,7 +268,7 @@ function wall3(par,axis,at,a,b,h,doors=[],col='#f5ede0',th=-20,ext=true){
 }
 // a rug the person can move, turn and resize (and its text), saved in PREFS.layout.rug[id]
 function rugG(par,id,r,c1,c2,text,tb){const L=layOf('rug',id)||{};
-  const w0=r[2]-r[0],h0=r[3]-r[1],cx=r[0]+w0/2,cv=r[1]+h0/2,s=L.s||1,ts=L.ts||1,u=L.u??cx,v=L.v??cv;
+  const w0=r[2]-r[0],h0=r[3]-r[1],cx=r[0]+w0/2,cv=r[1]+h0/2,s=L.s||1,ts=L.ts||1,[mu,mw]=MV(cx,cv),u=L.u??mu,v=L.v??mw;
   const g=new THREE.Group();g.position.set(u*K,0,v*K);g.rotation.y=L.r||0;g.userData.lay={t:'rug',id,u,v,text:!!text};par.add(g);
   const w=w0*s,h=h0*s;rug3(g,[-w/2,-h/2,w/2,h/2],c1,c2);
   if(text){const [tu,tv,tw,th]=tb,ox=(tu+tw/2-cx)*s,oy=(tv+th/2-cv)*s,W=tw*s*ts,H=th*s*ts;floorText(g,text[0],ox-W/2,oy-H/2,W,H,text[1])}
@@ -271,10 +279,16 @@ function rugG(par,id,r,c1,c2,text,tb){const L=layOf('rug',id)||{};
 const bareHouse=()=>{try{return !!(PREFS&&PREFS.bare)}catch(_){return false}};
 const newBare=()=>{try{return !!(FB&&MODE==='live'&&user&&!isAdminDev(user.uid))}catch(_){return false}};
 const DECOR=/^(arch|bed|bench|bush|cab|car|chair|desk|lamp|p-|sand|sofa|table|tv)/;
-function decoG(par,id,cu,cv,fn){if(DECOR.test(id)&&bareHouse())return new THREE.Group();const L=layOf('deco',id)||{},u=L.u??cu,v=L.v??cv;
+function decoG(par,id,cu,cv,fn){if(DECOR.test(id)&&bareHouse())return new THREE.Group();const L=layOf('deco',id)||{},[mu,mw]=MV(cu,cv),u=L.u??mu,v=L.v??mw;
   const g=new THREE.Group();g.position.set(u*K,0,v*K);g.rotation.y=L.r||0;if(L.s)g.scale.setScalar(L.s);g.userData.lay={t:'deco',id,u,v};par.add(g);
   const inner=new THREE.Group();inner.position.set(-cu*K,0,-cv*K);g.add(inner);fn(inner);return g}
-const decoAt=(id,cu,cv)=>{const L=layOf('deco',id)||{};return [L.u??cu,L.v??cv]};
+const decoAt=(id,cu,cv)=>{const L=layOf('deco',id)||{},[mu,mw]=MV(cu,cv);return [L.u??mu,L.v??mw]};
+// the saved places of rugs and furniture were in the old plan: once, they move with their room (the things of the income and expenses go back to their places)
+function layMig(){const L=PREFS&&PREFS.layout;if(!L||L.v===2)return;let ch=false;
+  for(const t of ['rug','obj','deco']){const m=L[t];if(!m)continue;for(const id of Object.keys(m)){const e=m[id];if(!e||e.u==null||e.v==null)continue;ch=true;
+    if((t==='rug'&&/^(inc|exp2)$/.test(id))||(t==='deco'&&/^(f|p-f)/.test(id))||e.v<0){delete m[id];continue}
+    const c=t==='obj'?60:0,[nu,nv]=mv0(e.u+c,e.v+c);e.u=nu-c;e.v=nv-c}}
+  L.v=2;try{if(ch&&MODE==='live')saveMeta()}catch(_){}}
 const layOf=(t,id)=>{const m=PREFS.layout&&PREFS.layout[t];return m&&m[id]};
 const layKey=ob=>ob.kind==='safe'&&ob.row?'r:'+key(first(ob.row.loc)):ob.cat&&/^(lk|kg)/.test(ob.id)?'c:'+key(ob.cat.cat):/^kid/.test(ob.id)?'k:'+key(ob.title):ob.id;
 function rug3(par,r,col,col2){bx(par,r[0],r[1],0,r[2]-r[0],r[3]-r[1],2,col,{cast:false});bx(par,r[0]+22,r[1]+22,0,r[2]-r[0]-44,r[3]-r[1]-44,3,col2,{cast:false});bx(par,r[0]+32,r[1]+32,0,r[2]-r[0]-64,r[3]-r[1]-64,4,col,{cast:false})}
@@ -314,15 +328,15 @@ function ghosts3(R){
   const gh=(geo,k,txt,z0=16)=>{const m=bx(R,geo.u,geo.v,z0,geo.wu,geo.wv,geo.h,'#2e9b4f',{mats:GHOST_M,edges:true,cast:false});m.userData.ghost=k;GHOSTS.push(m);
     const el=label(txt,'ghostlbl',geo.u+geo.wu/2,geo.v+geo.wv/2,z0+geo.h+30);el.firstChild.dataset.ghost=k;el.firstChild.setAttribute('role','button');el.firstChild.tabIndex=0};
   if(PLACE.kind!=='drawer'){const cab=PLACE.kind==='cab';
-    {let n=OBJ.filter(o=>o.room==='liquid').length;for(const [g,t] of ZN)gh(liqGeo(n++),'z:'+g,'➕ '+t)}
-    const fr=LKFREE.map(i=>[place(LKSLOTS[i],cab?170:180,cab?105:110,cab?150:160),'l:'+i]);if(!fr.length)fr.push([{...spare(CELLS.locked,0),wu:180,wv:110,h:160},'l:x']);for(const [g,k] of fr)gh(g,k,'➕ חדר הנעולים')}
+    {let n=OBJ.filter(o=>o.room==='liquid').length;for(const [g,t] of ZN)gh(obMove(liqGeo(n++)),'z:'+g,'➕ '+t)}
+    const fr=LKFREE.map(i=>[place(LKSLOTS[i],cab?170:180,cab?105:110,cab?150:160),'l:'+i]);if(!fr.length)fr.push([{...spare(OC.locked,0),wu:180,wv:110,h:160},'l:x']);for(const [g,k] of fr)gh(obMove(g),k,'➕ חדר הנעולים')}
   else for(const o of addTargets())gh({u:o.u-10,v:o.v-10,wu:o.wu+20,wv:o.wv+20,h:o.h+24},'drw:'+o.id,'➕ הוספת מגירה',4);
 }
 function setPlace(kind){
   closeAddMenu();if(OPEN)setOpen(null);if(panelObj)closePanelUI();
   const t=navTop();if(!(t&&t.t==='place'))navPush({t:'place'});
   PLACE={kind};$('placeTxt').textContent=PLACETXT[kind];$('placeBar').hidden=false;build3D();
-  if(kind==='drawer')goRoom('all');else{const [t,p]=viewFor([0,0,2200,2000],.92);flyTo(t,p)}}
+  if(kind==='drawer')goRoom('all');else{const [t,p]=viewFor([0,1000,3200,2000],.92);flyTo(t,p)}}
 function exitPlaceUI(){if(!PLACE)return;PLACE=null;$('placeBar').hidden=true;build3D()}
 function cancelPlace(){const t=navTop();if(PLACE&&t&&t.t==='place')history.back();else exitPlaceUI()}
 let PLACE_LAST=null;
@@ -539,14 +553,14 @@ function init3D(){
   const scene=new THREE.Scene();scene.background=new THREE.Color('#f3ece1');
   const camera=new THREE.PerspectiveCamera(38,1,.3,500);
   scene.add(new THREE.HemisphereLight(0xfff8ee,0xb08a60,.82));
-  const sun=new THREE.DirectionalLight(0xffffff,.5);sun.position.set(26,40,0);sun.target.position.set(15,0,5);scene.add(sun.target);
-  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-34,right:34,top:34,bottom:-34,near:1,far:120});sun.shadow.bias=-.0006;scene.add(sun);
-  const ground=new THREE.Mesh(new THREE.CircleGeometry(80,48),mat('#e9dfcf'));ground.rotation.x=-Math.PI/2;ground.position.set(15,-.47,14);ground.receiveShadow=true;scene.add(ground);
+  const sun=new THREE.DirectionalLight(0xffffff,.5);sun.position.set(27,40,14);sun.target.position.set(16,0,22);scene.add(sun.target);
+  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:1,far:140});sun.shadow.bias=-.0006;scene.add(sun);
+  const ground=new THREE.Mesh(new THREE.CircleGeometry(80,48),mat('#e9dfcf'));ground.rotation.x=-Math.PI/2;ground.position.set(16,-.47,22);ground.receiveShadow=true;scene.add(ground);
   EDGE_M=new THREE.LineBasicMaterial({color:0x5a3d26,transparent:true,opacity:.35});PLANK=plankTex();
   const controls=new THREE.OrbitControls(camera,renderer.domElement);
-  Object.assign(controls,{enableDamping:true,dampingFactor:.09,screenSpacePanning:false,minDistance:4,maxDistance:110,maxPolarAngle:1.38,minPolarAngle:.12,rotateSpeed:.75,zoomSpeed:.9,panSpeed:.9});
+  Object.assign(controls,{enableDamping:true,dampingFactor:.09,screenSpacePanning:false,minDistance:4,maxDistance:170,maxPolarAngle:1.38,minPolarAngle:.12,rotateSpeed:.75,zoomSpeed:.9,panSpeed:.9});
   controls.touches={ONE:THREE.TOUCH.PAN,TWO:THREE.TOUCH.DOLLY_PAN};controls.mouseButtons={LEFT:THREE.MOUSE.PAN,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.ROTATE};
-  controls.target.set(15,.5,4);
+  controls.target.set(15,.5,21);
   const root=new THREE.Group();scene.add(root);
   R3={renderer,scene,camera,controls,root};
   const rs=()=>{const w=$('stage').clientWidth,h=$('stage').clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();controls.maxDistance=allDist()*1.2;dirty=true};
@@ -555,7 +569,7 @@ function init3D(){
   bindInput();requestAnimationFrame(loop);
   return true;
 }
-const allDist=()=>houseDist()*1.42;
+const allDist=()=>houseDist()*(R3&&R3.camera.aspect<.8?2.05:1.6);
 const houseDist=()=>{const a=R3?R3.camera.aspect:1.6;return 46/Math.min(1.05,Math.max(.52,a*.82))};
 
 function clearRoot(){
@@ -569,19 +583,22 @@ function build3D(){
   if(!R3)return;clearRoot();const R=R3.root;if(!D.cur){FOBJ=[];FV=null;dirty=true;return}
   const c=calc(D.cur);const kidsT=kidsTotal(D.cur);
   // floors
-  floor3(R,CELLS.liquid,'#d9a670');floor3(R,[1000,0,3000,1000],'#d39c63');bx(R,2200,0,0,800,1000,1,'#e7b98c',{cast:false});
+  layMig();
+  floor3(R,CELLS.liquid,'#d9a670');floor3(R,[2000,1000,4000,2000],'#d39c63');bx(R,3200,1000,0,800,1000,1,'#e7b98c',{cast:false});
   floor3(R,CELLS.hall,'#dcaa74');floor3(R,CELLS.trend,'#d9a670');floor3(R,SPLITR,'#e2b47e');
-  const gm=bx(R,1000,2000,-56,1750,750,46,'#78c25f',{cast:false});gm.material=[mat('#5e9a48'),mat('#5e9a48'),mat('#78c25f'),mat('#5e9a48'),mat('#5e9a48'),mat('#5e9a48')];
-  // outer walls (cut down when they face the camera)
-  const wPic=wall3(R,'u',1000,0,1000,EXT);wall3(R,'v',0,1000,2000,EXT);wall3(R,'v',0,2000,2750,EXT);wall3(R,'u',2750,0,1000,EXT,[],'#fbe6ec',20);wall3(R,'v',1000,2000,2750,EXT,[],'#fbe6ec',20);
-  const wWin=wall3(R,'v',1000,0,1000,EXT);wall3(R,'u',0,1000,2200,EXT);wall3(R,'u',0,2200,3000,EXT,[],'#fbe6ec');
-  wall3(R,'v',3000,0,1000,EXT,[],'#fbe6ec',20);wall3(R,'v',3000,1000,2000,EXT,[],'#f5ede0',20);wall3(R,'u',2000,2000,3000,EXT,[],'#f5ede0',20);
-  wall3(R,'u',2000,1000,2000,EXT,[[1640,1860]],'#f5ede0',20);
+  const gm=bx(R,2500,2000,-56,1750,750,46,'#78c25f',{cast:false});gm.material=[mat('#5e9a48'),mat('#5e9a48'),mat('#78c25f'),mat('#5e9a48'),mat('#5e9a48'),mat('#5e9a48')];
+  // outer walls (cut down when they stand between the camera and their room)
+  const RW=(r,f)=>{WCTR=[(r[0]+r[2])/2*K,(r[1]+r[3])/2*K];const x=f();WCTR=[15,13.75];return x};
+  RW(SPLITR,()=>{wall3(R,'u',1125,-1000,0,EXT,[],'#fbe6ec');wall3(R,'u',1875,-1000,0,EXT,[],'#fbe6ec',20);wall3(R,'v',-1000,1125,1875,EXT,[],'#fbe6ec')});
+  const wPic=RW(CELLS.liquid,()=>{wall3(R,'v',0,1000,1125,EXT);wall3(R,'v',0,1875,2000,EXT);wall3(R,'u',2000,0,500,EXT,[],'#f5ede0',20);return wall3(R,'u',1000,0,1000,EXT)});
+  const wWin=RW(CELLS.trend,()=>{wall3(R,'u',0,1000,2000,EXT);wall3(R,'v',2000,0,1000,EXT,[],'#f5ede0',20);return wall3(R,'v',1000,0,1000,EXT)});
+  RW(CELLS.locked,()=>{wall3(R,'u',1000,2000,3200,EXT);wall3(R,'u',2000,2500,3200,EXT,[],'#f5ede0',20)});
+  RW(CELLS.kids,()=>{wall3(R,'u',1000,3200,4000,EXT,[],'#fbe6ec');wall3(R,'v',4000,1000,2000,EXT,[],'#fbe6ec',20);wall3(R,'u',2000,3200,4000,EXT,[],'#fbe6ec',20)});
   // inner walls stay low
-  wall3(R,'v',1000,1000,2000,INT,[[1380,1620]],'#efe5d6',-20,false);wall3(R,'u',1000,1000,2000,INT,[[1380,1620]],'#efe5d6',-20,false);
-  wall3(R,'v',2000,1000,2000,INT,[[1640,1860]],'#efe5d6',20,false);wall3(R,'u',1000,2000,3000,INT,[],'#efe5d6',-20,false);
-  wall3(R,'v',2200,0,1000,110,[KGATE],'#f6d6e0',-20,false);
-  wall3(R,'u',2000,0,1000,INT,[[420,580]],'#efe5d6',20,false);
+  wall3(R,'v',0,1125,1875,INT,[[1380,1620]],'#efe5d6',-20,false);wall3(R,'v',1000,1000,2000,INT,[[1380,1620]],'#efe5d6',-20,false);
+  wall3(R,'u',1000,1000,2000,INT,[[1380,1620]],'#efe5d6',-20,false);wall3(R,'v',2000,1000,2000,INT,[[1100,1300]],'#efe5d6',20,false);
+  wall3(R,'v',3200,1000,2000,110,[KG2],'#f6d6e0',-20,false);
+  wall3(R,'u',2000,500,2500,INT,[[1380,1620]],'#efe5d6',20,false);
   // wall decor that hides with its wall
   if(!bareHouse()){const f=bx(R,40,1000,250,100,4,100,'#b98d5f');const p=bx(R,48,1004,258,84,2,84,'#e7c9a9');wPic[0].attach.push(f,p)}
   {const w=wWin[0];const a=bx(R,1000,90,190,4,210,160,'#b98d5f'),b=bx(R,1004,100,200,2,190,140,'#cfe8f3');w.attach.push(a,b)}
@@ -604,7 +621,7 @@ function build3D(){
   decoG(R,'tv',2710,1055,g=>{bx(g,2530,1020,0,360,70,60,'#9b6b45',{edges:true,id:'tv'});bx(g,2700,1050,60,20,20,30,'#2a2a2e',{id:'tv'});
    const fr=bx(g,2520,1040,62,380,10,215,'#2a2a2e',{id:'tv'});const scr=new THREE.Mesh(new THREE.PlaneGeometry(3.6,1.98),new THREE.MeshBasicMaterial({map:tvTexture()}));scr.position.set(27.1,1.695,10.51);g.add(scr);tag(scr,'tv');void fr});
   // garden
-  bx(R,1690,2120,-10,120,630,2,'#d7cfc2',{cast:false});bx(R,1650,2005,-10,200,110,20,'#bfb6a8',{edges:true});bx(R,1680,2005,10,140,55,20,'#cfc7ba',{edges:true});
+  bx(R,3190,2120,-10,120,630,2,'#d7cfc2',{cast:false});bx(R,3150,2005,-10,200,110,20,'#bfb6a8',{edges:true});bx(R,3180,2005,10,140,55,20,'#cfc7ba',{edges:true});
   decoG(R,'sand',1320,2310,g=>{bx(g,1180,2200,-10,280,220,30,'#c98a5a',{edges:true});bx(g,1200,2220,-10,240,180,32,'#f1d79a',{cast:false});bx(g,1260,2270,22,40,40,40,'#e8607a',{edges:true});bx(g,1360,2320,22,36,36,36,'#5f9be0',{edges:true})});
   [[2250,2080,46],[2600,2090,52],[2690,2420,44],[2080,2620,40],[1100,2620,48],[1520,2660,40],[1580,2090,34]].forEach(([u,v,r],i)=>decoG(R,'bush'+i,u,v,g=>bush3(g,u,v,r)));
   decoG(R,'car',2450,2455,g=>{bx(g,2300,2380,26,300,150,78,'#d9433b',{edges:true});bx(g,2370,2392,104,160,126,56,'#a9d6ec',{edges:true});bx(g,2366,2388,160,168,134,12,'#c83a33',{edges:true});
@@ -619,7 +636,7 @@ function build3D(){
   if(LAY){LAYHL=null;layHilite()}
   // signs and plates
   {const L=c.liqTotal,S=c.notOursT+c.oursT,ok=Math.abs(L-S)<1;
-   if(!(bareHouse()&&!L&&!S))label(`${ok?'✓ יש הלימה בין החדרים':'✗ אין הלימה בין החדרים'}<small>נזילים <span class="n">${esc(fmt(L))}</span> · ייעוד <span class="n">${esc(fmt(S))}</span>${ok?'':` · פער <span class="n">${esc(fmt(Math.abs(L-S)))}</span>`}</small>`,'sign match '+(ok?'good':'bad'),470,2000,160)}
+   if(!(bareHouse()&&!L&&!S))label(`${ok?'✓ יש הלימה בין החדרים':'✗ אין הלימה בין החדרים'}<small>נזילים <span class="n">${esc(fmt(L))}</span> · ייעוד <span class="n">${esc(fmt(S))}</span>${ok?'':` · פער <span class="n">${esc(fmt(Math.abs(L-S)))}</span>`}</small>`,'sign match '+(ok?'good':'bad'),0,1250,160)}
 
   for(const o of OBJ)if(o.kind!=='tv'&&!o.roof)label(plateHTML(o),o.kind==='safe'?'plate safe':'plate',o.u+o.wu/2,o.v+o.wv/2,16+o.h*(o.sc||1)+26,o.id);
   buildFlow3D(R);
@@ -627,7 +644,7 @@ function build3D(){
 }
 
 /* ---------- the income & expenses complex, behind the house: money comes in, the payments leave, the rest goes to the liquid and locked rooms ---------- */
-const FX={inc:[0,-1950,1000,-600],exp:[1000,-1950,3000,-600],court:[0,-600,3000,0],all:[0,-1950,3000,0]};
+const FX={inc:[1000,3350,2000,4700],exp:[500,2000,2500,3350],all:[500,2000,2500,4700]};
 CELLS.income=FX.inc;CELLS.expense=FX.exp;Object.assign(NAMES,{income:'חדר מקורות ההכנסה',expense:'חדר פירוט ההוצאות',flow:'הכנסות והוצאות'});
 let FLOWDOC=null,SFDOC=null,FOBJ=[],FV=null,WCTR=[15,13.75];
 const LOCKRX=/גמל|השתלמות|פנסי|השקע|חיסכון|חסכון/;
@@ -748,7 +765,7 @@ function coinTree(g,s,seed,col){const R=k=>{const x=Math.sin(seed*71.3+k*29.1)*4
 let FANIM=null;const FRM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 function fanimStep(now,camera){const A=FANIM;if(!A||FRM)return false;if(now-(A.last||0)<33)return false;
   const see=(u,v)=>{const c=A.root.localToWorld(new THREE.Vector3(u*K,1,v*K));if(camera.position.distanceTo(c)>160)return false;c.project(camera);return c.z<1&&Math.abs(c.x)<1.6&&Math.abs(c.y)<1.6};
-  if(!see(A.box[0],A.box[1])&&!see(1500,-1275)&&!see(2400,-1100)&&!(A.routes&&(see(1650,130)||see(500,1135)||see(1650,-400))))return false;A.last=now;if(A.flow)flowCoins(A.flow,now/1000);if(A.routes)routeCoins(A.routes,now/1000);
+  if(!see(A.box[0],A.box[1])&&!see(1500,2700)&&!see(1500,3300)&&!(A.routes&&(see(2250,1870)||see(850,1870)||see(1500,2250))))return false;A.last=now;if(A.flow)flowCoins(A.flow,now/1000);if(A.routes)routeCoins(A.routes,now/1000);
   const t=now/1000;for(const T of A.trees){T.f.rotation.z=.04*Math.sin(t*1.6+T.ph);T.f.rotation.x=.03*Math.sin(t*1.15+T.ph*1.7)}
   const P=2.4,[bu,bv]=A.box,BH=120;
   for(const d of A.drops){const tt=t+d.ph,cy=Math.floor(tt/P),k=tt-cy*P,rn=q=>{const x=Math.sin(cy*12.9+d.ph*78.2+q*4.1)*43758.5;return x-Math.floor(x)};
@@ -760,7 +777,7 @@ function fanimStep(now,camera){const A=FANIM;if(!A||FRM)return false;if(now-(A.l
     else m.visible=false}
   return true}
 // the track the money runs on (u,v of the complex)
-const FPATH=[[545,-1275],[2780,-1275],[2780,-760],[1745,-760]];
+const FPATH=[[1500,3620],[1500,3260],[600,3260],[600,2640],[2400,2640],[2400,2250],[2345,2250]];
 const FPLEN=()=>{let L=0;for(let i=0;i<FPATH.length-1;i++)L+=Math.abs(FPATH[i+1][0]-FPATH[i][0])+Math.abs(FPATH[i+1][1]-FPATH[i][1]);return L};
 function pathAt(d){for(let i=0;i<FPATH.length-1;i++){const [u0,v0]=FPATH[i],[u1,v1]=FPATH[i+1],l=Math.abs(u1-u0)+Math.abs(v1-v0);if(d<=l||i===FPATH.length-2){const e=Math.min(1,d/l);return [u0+(u1-u0)*e,v0+(v1-v0)*e]}d-=l}return FPATH[FPATH.length-1]}
 function pathNear(u,v){let best=0,bd=1e9,acc=0;for(let i=0;i<FPATH.length-1;i++){const [u0,v0]=FPATH[i],[u1,v1]=FPATH[i+1],l=Math.abs(u1-u0)+Math.abs(v1-v0);
@@ -782,69 +799,72 @@ function routeCoins(Q,t){const DT=.34,SP=520,JMP=.75,N=Q.coins.length,hs=q=>{con
     const tr=rt.len/SP;if(age>tr+JMP)continue;m.visible=true;
     if(age<=tr){const [u,v]=polyAt(rt.pts,age*SP);m.position.set(u*K,22*K,v*K);m.rotation.set(0,0,Math.PI/2)}
     else{const e=(age-tr)/JMP,[u0,v0]=rt.pts[rt.pts.length-1],[u1,v1,z1]=rt.to;m.position.set((u0+(u1-u0)*e)*K,(22+(z1-22)*e+1000*e*(1-e))*K,(v0+(v1-v0)*e)*K);m.rotation.set(e*8,0,0);if(e>.95)m.visible=false}}}
-function buildFlow3D(R){
+function buildFlow3D(R){MVOFF=true;try{buildFlow3D0(R)}finally{MVOFF=false}}
+// below the hall: the expense room, and below it the income room. All in the new plan
+function buildFlow3D0(R){
   FOBJ=[];const V=FV=computeFlow();
   floor3(R,FX.inc,'#e8c592');floor3(R,FX.exp,'#dfc6a2');
-  bx(R,0,-600,-47,3000,600,47,'#d7cfc2',{cast:false});bx(R,400,0,-47,200,1000,47,'#d7cfc2',{cast:false});bx(R,-800,-1360,-47,800,170,47,'#d7cfc2',{cast:false});
-  WCTR=[15,-12.75];
-  wall3(R,'u',-1950,0,3000,EXT,[],'#f1f6ea');wall3(R,'v',0,-1950,-600,EXT,[[-1400,-1150]],'#f1f6ea');wall3(R,'v',3000,-1950,-600,EXT,[],'#f1f6ea',20);
-  wall3(R,'u',-600,0,3000,EXT,[[1520,1780]],'#f1f6ea',20);wall3(R,'v',1000,-1950,-600,INT,[[-1400,-1150]],'#efe5d6',-20,false);
+  bx(R,200,3615,-47,800,170,47,'#d7cfc2',{cast:false});
+  WCTR=[15,26.75];wall3(R,'v',500,2000,3350,EXT,[],'#f1f6ea');wall3(R,'v',2500,2000,3350,EXT,[],'#f1f6ea',20);wall3(R,'u',3350,500,1000,EXT,[],'#f1f6ea',20);wall3(R,'u',3350,2000,2500,EXT,[],'#f1f6ea',20);
+  WCTR=[15,40.25];wall3(R,'v',1000,3350,4700,EXT,[[3580,3820]],'#f1f6ea');wall3(R,'v',2000,3350,4700,EXT,[],'#f1f6ea',20);wall3(R,'u',4700,1000,2000,EXT,[],'#f1f6ea',20);
+  wall3(R,'u',3350,1000,2000,INT,[[1380,1620]],'#efe5d6',20,false);
   WCTR=[15,13.75];
   const empty=!V||(!V.inc.length&&!V.cats.length),bare=bareHouse(),hasInc=!!(V&&V.inc.length),hasAmt=!!(V&&V.incT>0),WZF=(V&&V.F.wz)||{};
-  rugG(R,'inc',[150,-960,850,-690],'#fff6dc','#e0b53a',[[['חדר מקורות ההכנסה',.9],[V?V.label:'נכנס כל חודש',.6],[V?fmt(V.incT):'—',1.3]],'#6b4426'],[190,-940,620,230]);
-  rugG(R,'exp2',[1050,-905,1530,-635],'#fde8e2','#d9708e',[[['חדר פירוט ההוצאות',.9],[V?V.label:'יוצא כל חודש',.6],[V?fmt(V.expT):'—',1.3]],'#7a2f45'],[1080,-885,420,230]);
-  decoG(R,'p-f1',80,-1880,g=>plant3(g,80,-1880,.8));decoG(R,'p-f2',2920,-1880,g=>plant3(g,2920,-1880,.8));
+  rugG(R,'inc',[1150,4380,1850,4650],'#fff6dc','#e0b53a',[[['חדר מקורות ההכנסה',.9],[V?V.label:'נכנס כל חודש',.6],[V?fmt(V.incT):'—',1.3]],'#6b4426'],[1190,4400,620,230]);
+  rugG(R,'exp2',[680,2290,1160,2560],'#fde8e2','#d9708e',[[['חדר פירוט ההוצאות',.9],[V?V.label:'יוצא כל חודש',.6],[V?fmt(V.expT):'—',1.3]],'#7a2f45'],[710,2310,420,230]);
+  decoG(R,'p-f1',1070,4630,g=>plant3(g,1070,4630,.8));decoG(R,'p-f2',2430,3280,g=>plant3(g,2430,3280,.8));
   // arrows: in from outside, on to the payments, and what is left on to the two rooms of the house
-  if(!bare||hasAmt)farrow(R,[[-700,-1275],[140,-1275]],'#e0b53a');
+  if(!bare||hasAmt)farrow(R,[[250,3700],[1340,3700]],'#e0b53a');
   // the money track: from the income box, through the expense room, to the box of what is left
   if(!bare||hasAmt)for(let i=0;i<FPATH.length-1;i++){const [u0,v0]=FPATH[i],[u1,v1]=FPATH[i+1],w=96,lu=Math.min(u0,u1)-w/2,lv=Math.min(v0,v1)-w/2,du=Math.abs(u1-u0)+w,dv=Math.abs(v1-v0)+w;
     bx(R,lu,lv,0,du,dv,6,'#f3e3b8',{cast:false});if(u0===u1){bx(R,lu,lv,0,10,dv,14,'#c99a3a',{cast:false});bx(R,lu+du-10,lv,0,10,dv,14,'#c99a3a',{cast:false})}else{bx(R,lu,lv,0,du,10,14,'#c99a3a',{cast:false});bx(R,lu,lv+dv-10,0,du,10,14,'#c99a3a',{cast:false})}}
   const lockIn=!!(V&&V.cats.some(c=>c.c.wz==='lock'&&c.t>0))||(WZF.split&&WZF.split.inv>0),liqIn=!!(WZF.split&&WZF.split.liq>0);
-  if(!bare||lockIn)farrow(R,[[1650,-760],[1650,-40]],'#5aa86a');if(!bare||liqIn)farrow(R,[[1650,-300],[500,-300],[500,975]],'#5b93cc');
+  if(!bare||lockIn)farrow(R,[[2250,2190],[2250,2035]],'#5aa86a');if(!bare||liqIn)farrow(R,[[2160,2250],[750,2250],[750,2035]],'#5b93cc');
   FANIM=null;
   if(V&&(!bare||hasInc)){const ins=V.inc,mx=Math.max(1,...ins.map(x=>x.v)),n=ins.length;
     // every source of income is a tree that grows coins; its size follows the amount. The coins fall one by one into the box in the middle
-    const [bu,bv]=fplace(R,'fi-box',450,-1240,'ff',g=>coinBox(g,180,120,'#e0b53a','#fff6dc',7));
+    const [bu,bv]=fplace(R,'fi-box',1500,3700,'ff',g=>coinBox(g,180,120,'#e0b53a','#fff6dc',7));
     if(n)label(`<b>💰 כל ההכנסות</b><strong>${esc(fmt(V.incT))}</strong>`,'plate fx fin',bu,bv,170,'ff');
     const A={root:R,box:[bu,bv],trees:[],drops:[]};
-    ins.forEach((x,i)=>{const a=-Math.PI/2+(n===2?Math.PI/2:0)+i*2*Math.PI/Math.max(1,n),cu=450+(n===1?0:330*Math.cos(a)),cv=-1320+(n===1?-400:330*Math.sin(a)),col=COLS[(i+2)%COLS.length];
+    ins.forEach((x,i)=>{const a=Math.PI/2+(i+(n%2?0:.5))*2*Math.PI/Math.max(1,n),cu=1500+(n===1?0:330*Math.cos(a)),cv=3780+(n===1?400:330*Math.sin(a)),col=COLS[(i+2)%COLS.length];
       const sc=.4+.75*Math.sqrt(Math.max(0,x.v)/mx),id='fi:'+i;let T=null;
       const [pu,pv]=fplace(R,'fi:'+key(x.name),cu,cv,id,g=>{T=coinTree(g,sc,i+1,col)});
       A.trees.push({f:T.f,ph:i*1.7});A.drops.push({u:pu,v:pv,s:sc,ph:i*.9,m:null});
       fobj(id,'finc',x.name,x.v,col,{i,fref:fref(x.x,'exp')});label(`<b>💰 ${esc(x.name)}</b><strong>${esc(fmt(x.v))}</strong>${x.est?'<i>צפי (אין סכום בפועל)</i>':''}`,'plate fx fin',pu,pv,T.top+30,id)});
     if(n){for(const d of A.drops){const m=new THREE.Mesh(new THREE.CylinderGeometry((12*d.s+5)*K,(12*d.s+5)*K,4*K,18),mat('#f6d55c',{emissive:'#5a4200'}));m.visible=false;m.castShadow=true;R.add(m);d.m=m}FANIM=A}
     // the expenses stand on both sides of the track; the coins leave the track to them, and what is left goes on to the box before the house
-    const cs=bare&&!hasAmt?[]:V.cats.filter(c=>c.c.wz!=='lock'&&!/להתעלם/.test(c.name)&&(c.t>0||(c.c.man&&c.c.subs.every(x=>!Object.keys(x.m||{}).length)))),cm=Math.max(1,...cs.map(c=>c.t)),N=cs.length,per=Math.max(1,Math.ceil(N/2)),sp=1450/per,dests=[];
-    cs.forEach((c,i)=>{const row=i%2,k=Math.floor(i/2),cu=1160+(k+.5)*sp+(row?sp*.25:0),cv=row?-1040:-1610,col=COLS[i%COLS.length],[kind,emo]=PREFS.ficon&&PREFS.ficon[key(c.name)]?ficonOf(c.name):c.c.wz==='tax'?['gov','🏛️']:c.c.wz==='ni'?['shield','🛡️']:ficon(c.name);
+    const cs=bare&&!hasAmt?[]:V.cats.filter(c=>c.c.wz!=='lock'&&!/להתעלם/.test(c.name)&&(c.t>0||(c.c.man&&c.c.subs.every(x=>!Object.keys(x.m||{}).length)))),cm=Math.max(1,...cs.map(c=>c.t)),N=cs.length,nA=Math.floor(N/2),nB=N-nA,dests=[];
+    // two rows: the far one under the path, the near one between the path and the box of what is left (the rug takes its left end)
+    cs.forEach((c,i)=>{const row=i%2,k=Math.floor(i/2),sp=row?1020/Math.max(1,nA):1700/Math.max(1,nB),cu=row?1220+(k+.5)*sp:700+(k+.5)*sp,cv=row?2445:2950,col=COLS[i%COLS.length],[kind,emo]=PREFS.ficon&&PREFS.ficon[key(c.name)]?ficonOf(c.name):c.c.wz==='tax'?['gov','🏛️']:c.c.wz==='ni'?['shield','🛡️']:ficon(c.name);
       const s=Math.min(1.05,(Math.min(sp*(N>2?1.3:1),560)-40)/270,.5+.55*Math.sqrt(Math.max(0,c.t)/cm));const id='fc:'+c.ci;
       let top=0;const [pu,pv]=fplace(R,'fc2:'+key(c.name),cu,cv,id,g=>{cyl(g,0,0,0,125*s,5,col,{cast:false});cyl(g,0,0,0,110*s,8,'#fff8ec',{cast:false});
       const inner=new THREE.Group();inner.scale.setScalar(s);inner.position.y=8*K;g.add(inner);top=fmodel(inner,kind,col)*s+8});
       dests.push({u:pu,v:pv,top,t:Math.max(0,c.t),at:pathNear(pu,pv)});
       const pct=V.expT?Math.round(c.t/V.expT*100):0;const lk=c.lockT>0;
       fobj(id,'fcat',emo+' '+c.name,c.t,col,{ci:c.ci,kind3:kind});label(`<b>${emo} ${esc(c.name)}</b><strong>${esc(fmt(c.t))}</strong><i>${pct}% מההוצאות${lk?' · 🔒 חיסכון':''}</i>`,'plate fx'+(lk?' lockp':''),pu,pv,top+30,id)});
-    const [lu,lv]=!bare||hasAmt?fplace(R,'fl-box',1650,-760,'ff',g=>coinBox(g,180,120,'#5aa86a','#fff6dc',11)):[1650,-760];
+    const [lu,lv]=!bare||hasAmt?fplace(R,'fl-box',2250,2250,'ff',g=>coinBox(g,180,120,'#5aa86a','#fff6dc',11)):[2250,2250];
     if(V.incT>0){const tot=Math.max(V.incT,V.expT),L=FPLEN(),coins=[];
       for(let i=0;i<44;i++){const m=new THREE.Mesh(new THREE.CylinderGeometry(15*K,15*K,5*K,18),mat('#f6d55c',{emissive:'#5a4200'}));m.visible=false;m.castShadow=true;R.add(m);coins.push(m)}
       FANIM=FANIM||{root:R,box:[bu,bv],trees:[],drops:[]};FANIM.flow={coins,dests:dests.map(d=>({...d,p:d.t/tot})),lbox:[lu,lv],len:L}}
     // made by the creation guide: from the box of what is left, coins go on into the house: to the dressers of the funds in the locked room, and to a box in the locked room and a box in the liquid room
-    if(bare&&V.incT>0){const rts=[],gr=[[lu,lv],[1650,-40]],bl=[[lu,lv],[1650,-300],[500,-300],[500,975]];
+    if(bare&&V.incT>0){const rts=[],gr=[[lu,lv],[2250,1960]],bl=[[lu,lv],[750,2250],[750,1960]];
       for(const c of V.cats)if(c.c.wz==='lock')for(const x of c.subs){if(!(x.v>0))continue;const hk=/השתלמות/.test(x.name)?'השתלמות':'פנסי',o=OBJ.find(o=>o.cat&&!isLiq(o.cat)&&o.cat.cat.includes(hk));if(o)rts.push({pts:gr,to:[o.u+o.wu/2,o.v+o.wv/2,(o.h||120)+10],w:x.v})}
       const sp=WZF.split||{};
-      if(sp.inv>0){const [a,b]=fplace(R,'fx-lockbox',1650,130,'ff',g=>coinBox(g,130,90,'#5aa86a','#fff6dc',17));label(`<b>📈 להשקעה ארוכת טווח</b><strong>${esc(fmt(sp.inv))}</strong>`,'plate fx',a,b,140,'ff');rts.push({pts:gr,to:[a,b,90],w:sp.inv})}
-      if(sp.liq>0){const [a,b]=fplace(R,'fx-liqbox',500,1135,'ff',g=>coinBox(g,130,90,'#5b93cc','#fff6dc',19));label(`<b>💧 לשימוש מיידי</b><strong>${esc(fmt(sp.liq))}</strong>`,'plate fx',a,b,140,'ff');rts.push({pts:bl,to:[a,b,90],w:sp.liq})}
+      if(sp.inv>0){const [a,b]=fplace(R,'fx-lockbox',2250,1870,'ff',g=>coinBox(g,130,90,'#5aa86a','#fff6dc',17));label(`<b>📈 להשקעה ארוכת טווח</b><strong>${esc(fmt(sp.inv))}</strong>`,'plate fx',a,b,140,'ff');rts.push({pts:gr,to:[a,b,90],w:sp.inv})}
+      if(sp.liq>0){const [a,b]=fplace(R,'fx-liqbox',850,1870,'ff',g=>coinBox(g,130,90,'#5b93cc','#fff6dc',19));label(`<b>💧 לשימוש מיידי</b><strong>${esc(fmt(sp.liq))}</strong>`,'plate fx',a,b,140,'ff');rts.push({pts:bl,to:[a,b,90],w:sp.liq})}
       if(rts.length){const coins=[];for(let i=0;i<30;i++){const m=new THREE.Mesh(new THREE.CylinderGeometry(15*K,15*K,5*K,18),mat('#f6d55c',{emissive:'#5a4200'}));m.visible=false;R.add(m);coins.push(m)}
         for(const r of rts){let L=0;for(let i=0;i<r.pts.length-1;i++)L+=Math.hypot(r.pts[i+1][0]-r.pts[i][0],r.pts[i+1][1]-r.pts[i][1]);r.len=L}
         FANIM.routes={coins,rts,W:sum(rts.map(r=>r.w))}}}}
   fobj('ff','fflow','לאן הולך הכסף שלנו',V?V.left:0,'#e0b53a',{});
   // the signs along the way
   if(bare&&!hasAmt){}
-  else if(empty)label(SHEETAT?'💸 צריך לעדכן את קוד הסנכרון<small>לחיצה כאן להסבר</small>':'💸 עוד אין כאן הכנסות והוצאות<small>לחיצה כאן להסבר ולהוספה</small>','sign fsign',1500,-300,330,'ff');
+  else if(empty)label(SHEETAT?'💸 צריך לעדכן את קוד הסנכרון<small>לחיצה כאן להסבר</small>':'💸 עוד אין כאן הכנסות והוצאות<small>לחיצה כאן להסבר ולהוספה</small>','sign fsign',1500,2750,330,'ff');
   else{const a=V.act;
-    label(`💰 נכנס ${esc(fmt(V.incT))}`,'sign flw in',-420,-1275,140);
-    label(`נשאר ${esc(fmt(V.left))}${V.depT?`<small>מזה ${esc(fmt(V.depT))} הפקדות לחיסכון</small>`:''}`,'sign flw left',1650,-760,190,'ff');
-    if(!bare||lockIn)label(`🔒 לחדר הנעול${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.lock))}</span></small>`:V.depT?`<small>הפקדות <span class="n">${esc(fmt(V.depT))}</span></small>`:''}`,'sign flw lock',1880,-170,120);
-    if(!bare||liqIn)label(`💧 לחדר הנזיל${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.liq))}</span></small>`:`<small>צפוי <span class="n">${esc(fmt(V.left-V.depT))}</span></small>`}`,'sign flw liq',500,380,120);
-    label(fsignHTML(V),'sign fsign',820,-330,260,'ff')}
+    label(`💰 נכנס ${esc(fmt(V.incT))}`,'sign flw in',420,3700,140);
+    label(`נשאר ${esc(fmt(V.left))}${V.depT?`<small>מזה ${esc(fmt(V.depT))} הפקדות לחיסכון</small>`:''}`,'sign flw left',2250,2250,190,'ff');
+    if(!bare||lockIn)label(`🔒 לחדר הנעול${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.lock))}</span></small>`:V.depT?`<small>הפקדות <span class="n">${esc(fmt(V.depT))}</span></small>`:''}`,'sign flw lock',2420,1870,120);
+    if(!bare||liqIn)label(`💧 לחדר הנזיל${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.liq))}</span></small>`:`<small>צפוי <span class="n">${esc(fmt(V.left-V.depT))}</span></small>`}`,'sign flw liq',650,1870,120);
+    label(fsignHTML(V),'sign fsign',950,2420,260,'ff')}
 }
 function fsignHTML(V){const a=V.act,gap=a?V.left-(a.liq+a.lock):null;
   return `<span class="fm"><button type="button" data-fm="old" aria-label="חודש קודם">›</button><em>${esc(V.label)}</em><button type="button" data-fm="new" aria-label="חודש הבא">‹</button></span>
@@ -1005,7 +1025,7 @@ document.addEventListener('change',e=>{const el=e.target;if(!el.dataset||!el.dat
 // the editor section
 function flowImportForm(){return FB&&MODE==='live'?`<div class="opt"><h3>מהגיליון</h3><p class="muted">הסנכרון האוטומטי שולח עכשיו גם את הלשוניות "פירוט הוצאות" ו"מאזן כספים". אם הסנכרון הוגדר לפני העדכון הזה, מעתיקים שוב את הקוד (בחלק "ייבוא, גיבוי ופרטיות") ומדביקים אותו ב-Apps Script במקום הקוד הישן. אפשר גם לייבא פעם אחת עכשיו:</p><label class="f">קישור לגיליון<input type="url" id="flowUrl" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/..." value="${esc(localStorage.getItem('money-house:sheet')||'')}"></label><button class="tbtn main" type="button" data-act="importFlow">ייבוא ההכנסות וההוצאות מהגיליון</button><div class="msg" id="flowMsg"></div></div>`:''}
 function flowSec(){const F=flowData(),V=FV;
-  if(!F)return `<p class="muted">כאן מזינים את ההכנסות וההוצאות החודשיות, והן מופיעות במתחם שמאחורי הבית.</p>${canEdit()?'<div class="fxb main"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button></div>':''}<button class="sbtn" type="button" data-act="flowstart">להתחיל עם קטגוריות בסיסיות</button>`+flowImportForm();
+  if(!F)return `<p class="muted">כאן מזינים את ההכנסות וההוצאות החודשיות, והן מופיעות במתחם שמתחת למרכז הבית.</p>${canEdit()?'<div class="fxb main"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button></div>':''}<button class="sbtn" type="button" data-act="flowstart">להתחיל עם קטגוריות בסיסיות</button>`+flowImportForm();
   const mode=V?V.mode:'avg',ms=V?V.ms:[],avg=mode==='avg';
   let h=`${canEdit()?'<div class="fxb main" style="margin-bottom:8px"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button><button type="button" data-spush="1">📤 עדכון הגיליון המקורי ("פירוט הוצאות")</button></div>':''}<p class="muted">${F.sheetAt?'הנתונים מגיעים מהגיליון (עדכון אחרון: '+esc(new Date(F.sheetAt).toLocaleString('he-IL'))+'). סכום שמשנים כאן יוחלף בסנכרון הבא. סימוני 🔒 ושורות שנוספו כאן נשמרים.':'הנתונים נשמרים כאן באפליקציה.'}</p>
   <label class="f">הסכומים שמוצגים ונערכים<select id="fmode">${['avg',...ms.slice().reverse()].map(s=>`<option value="${s}"${s===mode?' selected':''}>${s==='avg'?'ממוצע חודשי (12 החודשים האחרונים)':esc(labelOf(s))}</option>`).join('')}</select></label>
@@ -1583,9 +1603,9 @@ function viewFor(rect,distMul=1){
   return [t,t.clone().add(new THREE.Vector3().setFromSpherical(s))];
 }
 function goRoom(k){if(!R3)return;
-  if(k==='all'||k==='hall'){const {camera,controls}=R3;const t=new THREE.Vector3(15,.5,4);const s=new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));s.radius=allDist();s.phi=.95;flyTo(t,t.clone().add(new THREE.Vector3().setFromSpherical(s)));return}
-  const r=k==='flow'?[0,-1950,3000,0]:k==='split'?[SPLITR[0]-60,SPLITR[1]-160,SPLITR[2]+40,SPLITR[3]+40]:k==='kids'?[1960,0,3000,1000]:CELLS[k];if(!r)return;
-  const [t,p]=viewFor(r);if(r[1]<0){const tt=t.clone(),off=p.clone().sub(t),sp=new THREE.Spherical().setFromVector3(off);if(k==='flow'){tt.z=-12;sp.radius*=R3.camera.aspect<.8?1.4:.85}else if(k==='expense'&&R3.camera.aspect<.8)sp.radius*=1.2;sp.theta=.25;sp.phi=.72;flyTo(tt,tt.clone().add(new THREE.Vector3().setFromSpherical(sp)));return}flyTo(t,p);
+  if(k==='all'||k==='hall'){const {camera,controls}=R3;const t=new THREE.Vector3(15,.5,21);const s=new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));s.radius=allDist();s.phi=.95;flyTo(t,t.clone().add(new THREE.Vector3().setFromSpherical(s)));return}
+  const r=k==='flow'?FX.all:k==='split'?[SPLITR[0]-40,SPLITR[1]-40,SPLITR[2]+160,SPLITR[3]+40]:k==='kids'?[2960,1000,4000,2000]:CELLS[k];if(!r)return;
+  const [t,p]=viewFor(r);if(false){const tt=t.clone(),off=p.clone().sub(t),sp=new THREE.Spherical().setFromVector3(off);if(k==='flow'){tt.z=-12;sp.radius*=R3.camera.aspect<.8?1.4:.85}else if(k==='expense'&&R3.camera.aspect<.8)sp.radius*=1.2;sp.theta=.25;sp.phi=.72;flyTo(tt,tt.clone().add(new THREE.Vector3().setFromSpherical(sp)));return}flyTo(t,p);
 }
 function orbitBy(dTheta,dMul=1){const {camera,controls}=R3;const s=new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));s.theta+=dTheta;s.radius=Math.max(controls.minDistance,Math.min(controls.maxDistance,s.radius*dMul));flyTo(controls.target.clone(),controls.target.clone().add(new THREE.Vector3().setFromSpherical(s)),600)}
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
@@ -1697,11 +1717,10 @@ function loop(now){
   requestAnimationFrame(loop);if(!R3)return;const {renderer,scene,camera,controls}=R3;
   if(fly){const k=Math.min(1,(now-fly.t0)/fly.dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;controls.target.lerpVectors(fly.ft,fly.tt,e);camera.position.lerpVectors(fly.fp,fly.tp,e);if(k>=1)fly=null;dirty=true}
   if(controls.update())dirty=true;
-  controls.target.x=Math.max(-2,Math.min(32,controls.target.x));controls.target.z=Math.max(-20,Math.min(30,controls.target.z));controls.target.y=.5;
+  controls.target.x=Math.max(-12,Math.min(44,controls.target.x));controls.target.z=Math.max(-2,Math.min(48,controls.target.z));controls.target.y=.5;
   // walls between the camera and the house drop to a low rim
   const cx=camera.position.x,cz=camera.position.z;
   for(const w of WALLS){let goal=1;if(w.ext){const side=w.axis==='u'?Math.sign(cz-w.cz):Math.sign(cx-w.cx);const d=w.axis==='u'?(w.cz-w.c[1])*side:(w.cx-w.c[0])*side;goal=d< -1?1:.15}
-    if(w.ext&&w.c[1]>0&&w.cz<.5&&controls.target.z<-3)goal=.15;
     if(Math.abs(w.s-goal)>.002){w.s+=(goal-w.s)*.16;w.m.scale.y=w.s;dirty=true;const vis=w.s>.85;for(const a of w.attach)a.visible=vis}}
   if(GHOSTS.length&&GHOST_M){GHOST_M.opacity=.25+.17*Math.sin(now/260);dirty=true}
   {const dt=Math.min(.05,(now-(loop.last||now))/1000);loop.last=now;walkStep(dt,now)}
@@ -1716,7 +1735,7 @@ function loop(now){
     if(!show)continue;const s=L.wide?Math.max(.6,Math.min(.95,24/dist)):Math.max(L.plate?.45:.6,Math.min(L.plate?.95:.9,(L.plate?15:26)/dist));
     L.el.style.transform=`translate(${((v.x+1)/2*W).toFixed(1)}px,${((1-v.y)/2*H).toFixed(1)}px) translate(-50%,-100%) scale(${s.toFixed(3)})`;L.el.style.zIndex=String(Math.round(10000-dist*50))}
   if(CARD){v.copy(CARD.p);v.project(camera);const on=v.z<1;CARD.el.style.display=on?'':'none';if(on)CARD.el.style.transform=`translate(${((v.x+1)/2*W).toFixed(1)}px,${((1-v.y)/2*H).toFixed(1)}px) translate(-50%,-100%)`}
-  const t=controls.target;const ar=t.z<-6&&far<allDist()*1.1?(t.z<-6.5&&far>40?'flow':areaOf(t.x/K,t.z/K)==='all'?'flow':areaOf(t.x/K,t.z/K)):far>allDist()*.7?'all':areaOf(t.x/K,t.z/K);
+  const t=controls.target;const ar=far>allDist()*.7?'all':areaOf(t.x/K,t.z/K);
   if(ar!==lastWhere){lastWhere=ar;$('where').textContent=NAMES[ar]||NAMES.all;document.querySelectorAll('.chipb').forEach(b=>b.classList.toggle('here',b.dataset.go===ar))}
 }
 /* ---------- panel ---------- */
@@ -1875,7 +1894,7 @@ function renderEditor(){
   h+=sec('split','מה הייעוד של הכספים',`<span class="n">${esc(fmt(c.inHand))}</span> ביד`,`<b>כספים לא שלנו</b>${grp(true)}${addB('B:buckets',{group:'כספים לא שלנו',label:'',amt:0},'מגירה')}<b>כספים שלנו</b>${grp(false)}${addB('B:buckets',{group:'כספים שלנו',label:'',amt:0},'מגירה')}<p class="muted">${Math.abs(c.gap)<1?'המגירות מסונכרנות עם החדר הנזיל.':c.gap>0?`יש במגירות ${esc(fmt(c.gap))} יותר ממה שבחדר הנזיל.`:`בחדר הנזיל יש ${esc(fmt(-c.gap))} שלא שובצו במגירות.`}</p>`);
   h+=sec('maaser','מעשרות',`תוספת <span class="n">${esc(fmt(c.adj))}</span>`,`<b>כבר משולם כל חודש (אדום)</b>${rowsEd('B','maaser.red',b.maaser.red,'label','amt',{label:'',amt:null},'תשלום קבוע',false)}<b>להוסיף החודש · 10% (ירוק)</b>${rowsEd('B','maaser.green',b.maaser.green,'label','amt',{label:'להוסיף ',amt:null},'הכנסה למעשר',false)}<label class="chk"><input type="checkbox" data-k="B:maaser.done" data-t="yn"${b.maaser.done==='כן'?' checked':''}> כבר עדכנתי את מגירת המעשרות החודש</label><p class="muted">ירוק × 2 פחות אדום = <span class="n">${esc(fmt(c.adj))}</span> · במגירה אחרי העדכון: <span class="n">${esc(fmt(c.mAfter))}</span></p>`);
   h+=sec('hist','היסטוריה (חדר המגמה)',`${D.history.length} חודשים`,`<p class="muted">חודשים שמנוהלים כאן נכנסים לגרף לבד. כאן אפשר להוסיף חודשים קודמים או לתקן אותם.</p><div class="erow h4"><b>חודש</b><b>כל ההון</b><b class="liqh">נזיל שלנו</b><span></span></div>`+(STATE.history||[]).map((x,i)=>`<div class="erow h4">${inp(`H:${i}.month`,x.month,{ph:'חודש',al:'חודש'})}${inp(`H:${i}.total`,x.total,{t:'n',cls:'amt',al:'כל ההון'})}${inp(`H:${i}.liquid`,x.liquid,{t:'n',cls:'amt',al:'נזיל שלנו'})}${delB(`H:${i}`)}${inp(`H:${i}.note`,x.note,{cls:'note',ph:'הערה (לא חובה)',al:'הערה'})}</div>`).join('')+addB('H:',{month:'',total:0,liquid:0,note:''},'חודש להיסטוריה'));
-  h+=sec('flow','הכנסות והוצאות (המתחם שמאחורי הבית)','',flowSec());
+  h+=sec('flow','הכנסות והוצאות (המתחם שמתחת למרכז הבית)','',flowSec());
   h+=sec('data','ייבוא, גיבוי ופרטיות','',`<p class="muted">${privacyText()}</p>${importForm()}${bakForm()}${backupForm()}<button class="sbtn danger" type="button" data-act="wipe">מחיקת כל הנתונים שלי</button>`);
   eb.innerHTML=h;eb.scrollTop=sc;
 }
@@ -1913,7 +1932,7 @@ function sync(force){
   props.setProperty('hash',hash);
 }
 
-// הלשוניות של ההכנסות וההוצאות, למתחם שמאחורי הבית
+// הלשוניות של ההכנסות וההוצאות, למתחם שמתחת למרכז הבית
 function tabVals(ss,name){
   const s=ss.getSheetByName(name);if(!s)return [];
   const r=Math.min(Math.max(s.getLastRow(),1),600),c=Math.min(Math.max(s.getLastColumn(),1),200);
@@ -2191,32 +2210,32 @@ setInterval(()=>{if(!bakOn()||bakBusy||!bakTokOk()||pending.size||saving||edOpen
 /* ---------- dock, welcome, account ---------- */
 // ---- the guide: a character that walks a new user through the house, room by room ----
 const GUIDE=[
- {go:'all',at:[1500,1880],t:'שלום! 👋 אני המדריך של <b>"הכסף שלנו"</b>, ואני אעשה לך סיור בבית.<br>באפליקציה הזו <b>כל הכסף של המשפחה</b> מוצג כבית בתלת־ממד שאפשר להסתובב בו. במקום טבלה מלאה מספרים, כל סוג של כסף "גר" בחדר משלו, וכל קופה, חשבון או חיסכון הוא <b>רהיט</b> או <b>מגירה</b>.<br>ומאחורי הבית יש מתחם שמראה <b>מאיפה הכסף מגיע ולאן הוא הולך</b> בכל חודש.'},
+ {go:'all',at:[1500,1880],t:'שלום! 👋 אני המדריך של <b>"הכסף שלנו"</b>, ואני אעשה לך סיור בבית.<br>באפליקציה הזו <b>כל הכסף של המשפחה</b> מוצג כבית בתלת־ממד שאפשר להסתובב בו. במקום טבלה מלאה מספרים, כל סוג של כסף "גר" בחדר משלו, וכל קופה, חשבון או חיסכון הוא <b>רהיט</b> או <b>מגירה</b>.<br>ומתחת למרכז הבית יש מתחם שמראה <b>מאיפה הכסף מגיע ולאן הוא הולך</b> בכל חודש.'},
  {go:'all',at:[1500,1880],t:'🎯 <b>המטרה</b>: שבמבט אחד יהיה ברור<br>• כמה כסף יש לנו בסך הכל<br>• איפה הוא נמצא<br>• למה הוא מיועד<br>• איך הוא משתנה מחודש לחודש<br>• כמה נכנס, כמה יוצא ומה נשאר בכל חודש'},
  {go:'all',at:[1500,1880],t:'🏡 <b>למה דווקא בית?</b><br>את הבית שלנו אנחנו מכירים בעל פה: מה יש בכל חדר ומה שמור בכל מגירה. כשהכסף מסודר כמו בית, קל לזכור איפה כל דבר נמצא, קל לשים לב כשמשהו לא במקום, וכל בני הבית מבינים את התמונה, גם בלי ידע בכלכלה.'},
- {go:'all',at:[1500,1880],t:'🗺️ <b>שני מתחמים</b><br>• <b>מלפנים: הבית</b>. כאן רואים <b>כמה כסף יש לנו</b>, איפה הוא נמצא ולמה הוא מיועד.<br>• <b>מאחור: מתחם ההכנסות וההוצאות</b>. כאן רואים <b>מה קורה לכסף בכל חודש</b>: כמה נכנס, כמה יצא לתשלומים, ומה נשאר ונכנס לבית.<br>החצים הצבעוניים מחברים בין שני המתחמים. נתחיל מהבית.'},
+ {go:'all',at:[1500,1880],t:'🗺️ <b>שני מתחמים</b><br>• <b>למעלה: הבית</b>. כאן רואים <b>כמה כסף יש לנו</b>, איפה הוא נמצא ולמה הוא מיועד.<br>• <b>למטה, מתחת למרכז הבית: מתחם ההכנסות וההוצאות</b>. כאן רואים <b>מה קורה לכסף בכל חודש</b>: כמה נכנס, כמה יצא לתשלומים, ומה נשאר ונכנס לבית.<br>החצים הצבעוניים מחברים בין שני המתחמים. נתחיל מהבית.'},
  {go:'all',cam:[1150,1150,1950,1950],at:[1780,1500],t:'🏠 <b>מרכז הבית</b><br>על השטיח שלידי רשום <b>כל הכסף של המשפחה, מכל החדרים יחד</b>. זה המספר הכי חשוב בבית. בוא/י נראה ממה הוא מורכב, חדר אחרי חדר.'},
  {go:'liquid',at:[780,1500],t:'💧 <b>חדר הכספים הנזילים</b>: "היכן נמצאים הכספים הנזילים שלי"<br><b>כסף נזיל</b> הוא כסף שאפשר להשתמש בו כמעט מיד. החדר הזה עונה על השאלה <b>איפה</b> הכסף נמצא פיזית.'},
  {go:'liquid',cam:[0,1000,1000,1600],at:[560,1240],t:'🗃️ יש כאן שידה לכל סוג:<br>• <b>בנקים</b>: חשבונות העו"ש<br>• <b>השקעות</b>: חשבונות מסחר והשקעות שאפשר למשוך<br>• <b>מזומן</b>: כסף שנמצא בבית<br>• <b>פייבוקס / ביט</b>: כסף שיושב באפליקציות תשלום<br>כל מגירה היא חשבון אחד, ובתוכה רשום הסכום שלו. על השטיח רשום כמה כסף נזיל יש בסך הכל.'},
  {go:'liquid',at:[560,1240],t:'✍️ <b>צעד 1 בבניית הבית</b><br>עוברים על כל החשבונות שאפשר למשוך מהם מיד. לכל אחד פותחים מגירה ורושמים את הסכום שיש בו היום. איך מוסיפים? ע"י לחיצה על <b>➕ הוספת אלמנטים</b> בכפתור הירוק במסך הבית.'},
- {go:'split',at:[500,2130],t:'🎯 <b>חדר ייעוד הכספים</b>: "לאן הכספים מנותבים"<br>זה <b>אותו כסף נזיל</b>, אבל מסודר לפי השאלה <b>לאן הוא מיועד</b>. סוג של <b>שיטת המעטפות</b>. יש כאן שתי שידות, משני צדי הכניסה.'},
- {go:'split',cam:[0,1980,1000,2500],at:[260,2200],t:'🩷 <b>כספים לא שלנו</b><br>כסף שנמצא אצלנו אבל <b>לא שייך לנו</b>: למשל מעשרות, או כסף שצריך להחזיר למישהו (כמו כסף של ועד הבית).'},
- {go:'split',cam:[0,1980,1000,2500],at:[740,2200],t:'💛 <b>כספים שלנו</b><br>כסף שלנו, וכל מגירה היא <b>מטרה</b>: רכב, טיולים, קרן השתלמות עתידית, כרית ביטחון ועוד.<br>✍️ <b>צעד 2</b>: מחלקים את כל הכסף הנזיל למגירות, עד שכל שקל קיבל תפקיד.'},
- {go:'split',cam:[150,1650,850,2250],at:[470,1880],t:'✅ <b>שלט ההלימה</b><br>השלט שבין חדר הנזילים לחדר הייעוד בודק ששני החדרים מסכמים <b>לאותו סכום</b>.<br>• <b style="color:#2e7d43">ירוק</b> "יש הלימה": כל שקל נזיל קיבל ייעוד.<br>• <b style="color:#b3261e">אדום</b> "אין הלימה": יש פער. או שיש כסף בלי ייעוד, או שייעדנו כסף שלא באמת קיים. השלט מראה גם את גובה הפער.'},
- {go:'locked',at:[1600,880],t:'🔒 <b>חדר הכספים הנעולים</b><br>כסף שקיים, אבל אי אפשר (או לא כדאי) לגעת בו עכשיו, כי הוא נעול לטווח ארוך:<br>• <b>קופות פנסיה</b>: כסף לגיל הפרישה<br>• <b>קופות גמל</b>: חיסכון ארוך טווח<br>• <b>קופות השתלמות</b>: חיסכון שנפתח אחרי כמה שנים'},
- {go:'locked',at:[1350,330],t:'✍️ <b>צעד 3</b><br>לכל קופה יש מגירה בשידה המתאימה. רושמים בה את הסכום העדכני מהדוח השנתי או מאתר הקופה. על השטיח רשום כמה כסף נעול יש בסך הכל.'},
- {go:'kids',at:[2600,620],t:'🧸 <b>פינת הילדים</b><br>פינה צבעונית עם כניסה בצורת קשת. בדוגמה יש 3 ילדים:<br>• <b>בתוך הפינה</b>: ארונית לכל ילד, עם מגירה לכל מקור של כסף (כאן 2 מגירות: גמל וחיסכון לכל ילד).<br>• <b>בכניסה</b>: 2 שידות של קופות הילדים, ובכל אחת מגירה לכל ילד.'},
- {go:'kids',cam:[1900,150,2500,850],at:[2320,330],t:'💡 <b>הרעיון שמאחורי פינת הילדים</b><br>• <b>2 השידות בכניסה</b> מראות <b>איפה הכסף של הילדים נמצא בפועל</b>: באיזו קופה הוא יושב.<br>• <b>הארוניות בפנים</b> מראות <b>כמה הצטבר עבור כל ילד</b> בנפרד.<br>זה אותו כסף בשתי תצוגות, ולכן הן תמיד מסונכרנות: סך הארוניות של הילדים שווה תמיד לסך שתי השידות בכניסה.<br>✍️ <b>צעד 4</b>: רושמים את הסכום של כל ילד בכל קופה.'},
- {go:'trend',at:[2330,1560],t:'📈 <b>חדר המגמה</b><br>בטלוויזיה יש גרף של <b>ההון של המשפחה לאורך זמן</b>: רואים אם אנחנו מתקדמים ומה קרה בכל חודש. על השטיח רשום ההון הנוכחי וכמה הוא השתנה מהחודש הקודם. לחיצה על הטלוויזיה פותחת את הגרף המלא.'},
- {go:'trend',at:[2330,1560],t:'✍️ <b>צעד 5</b><br>פעם בחודש מעדכנים את הסכומים בכל החדרים. כל עדכון מוסיף נקודה לגרף, וכך רואים את ההתקדמות לאורך זמן.'},
- {go:'flow',at:[1300,-300],t:'💸 <b>מתחם ההכנסות וההוצאות</b><br>עד עכשיו ראינו <b>כמה כסף יש</b>. המתחם שמאחורי הבית מראה <b>את הדרך שהכסף עושה בכל חודש</b>:<br>1️⃣ הכסף <b>נכנס</b> לחדר מקורות ההכנסה<br>2️⃣ ממנו <b>יוצאים התשלומים</b> בחדר פירוט ההוצאות<br>3️⃣ מה שנשאר <b>ממשיך לבית</b>: לחדר הנזיל ולחדר הנעול'},
- {go:'income',at:[870,-800],t:'💰 <b>חדר מקורות ההכנסה</b><br>כל מקור הכנסה הוא <b>קופסה פתוחה מלאה במטבעות</b>: משכורת, דירה מושכרת וכל מקור אחר. ככל שהמקור מכניס יותר, הקופסה גדולה יותר.<br>החץ הצהוב בכניסה מסמן את הכסף שנכנס בתחילת כל חודש. על השטיח רשום כמה נכנס בסך הכל. לחיצה על קופסה מראה את הפרטים שלה.'},
- {go:'expense',at:[1450,-800],t:'🧾 <b>חדר פירוט ההוצאות</b><br>כל קטגוריה של הוצאות היא <b>חפץ שממחיש אותה</b>: מכונית לרכב, נורה להוצאות הקבועות, עגלה לקניות, ערכת עזרה ראשונה לבריאות, שמשייה לפנאי.<br>מעל כל חפץ רשום כמה הוא עולה בחודש, ואיזה חלק הוא מכל ההוצאות.'},
- {go:'expense',at:[1450,-800],t:'🔍 <b>לחיצה על חפץ</b> פותחת את הפירוט שלו:<br>• <b>תתי הקטגוריות</b>, למשל ברכב: דלק, ביטוח, מוסך<br>• לחיצה על שורה מראה <b>גרף של 12 החודשים האחרונים</b>, כדי לראות אם ההוצאה עולה, יורדת או קבועה'},
- {go:'flow',at:[1300,-300],t:'➡️ <b>החצים: לאן הולך מה שנשאר</b><br>• <b style="color:#2e7d43">החץ הירוק</b> נכנס לחדר הנעול<br>• <b style="color:#3f6fb5">החץ הכחול</b> נכנס לחדר הנזיל<br>על כל חץ רשום כמה החדר <b>השתנה בפועל</b> החודש.<br>🐷 <b>הפקדות לקופות</b> (גמל, השתלמות, פנסיה) מסומנות ב-🔒: זה לא כסף ש"נעלם" בתשלומים, הוא עובר לחדר הנעול.'},
- {go:'flow',at:[1300,-300],t:'🪧 <b>שלט "לאן הולך הכסף"</b><br>מסכם את כל הדרך: <b>נכנס</b>, <b>יצא לתשלומים</b>, <b>נשאר לנו</b>, ומה קרה בפועל בבית.<br>בחצים שבראש השלט עוברים בין <b>ממוצע חודשי</b> (12 החודשים האחרונים) ל<b>חודש מסוים</b>.<br>אם יש פער בין החישוב למה שקרה בבית, השלט מראה אותו. בדרך כלל הוא נובע מתשואות בקופות או מהוצאה שלא נרשמה.'},
- {go:'flow',at:[1300,-300],t:'✍️ <b>צעד 6</b><br>ממלאים את ההכנסות וההוצאות: מסנכרנים מהגיליון (הלשוניות <b>"פירוט הוצאות"</b> ו<b>"מאזן כספים"</b>), או מזינים ישירות באפליקציה ב<b>✎ עריכה ← עריכה מתקדמת ← הכנסות והוצאות</b>.'},
- {go:'locked',at:[1600,880],t:'🗃️ <b>רהיטים ומגירות</b><br>• <b>שידה</b>: קבוצה של חשבונות מאותו סוג. על הגג שלה: השם, הסכום הכולל, וכמה עלה (▲ ירוק) או ירד (▼ אדום) מהחודש הקודם.<br>• <b>מגירה</b>: חשבון אחד. לחיצה פותחת אותה: סכום, שינוי והערות.<br>• <b>ארונית</b>: רהיט עם דלת, לחשבון בודד או לילד. לחיצה פותחת את הדלת.'},
+ {go:'split',at:[-500,1255],t:'🎯 <b>חדר ייעוד הכספים</b>: "לאן הכספים מנותבים"<br>זה <b>אותו כסף נזיל</b>, אבל מסודר לפי השאלה <b>לאן הוא מיועד</b>. סוג של <b>שיטת המעטפות</b>. יש כאן שתי שידות, משני צדי הכניסה.'},
+ {go:'split',cam:[-1000,1105,0,1625],at:[-740,1325],t:'🩷 <b>כספים לא שלנו</b><br>כסף שנמצא אצלנו אבל <b>לא שייך לנו</b>: למשל מעשרות, או כסף שצריך להחזיר למישהו (כמו כסף של ועד הבית).'},
+ {go:'split',cam:[-1000,1105,0,1625],at:[-260,1325],t:'💛 <b>כספים שלנו</b><br>כסף שלנו, וכל מגירה היא <b>מטרה</b>: רכב, טיולים, קרן השתלמות עתידית, כרית ביטחון ועוד.<br>✍️ <b>צעד 2</b>: מחלקים את כל הכסף הנזיל למגירות, עד שכל שקל קיבל תפקיד.'},
+ {go:'split',cam:[-450,900,450,1600],at:[-170,1250],t:'✅ <b>שלט ההלימה</b><br>השלט שבין חדר הנזילים לחדר הייעוד בודק ששני החדרים מסכמים <b>לאותו סכום</b>.<br>• <b style="color:#2e7d43">ירוק</b> "יש הלימה": כל שקל נזיל קיבל ייעוד.<br>• <b style="color:#b3261e">אדום</b> "אין הלימה": יש פער. או שיש כסף בלי ייעוד, או שייעדנו כסף שלא באמת קיים. השלט מראה גם את גובה הפער.'},
+ {go:'locked',at:[2600,1880],t:'🔒 <b>חדר הכספים הנעולים</b><br>כסף שקיים, אבל אי אפשר (או לא כדאי) לגעת בו עכשיו, כי הוא נעול לטווח ארוך:<br>• <b>קופות פנסיה</b>: כסף לגיל הפרישה<br>• <b>קופות גמל</b>: חיסכון ארוך טווח<br>• <b>קופות השתלמות</b>: חיסכון שנפתח אחרי כמה שנים'},
+ {go:'locked',at:[2350,1330],t:'✍️ <b>צעד 3</b><br>לכל קופה יש מגירה בשידה המתאימה. רושמים בה את הסכום העדכני מהדוח השנתי או מאתר הקופה. על השטיח רשום כמה כסף נעול יש בסך הכל.'},
+ {go:'kids',at:[3600,1620],t:'🧸 <b>פינת הילדים</b><br>פינה צבעונית עם כניסה בצורת קשת. בדוגמה יש 3 ילדים:<br>• <b>בתוך הפינה</b>: ארונית לכל ילד, עם מגירה לכל מקור של כסף (כאן 2 מגירות: גמל וחיסכון לכל ילד).<br>• <b>בכניסה</b>: 2 שידות של קופות הילדים, ובכל אחת מגירה לכל ילד.'},
+ {go:'kids',cam:[2900,1150,3500,1850],at:[3320,1330],t:'💡 <b>הרעיון שמאחורי פינת הילדים</b><br>• <b>2 השידות בכניסה</b> מראות <b>איפה הכסף של הילדים נמצא בפועל</b>: באיזו קופה הוא יושב.<br>• <b>הארוניות בפנים</b> מראות <b>כמה הצטבר עבור כל ילד</b> בנפרד.<br>זה אותו כסף בשתי תצוגות, ולכן הן תמיד מסונכרנות: סך הארוניות של הילדים שווה תמיד לסך שתי השידות בכניסה.<br>✍️ <b>צעד 4</b>: רושמים את הסכום של כל ילד בכל קופה.'},
+ {go:'trend',at:[1330,560],t:'📈 <b>חדר המגמה</b><br>בטלוויזיה יש גרף של <b>ההון של המשפחה לאורך זמן</b>: רואים אם אנחנו מתקדמים ומה קרה בכל חודש. על השטיח רשום ההון הנוכחי וכמה הוא השתנה מהחודש הקודם. לחיצה על הטלוויזיה פותחת את הגרף המלא.'},
+ {go:'trend',at:[1330,560],t:'✍️ <b>צעד 5</b><br>פעם בחודש מעדכנים את הסכומים בכל החדרים. כל עדכון מוסיף נקודה לגרף, וכך רואים את ההתקדמות לאורך זמן.'},
+ {go:'flow',at:[1700,2110],t:'💸 <b>מתחם ההכנסות וההוצאות</b><br>עד עכשיו ראינו <b>כמה כסף יש</b>. המתחם שמתחת למרכז הבית מראה <b>את הדרך שהכסף עושה בכל חודש</b>:<br>1️⃣ הכסף <b>נכנס</b> לחדר מקורות ההכנסה<br>2️⃣ ממנו <b>יוצאים התשלומים</b> בחדר פירוט ההוצאות<br>3️⃣ מה שנשאר <b>ממשיך לבית</b>: לחדר הנזיל ולחדר הנעול'},
+ {go:'income',at:[1220,4300],t:'💰 <b>חדר מקורות ההכנסה</b><br>כל מקור הכנסה הוא <b>קופסה פתוחה מלאה במטבעות</b>: משכורת, דירה מושכרת וכל מקור אחר. ככל שהמקור מכניס יותר, הקופסה גדולה יותר.<br>החץ הצהוב בכניסה מסמן את הכסף שנכנס בתחילת כל חודש. על השטיח רשום כמה נכנס בסך הכל. לחיצה על קופסה מראה את הפרטים שלה.'},
+ {go:'expense',at:[1300,2120],t:'🧾 <b>חדר פירוט ההוצאות</b><br>כל קטגוריה של הוצאות היא <b>חפץ שממחיש אותה</b>: מכונית לרכב, נורה להוצאות הקבועות, עגלה לקניות, ערכת עזרה ראשונה לבריאות, שמשייה לפנאי.<br>מעל כל חפץ רשום כמה הוא עולה בחודש, ואיזה חלק הוא מכל ההוצאות.'},
+ {go:'expense',at:[1300,2120],t:'🔍 <b>לחיצה על חפץ</b> פותחת את הפירוט שלו:<br>• <b>תתי הקטגוריות</b>, למשל ברכב: דלק, ביטוח, מוסך<br>• לחיצה על שורה מראה <b>גרף של 12 החודשים האחרונים</b>, כדי לראות אם ההוצאה עולה, יורדת או קבועה'},
+ {go:'flow',at:[1700,2110],t:'➡️ <b>החצים: לאן הולך מה שנשאר</b><br>• <b style="color:#2e7d43">החץ הירוק</b> נכנס לחדר הנעול<br>• <b style="color:#3f6fb5">החץ הכחול</b> נכנס לחדר הנזיל<br>על כל חץ רשום כמה החדר <b>השתנה בפועל</b> החודש.<br>🐷 <b>הפקדות לקופות</b> (גמל, השתלמות, פנסיה) מסומנות ב-🔒: זה לא כסף ש"נעלם" בתשלומים, הוא עובר לחדר הנעול.'},
+ {go:'flow',at:[1700,2110],t:'🪧 <b>שלט "לאן הולך הכסף"</b><br>מסכם את כל הדרך: <b>נכנס</b>, <b>יצא לתשלומים</b>, <b>נשאר לנו</b>, ומה קרה בפועל בבית.<br>בחצים שבראש השלט עוברים בין <b>ממוצע חודשי</b> (12 החודשים האחרונים) ל<b>חודש מסוים</b>.<br>אם יש פער בין החישוב למה שקרה בבית, השלט מראה אותו. בדרך כלל הוא נובע מתשואות בקופות או מהוצאה שלא נרשמה.'},
+ {go:'flow',at:[1700,2110],t:'✍️ <b>צעד 6</b><br>ממלאים את ההכנסות וההוצאות: מסנכרנים מהגיליון (הלשוניות <b>"פירוט הוצאות"</b> ו<b>"מאזן כספים"</b>), או מזינים ישירות באפליקציה ב<b>✎ עריכה ← עריכה מתקדמת ← הכנסות והוצאות</b>.'},
+ {go:'locked',at:[2600,1880],t:'🗃️ <b>רהיטים ומגירות</b><br>• <b>שידה</b>: קבוצה של חשבונות מאותו סוג. על הגג שלה: השם, הסכום הכולל, וכמה עלה (▲ ירוק) או ירד (▼ אדום) מהחודש הקודם.<br>• <b>מגירה</b>: חשבון אחד. לחיצה פותחת אותה: סכום, שינוי והערות.<br>• <b>ארונית</b>: רהיט עם דלת, לחשבון בודד או לילד. לחיצה פותחת את הדלת.'},
  {go:'all',at:[1500,1880],t:'🧭 <b>איך מסתובבים בבית</b><br>• גרירה באצבע מזיזה את המבט<br>• צביטה מקרבת ומרחיקה<br>• סיבוב בשתי אצבעות מסובב את כל הבית<br>• הכפתורים בתחתית המסך קופצים ישר לכל חדר<br>• כפתור "חזור" של הטלפון חוזר צעד אחורה'},
  {go:'all',at:[1500,1880],t:'📄 <b>מאיפה מגיעים הנתונים?</b><br>יש שתי דרכים, ובוחרים אחת:<br>1️⃣ <b>להטמיע קובץ נתונים קיים</b>: גיליון Google שכבר יש לכם. הוא יכול לכלול גם את ההכנסות וההוצאות.<br>2️⃣ <b>לבנות את הנתונים כאן, בתוך האפליקציה</b>.'},
  {go:'all',at:[1500,1880],t:'🏗️ <b>דרך 2: בונים את הנתונים כאן</b><br>מזינים הכל ישירות בבית: מגירות, שידות וסכומים.<br>כדי שלא ילך לאיבוד, <b>מדי פרק זמן נשמר קובץ Google Sheets</b> עם כל הנתונים שהוזנו, לצורך גיבוי.<br>מפעילים את זה ב<b>➕ הוספת אלמנטים ← ☁️ גיבוי לגוגל שיטס</b>, ובוחרים כל כמה זמן: כל יום, כל שבוע או כל חודש.'},
@@ -2225,8 +2244,8 @@ const GUIDE=[
  {go:'all',at:[1500,1880],t:'🛠️ <b>מה אפשר לעשות בעצמך</b><br>• <b>✎ עריכה</b>: לשנות סכומים, שמות והערות ישירות מהמגירות.<br>• <b>➕ הוספת אלמנטים</b>: ארונית, שידה או מגירה, ולבחור בבית איפה למקם.<br>• <b>🗑 הסרה</b>: מגירה או שידה שכבר לא בשימוש.<br>• <b>🛋️ סידור הבית</b>: להזיז ולסובב רהיטים ושטיחים ולשנות את הגודל שלהם.'},
  {go:'all',at:[1500,1880],t:'🎉 <b>במשפט אחד</b>: "הכסף שלנו" הופכת את המצב הכספי של המשפחה לבית שאפשר להסתובב בו. רואים כמה נכנס וכמה יוצא בכל חודש, איפה הכסף נמצא, למה הוא מיועד, מה נעול לעתיד, מה שייך לילדים ואיך הכל מתקדם.<br>אפשר לחזור לסיור בכל זמן: <b>➕ הוספת אלמנטים ← 🎓 הדרכה</b>.',cheer:true}];
 // the guide also walks through the house: rooms, the doors between them, and a sprite that follows them
-const GROOMS={hall:[1000,1000,2000,2000],liquid:[0,1000,1000,2000],split:[0,2000,1000,2750],locked:[1000,0,2200,1000],kids:[2200,0,3000,1000],trend:[2000,1000,3000,2000]};
-const GDOORS=[['hall','liquid',[1000,1500]],['liquid','split',[500,2000]],['hall','locked',[1500,1000]],['hall','trend',[2000,1750]],['locked','kids',[2200,510]]];
+const GROOMS={hall:CELLS.hall,liquid:CELLS.liquid,split:SPLITR,locked:CELLS.locked,kids:CELLS.kids,trend:CELLS.trend,expense:FX.exp,income:FX.inc};
+const GDOORS=[['hall','liquid',[1000,1500]],['liquid','split',[0,1500]],['hall','trend',[1500,1000]],['hall','locked',[2000,1200]],['locked','kids',[3200,1510]],['hall','expense',[1500,2000]],['expense','income',[1500,3350]]];
 const groomOf=(u,v)=>Object.keys(GROOMS).find(k=>{const r=GROOMS[k];return u>=r[0]&&u<=r[2]&&v>=r[1]&&v<=r[3]})||'hall';
 function gpath(a,b){const ra=groomOf(a[0],a[1]),rb=groomOf(b[0],b[1]);if(ra===rb)return [b];
   const prev={[ra]:null},q=[ra];while(q.length){const r=q.shift();if(r===rb)break;for(const [x,y,d] of GDOORS){const n=x===r?y:y===r?x:null;if(n&&!(n in prev)){prev[n]=[r,d];q.push(n)}}}
@@ -2236,7 +2255,7 @@ function walkerMake(){if(WALK||!R3)return WALK;const tx=new THREE.TextureLoader(
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,alphaTest:.15}));const W=GH*339/560;sp.scale.set(W*K,GH*K,1);sp.center.set(.5,0);
   const sh=new THREE.Mesh(new THREE.CircleGeometry(W*.42*K,24),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.18,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.scale.y=.55;sh.position.y=.04;
   const g=new THREE.Group();g.add(sh,sp);R3.scene.add(g);WALK={g,sp,W,u:1500,v:1880,path:[],t:0,cheer:false};return WALK}
-function walkTo(at,cheer){const w=walkerMake();if(!w)return;w.g.visible=true;w.cheer=!!cheer;if((w.v<0)!==(at[1]<0)){w.u=at[0];w.v=at[1];w.path=[]}else w.path=at[1]<0?[at]:gpath([w.u,w.v],at);dirty=true}
+function walkTo(at,cheer){const w=walkerMake();if(!w)return;w.g.visible=true;w.cheer=!!cheer;w.path=gpath([w.u,w.v],at);dirty=true}
 function walkerHide(){if(WALK){WALK.g.visible=false;WALK.path=[];dirty=true}}
 function walkStep(dt,now){const w=WALK;if(!w||!w.g.visible)return;let moving=false;
   if(w.path.length){const [tu,tv]=w.path[0],du=tu-w.u,dv=tv-w.v,d=Math.hypot(du,dv),st=650*dt;moving=true;
@@ -2320,36 +2339,36 @@ function wzRow(lbl,name,v,hint){return `<label class="wzr"><span>${lbl}${hint?`<
 function wzGo(s,extra){if(!WZ)return;WZ.s=s;wzSave();const F=ensureFlow(),x=F.income[WZ.ix],n=F.income.filter(i=>i.wz).length,B2='<p class="wzerr" hidden></p>';
   const go=(r,at,ch)=>{goRoom(r);if(at)walkTo(at,ch)};
   if(s==='hi'){go('all',[1500,1880],true);wzBub('<b>ברוכים הבאים לבית החדש שלכם!</b> 🏡<br>בואו נתחיל לעשות סדר צעד אחר צעד.<div class="wzb2"><button type="button" data-wz="go:inc">בואו נתחיל</button></div>',true);return}
-  if(s==='inc'){go('income',[760,-760]);wzBub(`💰 זה <b>חדר מקורות ההכנסה</b>. כל מקור הכנסה יהיה כאן <b>עץ</b> שצומחים עליו מטבעות.<button type="button" class="wzbig" data-wz="newinc">🌳 ${n?'צור מקור הכנסה נוסף':'צור מקור הכנסה ראשון'}</button>`);return}
-  if(s==='name'){go('income',[760,-760]);wzBub(`🌱 נוצר עץ כספים חדש!<br>איך נקרא למקור ההכנסה הזה?<input class="wzin" id="wzName" maxlength="40" placeholder="הזנת שם מקור ההכנסה (למשל: משכורת, דירה מושכרת)" value="${x&&!/^מקור הכנסה \d+$/.test(x.name)?esc(x.name):''}">${B2}<div class="wzb2"><button type="button" data-wz="name">אישור</button></div>`);return}
-  if(s==='how'){go('income',[760,-760]);wzBub(`💵 <b>${esc(x?x.name:'')}</b>: איך נזין את גובה ההכנסה?<div class="wzch"><button type="button" class="wzbig" data-wz="go:amt">✍️ הזנה ידנית של הסכום</button><label class="wzbig alt"><input type="file" accept="image/*,application/pdf" data-wzf hidden>📄 ייבוא תלוש משכורת<small>קובץ, מסמך או תמונה. הבינה המלאכותית תקרא אותו ותציב את הנתונים</small></label></div>${B2}`);return}
+  if(s==='inc'){go('income',[1220,4300]);wzBub(`💰 זה <b>חדר מקורות ההכנסה</b>. כל מקור הכנסה יהיה כאן <b>עץ</b> שצומחים עליו מטבעות.<button type="button" class="wzbig" data-wz="newinc">🌳 ${n?'צור מקור הכנסה נוסף':'צור מקור הכנסה ראשון'}</button>`);return}
+  if(s==='name'){go('income',[1220,4300]);wzBub(`🌱 נוצר עץ כספים חדש!<br>איך נקרא למקור ההכנסה הזה?<input class="wzin" id="wzName" maxlength="40" placeholder="הזנת שם מקור ההכנסה (למשל: משכורת, דירה מושכרת)" value="${x&&!/^מקור הכנסה \d+$/.test(x.name)?esc(x.name):''}">${B2}<div class="wzb2"><button type="button" data-wz="name">אישור</button></div>`);return}
+  if(s==='how'){go('income',[1220,4300]);wzBub(`💵 <b>${esc(x?x.name:'')}</b>: איך נזין את גובה ההכנסה?<div class="wzch"><button type="button" class="wzbig" data-wz="go:amt">✍️ הזנה ידנית של הסכום</button><label class="wzbig alt"><input type="file" accept="image/*,application/pdf" data-wzf hidden>📄 ייבוא תלוש משכורת<small>קובץ, מסמך או תמונה. הבינה המלאכותית תקרא אותו ותציב את הנתונים</small></label></div>${B2}`);return}
   if(s==='busy'){wzBub('⏳ קורא את התלוש… זה לוקח כמה שניות.');return}
-  if(s==='amt'){const p=extra||{};go('income',[760,-760]);
+  if(s==='amt'){const p=extra||{};go('income',[1220,4300]);
     wzBub(`${p.from?'✓ קראתי את התלוש. כדאי לבדוק שהסכומים נכונים:':`✍️ <b>${esc(x?x.name:'')}</b>: כמה נכנס כל חודש?`}${p.from&&!p.tax&&!p.ni?'<br><small class="muted">מס הכנסה וביטוח לאומי לא נקראו מהתלוש. אפשר להשלים אותם כאן.</small>':''}
       ${p.from?'':`<div class="wzseg" role="radiogroup"><label><input type="radio" name="kind" value="net"${WZ.gross?'':' checked'}>נטו לבנק</label><label><input type="radio" name="kind" value="gross"${WZ.gross?' checked':''}>ברוטו</label></div><p class="wzhint muted">${wzHint()}</p>`}<div class="wzf">${wzRow(WZ.gross&&!p.from?'💵 סכום ברוטו':'💵 נכנס לחשבון (נטו)','net',p.net,WZ.gross&&!p.from?'לפני כל הניכויים':'הסכום שמגיע לבנק')}${wzRow('🏛️ מס הכנסה','tax',p.tax,'לא חובה')}${wzRow('🛡️ ביטוח לאומי ומס בריאות','ni',p.ni,'לא חובה')}${wzRow('🐷 הפקדה לפנסיה','pen',p.pen,'עובד ומעסיק יחד, לא חובה')}${wzRow('📚 הפקדה לקרן השתלמות','hish',p.hish,'לא חובה')}</div>${B2}
       <div class="wzb2"><button type="button" data-wz="amt">שמירה</button><button type="button" class="sec" data-wz="go:how">חזרה</button></div>`);return}
-  if(s==='more'){go('flow',[1300,-300],true);const pen=F.income.some(i=>i.wz&&i.wz.pen);
+  if(s==='more'){go('flow',[1700,2110],true);const pen=F.income.some(i=>i.wz&&i.wz.pen);
     wzBub(`🎉 העץ של <b>${esc(x?x.name:'')}</b> מוכן!<br>המטבעות נופלות מהעץ לקופסת ההכנסות, עוברות בחדר ההוצאות, וחלק מהן קופצות ל<b>מיסים למדינה</b> ול<b>ביטוח לאומי</b>. שאר הכסף מגיע לקופסה שבקצה חדר ההוצאות${pen?', וממנה ההפקדות ממשיכות לשידות בחדר הכספים הנעולים':''}.<br><br><b>האם יש מקור הכנסה נוסף?</b><div class="wzb2"><button type="button" data-wz="go:inc">כן</button><button type="button" class="sec" data-wz="go:a1">לא</button></div>`,true);return}
-  if(s==='a1'){go('flow',[1300,-300],true);wzBub('✅ <b>שלב א\' בוצע בהצלחה.</b> עכשיו אנחנו יודעים כמה כסף נכנס לקופה.<br>אבל האם אנחנו יודעים כמה כסף <b>"נעלם"</b> לנו בדרך...?<div class="wzb2"><button type="button" data-wz="go:a2">הבא</button></div>',true);return}
-  if(s==='a2'){go('expense',[1450,-800]);wzBub('🧾 בואו נתחיל להגדיר את <b>ההוצאות</b>.<div class="wzb2"><button type="button" data-wz="go:upq">הבא</button></div>');return}
-  if(s==='upq'){go('expense',[1450,-800]);wzBub('💳 האם אתם מעוניינים להעלות לי לפה את <b>פירוט הוצאות האשראי</b> שלכם? אל דאגה, אני כבר אסתדר איתו...<div class="wzb2"><button type="button" data-wz="go:upy">כן</button><button type="button" class="sec" data-wz="cat0">לא</button></div>');return}
-  if(s==='upy'){go('expense',[1450,-800]);wzBub('📤 מעולה! אפשר להעלות קובץ אקסל או CSV מאתר חברת האשראי או הבנק, או PDF ותמונה. אפשר גם כמה קבצים יחד.<button type="button" class="wzbig" data-wz="up">📤 ייבוא קובץ</button><div class="wzb2"><button type="button" class="sec" data-wz="cat0">בעצם לא, נגדיר ידנית</button></div>');return}
-  if(s==='upd'){go('expense',[1450,-800]);wzBub('👍 ההוצאות מהקובץ נכנסו לחדר ההוצאות. רוצים להוסיף עוד קטגוריות ידנית?<div class="wzb2"><button type="button" data-wz="go:left">לא, להמשיך</button><button type="button" class="sec" data-wz="cat0">כן, להוסיף ידנית</button><button type="button" class="sec" data-wz="up">להעלות עוד קובץ</button></div>');return}
-  if(s==='cats'){go('expense',[1450,-800]);const tot=n=>{const c=wzCat(F,n);return c?sum(c.subs.map(x=>+x.avg||0)):0};
+  if(s==='a1'){go('flow',[1700,2110],true);wzBub('✅ <b>שלב א\' בוצע בהצלחה.</b> עכשיו אנחנו יודעים כמה כסף נכנס לקופה.<br>אבל האם אנחנו יודעים כמה כסף <b>"נעלם"</b> לנו בדרך...?<div class="wzb2"><button type="button" data-wz="go:a2">הבא</button></div>',true);return}
+  if(s==='a2'){go('expense',[1300,2120]);wzBub('🧾 בואו נתחיל להגדיר את <b>ההוצאות</b>.<div class="wzb2"><button type="button" data-wz="go:upq">הבא</button></div>');return}
+  if(s==='upq'){go('expense',[1300,2120]);wzBub('💳 האם אתם מעוניינים להעלות לי לפה את <b>פירוט הוצאות האשראי</b> שלכם? אל דאגה, אני כבר אסתדר איתו...<div class="wzb2"><button type="button" data-wz="go:upy">כן</button><button type="button" class="sec" data-wz="cat0">לא</button></div>');return}
+  if(s==='upy'){go('expense',[1300,2120]);wzBub('📤 מעולה! אפשר להעלות קובץ אקסל או CSV מאתר חברת האשראי או הבנק, או PDF ותמונה. אפשר גם כמה קבצים יחד.<button type="button" class="wzbig" data-wz="up">📤 ייבוא קובץ</button><div class="wzb2"><button type="button" class="sec" data-wz="cat0">בעצם לא, נגדיר ידנית</button></div>');return}
+  if(s==='upd'){go('expense',[1300,2120]);wzBub('👍 ההוצאות מהקובץ נכנסו לחדר ההוצאות. רוצים להוסיף עוד קטגוריות ידנית?<div class="wzb2"><button type="button" data-wz="go:left">לא, להמשיך</button><button type="button" class="sec" data-wz="cat0">כן, להוסיף ידנית</button><button type="button" class="sec" data-wz="up">להעלות עוד קובץ</button></div>');return}
+  if(s==='cats'){go('expense',[1300,2120]);const tot=n=>{const c=wzCat(F,n);return c?sum(c.subs.map(x=>+x.avg||0)):0};
     wzBub(`${extra==='first'?'בסדר גמור, אז בואו נתחיל להגדיר את קטגוריות ההוצאות. ':''}🧾 בחרו סוג הוצאה כדי להזין אותו. אפשר לחזור לכל אחד ולשנות:<div class="wzgrid">${WZG.map((g,i)=>{const t=tot(g.n);return `<button type="button" class="wzg${t?' on':''}" data-wz="pick:${i}"><i>${g.e}</i><b>${esc(g.n)}</b>${t?`<small>✓ ${esc(fmt(t))}</small>`:''}</button>`}).join('')}<button type="button" class="wzg" data-wz="go:catx"><i>➕</i><b>הוצאה אחרת</b></button></div><div class="wzb2"><button type="button" data-wz="go:left">סיימנו עם ההוצאות</button></div>`);return}
-  if(s==='cf'){const g=WZG[WZ.gi];go('expense',[1450,-800]);
+  if(s==='cf'){const g=WZG[WZ.gi];go('expense',[1300,2120]);
     wzBub(`${g.e} <b>${esc(g.n)}</b>: כמה יוצא בכל חודש? (שדה ריק = אין הוצאה כזו)<div class="wzf">${g.f.map(([sn,h],k)=>wzRow(esc(sn),'r'+k,wzSv(F,g.n,sn),h||'לחודש')).join('')}</div>${B2}<div class="wzb2"><button type="button" data-wz="cf">שמירה</button><button type="button" class="sec" data-wz="go:cats">חזרה</button></div>`);return}
-  if(s==='carN'){go('expense',[1450,-800]);wzBub(`🚗 <b>רכב ותחבורה</b><br>כמה רכבים בבעלותכם?<div class="wzb2">${[1,2,3,4].map(k=>`<button type="button" class="${k===1?'':'sec'}" data-wz="cars:${k}">${k}</button>`).join('')}<button type="button" class="sec" data-wz="cars:0">אין לנו רכב</button></div><div class="wzb2"><button type="button" class="sec" data-wz="go:cats">חזרה</button></div>`);return}
-  if(s==='car'){const k=WZ.car,sx=WZ.cars>1?' - רכב '+(k+1):'',N='רכב ותחבורה',rep0=wzSv(F,N,'דוחות'+sx);go('expense',[1450,-800]);
+  if(s==='carN'){go('expense',[1300,2120]);wzBub(`🚗 <b>רכב ותחבורה</b><br>כמה רכבים בבעלותכם?<div class="wzb2">${[1,2,3,4].map(k=>`<button type="button" class="${k===1?'':'sec'}" data-wz="cars:${k}">${k}</button>`).join('')}<button type="button" class="sec" data-wz="cars:0">אין לנו רכב</button></div><div class="wzb2"><button type="button" class="sec" data-wz="go:cats">חזרה</button></div>`);return}
+  if(s==='car'){const k=WZ.car,sx=WZ.cars>1?' - רכב '+(k+1):'',N='רכב ותחבורה',rep0=wzSv(F,N,'דוחות'+sx);go('expense',[1300,2120]);
     wzBub(`🚗 <b>${WZ.cars>1?'רכב '+(k+1)+' מתוך '+WZ.cars:'הרכב שלכם'}</b><div class="wzf">${WZCAR.map(([sn,lb,y],q)=>wzRow(lb,'c'+q,y?wzSv(F,N,sn+sx)*12:wzSv(F,N,sn+sx),y?'הסכום השנתי, יחולק ל־12 חודשים':'')).join('')}</div>
       <div class="wzr"><span>👮 האם קיבלתי דו"ח החודש?</span></div><div class="wzseg"><label><input type="radio" name="rep" value="0"${rep0?'':' checked'}>לא</label><label><input type="radio" name="rep" value="1"${rep0?' checked':''}>כן</label></div><div class="wzrep"${rep0?'':' hidden'}>${wzRow('סכום הדו"ח','rp',rep0,'')}</div>${B2}
       <div class="wzb2"><button type="button" data-wz="car">${k+1<WZ.cars?'לרכב הבא':'שמירה'}</button><button type="button" class="sec" data-wz="go:carN">חזרה</button></div>`);return}
-  if(s==='tel1'){go('expense',[1450,-800]);wzBub('📱 <b>תקשורת</b><br>האם רכשתם בשנה האחרונה מכשירי סלולר?<div class="wzb2"><button type="button" data-wz="go:tel2">כן</button><button type="button" class="sec" data-wz="tel0">לא</button><button type="button" class="sec" data-wz="go:cats">חזרה</button></div>');return}
-  if(s==='tel2'){go('expense',[1450,-800]);wzBub(`📱 כמה עלו כל המכשירים יחד?<div class="wzf">${wzRow('מכשירי סלולר','dev',wzSv(F,'תקשורת','מכשירי סלולר (ממוצע חודשי)')*12,'הסכום יחולק ל־12 ויתווסף לממוצע החודשי')}</div>${B2}<div class="wzb2"><button type="button" data-wz="dev">הבא</button><button type="button" class="sec" data-wz="go:tel1">חזרה</button></div>`);return}
-  if(s==='tel'){go('expense',[1450,-800]);const T=[['סלולר','עלות חודשית עבור חבילת הסלולר'],['אינטרנט','עלות חודשית עבור חבילת האינטרנט'],['טלוויזיה','עלות חודשית עבור חבילת טלוויזיה']];
+  if(s==='tel1'){go('expense',[1300,2120]);wzBub('📱 <b>תקשורת</b><br>האם רכשתם בשנה האחרונה מכשירי סלולר?<div class="wzb2"><button type="button" data-wz="go:tel2">כן</button><button type="button" class="sec" data-wz="tel0">לא</button><button type="button" class="sec" data-wz="go:cats">חזרה</button></div>');return}
+  if(s==='tel2'){go('expense',[1300,2120]);wzBub(`📱 כמה עלו כל המכשירים יחד?<div class="wzf">${wzRow('מכשירי סלולר','dev',wzSv(F,'תקשורת','מכשירי סלולר (ממוצע חודשי)')*12,'הסכום יחולק ל־12 ויתווסף לממוצע החודשי')}</div>${B2}<div class="wzb2"><button type="button" data-wz="dev">הבא</button><button type="button" class="sec" data-wz="go:tel1">חזרה</button></div>`);return}
+  if(s==='tel'){go('expense',[1300,2120]);const T=[['סלולר','עלות חודשית עבור חבילת הסלולר'],['אינטרנט','עלות חודשית עבור חבילת האינטרנט'],['טלוויזיה','עלות חודשית עבור חבילת טלוויזיה']];
     wzBub(`📱 <b>תקשורת</b><div class="wzf">${T.map(([sn,lb],q)=>wzRow(lb,'t'+q,wzSv(F,'תקשורת',sn),'')).join('')}</div>${B2}<div class="wzb2"><button type="button" data-wz="tel">שמירה</button><button type="button" class="sec" data-wz="go:tel1">חזרה</button></div>`);return}
-  if(s==='catx'){go('expense',[1450,-800]);wzBub(`➕ איזו הוצאה עוד לא הזכרנו?<input class="wzin" id="wzCn" maxlength="40" placeholder="שם ההוצאה"><input class="wzin" id="wzAmt" inputmode="decimal" placeholder="סכום בחודש">${B2}<div class="wzb2"><button type="button" data-wz="catx">הוספה</button><button type="button" class="sec" data-wz="go:cats">חזרה</button></div>`);return}
-  if(s==='left'){go('flow',[1300,-300]);const V=computeFlow(),free=V?Math.round(V.left-V.depT):0;WZ.free=free;
+  if(s==='catx'){go('expense',[1300,2120]);wzBub(`➕ איזו הוצאה עוד לא הזכרנו?<input class="wzin" id="wzCn" maxlength="40" placeholder="שם ההוצאה"><input class="wzin" id="wzAmt" inputmode="decimal" placeholder="סכום בחודש">${B2}<div class="wzb2"><button type="button" data-wz="catx">הוספה</button><button type="button" class="sec" data-wz="go:cats">חזרה</button></div>`);return}
+  if(s==='left'){go('flow',[1700,2110]);const V=computeFlow(),free=V?Math.round(V.left-V.depT):0;WZ.free=free;
     if(free<=0){wzBub(`🤔 לפי מה שהזנו, אחרי כל ההוצאות <b>לא נשאר כסף</b> בסוף החודש (${esc(sgn(free))}). כדאי לבדוק את ההוצאות הגדולות. אפשר לשנות כל סכום בלחיצה על החפץ שלו.<div class="wzb2"><button type="button" data-wz="go:end">הבא</button></div>`);return}
     const sp=V.F.wz&&V.F.wz.split||{};
     wzBub(`🪙 אחרי כל ההוצאות, בקופסה שבקצה חדר ההוצאות מצטברים כל חודש בערך <b class="n">${esc(fmt(free))}</b>.<br><b>מה ברצונכם לעשות עם הכסף?</b><div class="wzf">${wzRow('📈 להשקיע לטווח ארוך','inv',sp.inv,'עובר לחדר הכספים הנעולים')}${wzRow('💧 לייעד לשימוש מיידי','liq',sp.liq??free,'עובר לחדר הכספים הנזילים')}</div>${B2}<div class="wzb2"><button type="button" data-wz="split">אישור</button></div>`);return}
@@ -2424,7 +2443,7 @@ const FB=!!(window.FIREBASE_CONFIG&&window.firebase);
 function showWelcome(kind,extra){
   const w=$('welcome'),c=$('wcard');w.hidden=false;
   const demoBtn='<button class="tbtn" type="button" data-w="demo">לראות הדגמה עם נתונים לדוגמה</button>';
-  const intro='<p>כאן כל הכסף של המשפחה מסודר כמו בית בובות: חדר לכספים הנזילים, חדר לכספים הנעולים, פינת ילדים וחדר מגמה. ומאחורי הבית: מתחם ההכנסות וההוצאות, שמראה מה קורה לכסף בכל חודש.</p><button class="tbtn" type="button" data-w="video" style="align-self:flex-start">🎬 צפייה בסרטון הסבר (2 דקות)</button>';
+  const intro='<p>כאן כל הכסף של המשפחה מסודר כמו בית בובות: חדר לכספים הנזילים, חדר לכספים הנעולים, פינת ילדים וחדר מגמה. ומתחת למרכז הבית: מתחם ההכנסות וההוצאות, שמראה מה קורה לכסף בכל חודש.</p><button class="tbtn" type="button" data-w="video" style="align-self:flex-start">🎬 צפייה בסרטון הסבר (2 דקות)</button>';
   if(kind==='loading')c.innerHTML='<h1>הכסף שלנו</h1><p>טוען את הבית שלך…</p>';
   else if(kind==='signin')c.innerHTML=`<h1>הכסף שלנו</h1>${intro}<p>מתחברים עם חשבון Google, וכל אחד רואה רק את הנתונים של עצמו.</p>
     <button class="tbtn main" type="button" data-w="google" style="align-self:flex-start"><svg viewBox="0 0 24 24"><path fill="#fff" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#fff" opacity=".85" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#fff" opacity=".7" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z"/><path fill="#fff" opacity=".55" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.4 3-4.1 5.6-4.1z"/></svg>התחברות עם Google</button>
