@@ -908,7 +908,7 @@ function flowPanel(o){const V=FV;
   const a=V.act,gap=a?V.left-(a.liq+a.lock):null;
   return `<div class="box">${mlab}</div><div class="calc"><div class="row"><span>💰 נכנס (כל מקורות ההכנסה)</span><span class="n up">${esc(fmt(V.incT))}</span></div><div class="row"><span>🧾 יוצא לתשלומים</span><span class="n down">${esc(sgn(-V.spent))}</span></div>${V.depT?`<div class="row"><span>🔒 הפקדות לחיסכון (נשאר שלנו)</span><span class="n">${esc(fmt(V.depT))}</span></div>`:''}<div class="row tot"><span>נשאר לנו ועובר לבית</span><span class="n">${esc(fmt(V.left))}</span></div></div>
   ${a?`<div class="calc"><div class="row"><span><b>מה קרה בפועל בבית ב${esc(a.month)}</b></span><span></span></div><div class="row"><span>💧 החדר הנזיל</span><span class="n">${esc(sgn(a.liq))}</span></div><div class="row"><span>🔒 החדר הנעול</span><span class="n">${esc(sgn(a.lock))}</span></div><div class="row tot"><span>סה״כ השינוי בבית</span><span class="n">${esc(sgn(a.liq+a.lock))}</span></div><div class="row"><span>פער בין החישוב למה שקרה בפועל</span><span class="n">${esc(sgn(-gap))}</span></div></div><div class="box">${Math.abs(gap)<1?'החישוב תואם בדיוק את השינוי בבית ✓':'הפער נוצר בדרך כלל מ: עליות וירידות בקופות ובהשקעות, הוצאות שלא נרשמו, הכנסות נוספות (למשל מענק או החזר), או הפקדות של המעסיק לפנסיה ולהשתלמות שלא עוברות דרך המשכורת.'}</div>`:`<div class="box">כדי לראות כמה באמת עבר לכל חדר, צריך בבית את החודש הזה ואת החודש שלפניו.</div>`}
-  <div class="split2"><div class="comp green"><h4>הכנסות</h4>${V.inc.map(x=>`<div><span>${esc(x.name)}</span><span>${esc(fmt(x.v))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.incT))}</span></div></div><div class="comp red"><h4>הוצאות</h4>${V.cats.map(c=>`<div><span>${esc(c.name)}${c.lockT?' 🔒':''}</span><span>${esc(fmt(c.t))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.expT))}</span></div></div></div>${canEdit()?misCard(V):''}${canEdit()?'<div class="fxb main"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button><button type="button" data-spush="1">📤 עדכון הגיליון המקורי ("פירוט הוצאות")</button></div>':''}`}
+  <div class="split2"><div class="comp green"><h4>הכנסות</h4>${V.inc.map(x=>`<div><span>${esc(x.name)}</span><span>${esc(fmt(x.v))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.incT))}</span></div></div><div class="comp red"><h4>הוצאות</h4>${V.cats.map(c=>`<div><span>${esc(c.name)}${c.lockT?' 🔒':''}</span><span>${esc(fmt(c.t))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.expT))}</span></div></div></div>${canEdit()?misCard(V):''}${canEdit()?'<div class="fxb main"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button><button type="button" data-spush="1">📤 עדכון הגיליון המקורי ("פירוט הוצאות")</button><button type="button" data-cmpopen="1">🔍 השוואה לקובץ המקור</button></div>':''}`}
 // export: the "פירוט הוצאות" tab, in the same columns as the sheet, with what was uploaded here
 async function exportExp(btn){const F=flowData();if(!F||!F.cats.length){toast('אין עדיין הוצאות לייצוא',3000);return}
   if(btn){btn.disabled=true}try{const X=await loadXLSX();normFlow(F);
@@ -983,6 +983,92 @@ function spClick(e){const b=e.target.closest('[data-sp]');if(!b||!SP)return;cons
   if(a==='x')spClose();else if(a==='url'){SP.st='url';spRender()}else if(a==='retry')spLoad();else if(a==='write')spWrite();
   else if(a==='go'){const u=($('spUrl')||{}).value||'';if(!sheetIdOf(u)){toast('צריך להדביק את הקישור המלא לגיליון',3000);return}SP.url=u.trim();spLoad()}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-spush]');if(b)openSheetPush()});
+// comparing with the source file: rows that are only here, and amounts that are not the same as in "פירוט הוצאות". Nothing changes before the user chooses and approves
+let CMP=null;
+function cmpClose(){const el=$('cmpDlg');if(el)el.remove();CMP=null}
+function openCompare(){if(!canEdit())return;cmpClose();spClose();const F=flowData();if(!F){toast('עוד אין כאן הוצאות להשוות',3000);return}
+  const url=F.sheetUrl||localStorage.getItem('money-house:sheet')||'';CMP={st:sheetIdOf(url)?'load':'url',url,only:[],diffs:[],cells:[],err:''};
+  const el=document.createElement('div');el.id='cmpDlg';el.className='addwrap';el.innerHTML=`<div class="adlg fixed" role="dialog" aria-modal="true" aria-label="השוואה לקובץ המקור"><h3>🔍 השוואה לקובץ המקור</h3><div id="cmpBody"></div></div>`;document.body.appendChild(el);
+  el.addEventListener('click',cmpClick);el.addEventListener('change',cmpChange);cmpRender();if(CMP.st==='load')cmpLoad()}
+const cmpV=x=>x==null||x===''||isNaN(+x)?null:Math.round(+x*100)/100;
+const cmpF=v=>v==null?'ריק':fmt(v);
+async function cmpLoad(){if(!CMP)return;CMP.st='load';cmpRender();const id=sheetIdOf(CMP.url);
+  try{const r=await spCall(id+'/values/'+encodeURIComponent("'"+SPTAB+"'!A1:ZZ3000"));if(!CMP)return;if(!r.ok){CMP.err=await spErr(r);CMP.st='err';cmpRender();return}
+    const rows=(await r.json()).values||[],mp=expRowMap(rows);if(!mp){CMP.err='בלשונית "פירוט הוצאות" לא נמצאה עמודה בשם "קטגוריה".';CMP.st='err';cmpRender();return}
+    const F=flowData();if(F.sheetUrl!==CMP.url){F.sheetUrl=CMP.url;saveFlow()}normFlow(F);
+    CMP.rows=rows;CMP.mp=mp;CMP.only=[];CMP.diffs=[];const qs=Object.keys(mp.mc).map(Number).sort((a,b)=>a-b);
+    for(const c of F.cats){if(c.wz||/להתעלם/.test(c.name))continue;for(const sb of c.subs){if(/להתעלם/.test(sb.name))continue;
+      const hit=mp.L.find(x=>key(x.cat)===key(c.name)&&key(x.sub)===key(sb.name));
+      const ms=Object.keys(sb.m||{}).map(Number).filter(q=>cmpV(sb.m[q])).sort((a,b)=>a-b);
+      if(!hit){CMP.only.push({c,s:sb,ms,act:'keep'});continue}
+      for(const q of qs){const av=cmpV(sb.m[q]),cell=String((rows[hit.r]||[])[mp.mc[q]]??'').trim(),sv=cellAmt(cell);
+        if(!av&&!sv)continue;if(av!=null&&sv!=null&&Math.abs(av-sv)<.011)continue;
+        CMP.diffs.push({c,s:sb,q,av,sv,cell,act:'keep'})}}}
+    CMP.st='list';cmpRender()}
+  catch(e){if(!CMP)return;CMP.err=spAuthErr(e);CMP.st='err';cmpRender()}}
+function cmpRowOpts(o){const L=CMP.mp.L;let h='',cat=null;
+  L.forEach((x,i)=>{if(x.cat!==cat){if(cat!=null)h+='</optgroup>';cat=x.cat;h+=`<optgroup label="${esc(cat)}">`}h+=`<option value="mv:${i}"${o.act==='mv:'+i?' selected':''}>➡️ להעביר אל: ${esc(x.sub)}</option>`});
+  return `<option value="keep"${o.act==='keep'?' selected':''}>להשאיר כמו שזה</option><option value="del"${o.act==='del'?' selected':''}>🗑️ למחוק מהאפליקציה</option>`+h+(cat!=null?'</optgroup>':'')}
+function cmpRender(){const b=$('cmpBody');if(!b||!CMP)return;let h='';
+  if(CMP.st==='url')h=`<p class="muted">מדביקים פעם אחת את הקישור לגיליון המקורי. הוא נשמר בחשבון שלך באתר.</p><label class="f">קישור לגיליון<input type="url" id="cmpUrl" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/..." value="${esc(CMP.url)}"></label><div class="fxb main"><button type="button" data-cmp="go">המשך</button><button type="button" data-cmp="x">ביטול</button></div>`;
+  else if(CMP.st==='load')h='<p>קורא את הלשונית "פירוט הוצאות" ומשווה… <small>(אם Google מבקש אישור, מאשרים)</small></p>';
+  else if(CMP.st==='busy')h='<p>מעדכן…</p>';
+  else if(CMP.st==='err')h=`<div class="upconf">${CMP.err}</div><div class="fxb main"><button type="button" data-cmp="retry">לנסות שוב</button><button type="button" data-cmp="url">לשנות קישור</button><button type="button" data-cmp="x">סגירה</button></div>`;
+  else if(CMP.st==='list'){
+    h=`<p class="muted">כאן רואים מה שונה בין האפליקציה לבין הלשונית "פירוט הוצאות". שום דבר לא משתנה עד שבוחרים, ובסוף מאשרים כל תא שנכתב לגיליון.</p>`;
+    if(!CMP.only.length&&!CMP.diffs.length)h+='<div class="box">✓ אין הבדלים. האפליקציה והגיליון זהים.</div>';
+    if(CMP.only.length)h+=`<h4 class="uph">שורות שקיימות רק באפליקציה (${CMP.only.length}) <small>אפשר להעביר את הסכומים לשורה שקיימת בגיליון, או למחוק. שורה חדשה בגיליון מוסיפים בגיליון עצמו, והיא תתחבר לבד.</small></h4>`+CMP.only.map((o,i)=>`<div class="cmprow"><b>${esc(o.s.name)}</b> <small>(${esc(o.c.name)})</small><br><small>${o.ms.length?o.ms.map(q=>esc(labelOf(q))+': <span class="n">'+esc(fmt(+o.s.m[q]))+'</span>').join(' · '):(o.s.avg!=null&&o.s.avg!==''?'ממוצע שהוזן ידנית: <span class="n">'+esc(fmt(+o.s.avg))+'</span>':'בלי סכומים')}</small><select data-cmpo="${i}">${cmpRowOpts(o)}</select></div>`).join('');
+    if(CMP.diffs.length)h+=`<h4 class="uph">סכומים שונים (${CMP.diffs.length})</h4>`+CMP.diffs.map((d,i)=>`<div class="cmprow"><b>${esc(d.s.name)}</b> <small>(${esc(d.c.name)})</small> · ${esc(labelOf(d.q))}<br><small>באפליקציה: <span class="n">${esc(cmpF(d.av))}</span> · בגיליון: <span class="n">${esc(d.cell?d.cell.replace(/\n/g,' · '):'ריק')}</span></small>
+      <select data-cmpd="${i}"><option value="keep"${d.act==='keep'?' selected':''}>להשאיר כמו שזה</option><option value="take"${d.act==='take'?' selected':''}>⬇️ לקחת את הסכום מהגיליון (${esc(cmpF(d.sv))})</option>${d.av!=null?`<option value="put"${d.act==='put'?' selected':''}>⬆️ לכתוב לגיליון את הסכום מהאפליקציה (${esc(cmpF(d.av))})</option>`:''}</select></div>`).join('');
+    const n=CMP.only.filter(o=>o.act!=='keep').length+CMP.diffs.filter(d=>d.act!=='keep').length;
+    h+=`<div class="fxb main">${n?`<button type="button" data-cmp="next">המשך (${n} שינויים)</button>`:''}<button type="button" data-cmp="x">סגירה</button></div>`}
+  else if(CMP.st==='ok'){const P=CMP.plan;
+    h=`<p class="muted">זה מה שיקרה. רק התאים המסומנים ייכתבו לגיליון.</p>`;
+    if(P.app.length)h+=`<h4 class="uph">באפליקציה</h4><ul class="cmpl">${P.app.map(t=>'<li>'+t+'</li>').join('')}</ul>`;
+    if(CMP.cells.length)h+=`<h4 class="uph">בגיליון (${CMP.cells.length} תאים)</h4>`+CMP.cells.map((c,i)=>`<label class="sprow"><input type="checkbox" data-cmpc="${i}"${c.on?' checked':''}><span><b>${esc(c.sub)}</b> <small>(${esc(c.cat)})</small> · ${esc(labelOf(c.q))}<br><small>בגיליון עכשיו: <span class="n">${esc(c.old?c.old.replace(/\n/g,' · '):'ריק')}</span><br>ייכתב: <span class="n">${esc(String(c.v))}</span></small></span></label>`).join('');
+    if(P.miss.length)h+=`<h4 class="uph">לא ייכתב לגיליון <small>אין בגיליון עמודה לחודש הזה</small></h4><small>${P.miss.map(esc).join('<br>')}</small>`;
+    h+=`<div class="fxb main"><button type="button" data-cmp="apply">✓ לאשר</button><button type="button" data-cmp="back">חזרה</button></div>`}
+  b.innerHTML=h}
+function cmpChange(e){if(!CMP)return;const t=e.target;
+  if(t.dataset.cmpo!=null){CMP.only[+t.dataset.cmpo].act=t.value;cmpRender()}
+  else if(t.dataset.cmpd!=null){CMP.diffs[+t.dataset.cmpd].act=t.value;cmpRender()}
+  else if(t.dataset.cmpc!=null)CMP.cells[+t.dataset.cmpc].on=t.checked}
+// what the choices do: the plan is shown first, and only "לאשר" changes anything
+function cmpPlan(){const F=flowData(),mp=CMP.mp,rows=CMP.rows,app=[],miss=[],cells=[],ops=[],sums={};
+  const addCell=(L,q,v,cat,sub)=>{const col=mp.mc[q];if(col==null){miss.push(cat+' › '+sub+' · '+labelOf(q));return}const a1=colA(col)+(L.r+1),old=String((rows[L.r]||[])[col]??'').trim();
+    const ex=cells.find(x=>x.a1===a1);if(ex){ex.v=v;return}cells.push({a1,q,v,old,cat,sub,on:true})};
+  for(const o of CMP.only){if(o.act==='keep')continue;
+    if(o.act==='del'){app.push(`🗑️ השורה <b>${esc(o.s.name)}</b> (${esc(o.c.name)}) תימחק מהאפליקציה`);ops.push({t:'del',o});continue}
+    const L=mp.L[+o.act.slice(3)],tc=F.cats.find(c=>key(c.name)===key(L.cat)),ts=tc&&tc.subs.find(x=>key(x.name)===key(L.sub));
+    if(!ts){app.push(`⚠️ השורה <b>${esc(L.sub)}</b> עוד לא קיימת באפליקציה. צריך קודם לסנכרן מהגיליון`);continue}
+    app.push(`➡️ הסכומים של <b>${esc(o.s.name)}</b> (${esc(o.c.name)}) יתווספו לשורה <b>${esc(L.sub)}</b> (${esc(L.cat)}), והשורה הישנה תימחק מהאפליקציה`);
+    for(const q of o.ms){const k=ts.name+'|'+q,base=sums[k]!=null?sums[k]:cmpV(ts.m[q])||0,nv=Math.round((base+(+o.s.m[q]||0))*100)/100;sums[k]=nv;addCell(L,q,nv,L.cat,L.sub)}
+    ops.push({t:'mv',o,ts,tc})}
+  for(const d of CMP.diffs){if(d.act==='keep')continue;
+    if(d.act==='take'){app.push(`⬇️ <b>${esc(d.s.name)}</b> · ${esc(labelOf(d.q))}: באפליקציה יהיה ${esc(cmpF(d.sv))}, כמו בגיליון`);ops.push({t:'take',d});continue}
+    const L=mp.L.find(x=>key(x.cat)===key(d.c.name)&&key(x.sub)===key(d.s.name));if(L)addCell(L,d.q,d.av,d.c.name,d.s.name)}
+  CMP.plan={app,miss,ops};CMP.cells=cells;CMP.st='ok';cmpRender()}
+// the answers that sent a business to the old row now send it to the new one
+function redest(F,from,to){const walk=o=>{if(!o||typeof o!=='object')return;for(const k of Object.keys(o)){if(o[k]===from)o[k]=to;else if(typeof o[k]==='object')walk(o[k])}};if(F.learn)walk(F.learn);if(F.rules)walk(F.rules)}
+async function cmpApply(){const F=flowData(),P=CMP.plan,cs=CMP.cells.filter(c=>c.on);
+  const rm=(c,s)=>{const i=c.subs.indexOf(s);if(i>=0)c.subs.splice(i,1);if(!c.subs.length&&c.man){const j=F.cats.indexOf(c);if(j>=0)F.cats.splice(j,1)}};
+  for(const op of P.ops){
+    if(op.t==='del')rm(op.o.c,op.o.s);
+    else if(op.t==='mv'){const {o,ts,tc}=op;ts.u=ts.u||{};for(const q of o.ms){const nv=Math.round(((cmpV(ts.m[q])||0)+(+o.s.m[q]||0))*100)/100;ts.m[q]=nv;ts.u[q]=nv}
+      redest(F,enc(o.c.name,o.s.name),enc(tc.name,ts.name));rm(o.c,o.s)}
+    else if(op.t==='take'){const {d}=op;if(d.s.u)delete d.s.u[d.q];if(d.sv==null)delete d.s.m[d.q];else d.s.m[d.q]=d.sv}}
+  saveFlow();rebuildAll();
+  if(!cs.length){cmpClose();toast('✓ האפליקציה עודכנה',4000);return}
+  CMP.st='busy';cmpRender();
+  try{const r=await spCall(sheetIdOf(CMP.url)+'/values:batchUpdate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({valueInputOption:'USER_ENTERED',data:cs.map(c=>({range:"'"+SPTAB+"'!"+c.a1,values:[[c.v]]}))})});
+    if(!CMP)return;if(!r.ok){CMP.err='האפליקציה עודכנה, אבל הכתיבה לגיליון נכשלה: '+(await spErr(r));CMP.st='err';cmpRender();return}
+    cmpClose();toast(`✓ האפליקציה עודכנה ונכתבו ${cs.length} תאים לגיליון`,5000)}
+  catch(e){if(!CMP)return;CMP.err='האפליקציה עודכנה, אבל הכתיבה לגיליון נכשלה: '+spAuthErr(e);CMP.st='err';cmpRender()}}
+function cmpClick(e){if(!CMP)return;if(e.target.id==='cmpDlg'){cmpClose();return}const b=e.target.closest('[data-cmp]');if(!b)return;const a=b.dataset.cmp;
+  if(a==='x')cmpClose();else if(a==='url'){CMP.st='url';cmpRender()}else if(a==='retry')cmpLoad();else if(a==='next')cmpPlan();else if(a==='back'){CMP.st='list';cmpRender()}else if(a==='apply')cmpApply();
+  else if(a==='go'){const u=($('cmpUrl')||{}).value||'';if(!sheetIdOf(u)){toast('צריך להדביק את הקישור המלא לגיליון',3000);return}CMP.url=u.trim();cmpLoad()}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cmpopen]');if(b)openCompare()});
+
 // "what is missing this month": rows to check, bills that usually come and did not, bills with no charge
 function misRows(F,t){const L=[];if(t==null)return L;const ok=new Set(F.mok||[]);
   for(const c of F.cats)for(const s of c.subs){const d=enc(c.name,s.name);if(ok.has(t+'|'+d)||/להתעלם/.test(d))continue;const has=q=>s.m[q]!=null&&s.m[q]!==''&&+s.m[q]!==0;if(has(t))continue;
@@ -1027,7 +1113,7 @@ function flowImportForm(){return FB&&MODE==='live'?`<div class="opt"><h3>מהג�
 function flowSec(){const F=flowData(),V=FV;
   if(!F)return `<p class="muted">כאן מזינים את ההכנסות וההוצאות החודשיות, והן מופיעות במתחם שמתחת למרכז הבית.</p>${canEdit()?'<div class="fxb main"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button></div>':''}<button class="sbtn" type="button" data-act="flowstart">להתחיל עם קטגוריות בסיסיות</button>`+flowImportForm();
   const mode=V?V.mode:'avg',ms=V?V.ms:[],avg=mode==='avg';
-  let h=`${canEdit()?'<div class="fxb main" style="margin-bottom:8px"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button><button type="button" data-spush="1">📤 עדכון הגיליון המקורי ("פירוט הוצאות")</button></div>':''}<p class="muted">${F.sheetAt?'הנתונים מגיעים מהגיליון (עדכון אחרון: '+esc(new Date(F.sheetAt).toLocaleString('he-IL'))+'). סכום שמשנים כאן יוחלף בסנכרון הבא. סימוני 🔒 ושורות שנוספו כאן נשמרים.':'הנתונים נשמרים כאן באפליקציה.'}</p>
+  let h=`${canEdit()?'<div class="fxb main" style="margin-bottom:8px"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button><button type="button" data-spush="1">📤 עדכון הגיליון המקורי ("פירוט הוצאות")</button><button type="button" data-cmpopen="1">🔍 השוואה לקובץ המקור</button></div>':''}<p class="muted">${F.sheetAt?'הנתונים מגיעים מהגיליון (עדכון אחרון: '+esc(new Date(F.sheetAt).toLocaleString('he-IL'))+'). סכום שמשנים כאן יוחלף בסנכרון הבא. סימוני 🔒 ושורות שנוספו כאן נשמרים.':'הנתונים נשמרים כאן באפליקציה.'}</p>
   <label class="f">הסכומים שמוצגים ונערכים<select id="fmode">${['avg',...ms.slice().reverse()].map(s=>`<option value="${s}"${s===mode?' selected':''}>${s==='avg'?'ממוצע חודשי (12 החודשים האחרונים)':esc(labelOf(s))}</option>`).join('')}</select></label>
   ${avg?'<p class="muted">בממוצע: שדה ריק = חישוב אוטומטי מהחודשים (המספר האפור). מספר שרושמים קובע את הממוצע ידנית.</p>':''}<b>💰 מקורות הכנסה</b>`;
   h+=F.income.map((x,i)=>`<div class="erow">${inp(`F:income.${i}.name`,x.name,{ph:'שם',al:'מקור הכנסה'})}${inp(avg?`F:income.${i}.exp`:`F:income.${i}.m.${mode}`,avg?x.exp:x.m[mode],{t:'n',cls:'amt',ph:avg?'סכום':String(x.exp||0),al:avg?'צפי חודשי':'בפועל'})}${delB(`F:income.${i}`,'מחיקת '+x.name)}</div>`).join('')+addB('F:income',{name:'',exp:0,m:{},man:true},'מקור הכנסה');
