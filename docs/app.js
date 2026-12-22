@@ -1215,7 +1215,13 @@ async function upAI(file){const isImg=/^image\//.test(file.type);if(!await aiCfg
 // one document to the AI server: a PDF, a picture, or the text of an email
 async function aiSend(req){const cfg=await aiCfg();if(!cfg)throw new Error(aiOff());const F=flowData()||{income:[],cats:[]};
   const body=JSON.stringify({t:await firebase.auth().currentUser.getIdToken(),...req,cats:F.cats.map(c=>({n:c.name,s:c.subs.map(s=>s.name)})),inc:F.income.map(i=>i.name)});
-  let j;try{const r=await fetch(cfg.url,{method:'POST',body});j=await r.json()}catch(_){throw new Error('אין חיבור לשרת הבינה המלאכותית. בדקו את החיבור לאינטרנט ונסו שוב.')}
+  // the server answers with JSON; a web page instead means Google stopped the script before it ran, so say which case it is
+  let j,txt='',st=0;for(let k=0;k<2&&!j;k++){try{const r=await fetch(cfg.url,{method:'POST',body});st=r.status;txt=await r.text();try{j=JSON.parse(txt)}catch(_){}}catch(_){txt='';st=0}if(!j&&k===0)await new Promise(ok=>setTimeout(ok,2500))}
+  if(!j){const ad=user&&isAdminDev(user.uid),t=txt.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ');
+    if(!st)throw new Error('אין חיבור לשרת הבינה המלאכותית. בדקו את החיבור לאינטרנט ונסו שוב.');
+    if(/authoriz|הרשא|permission/i.test(t))throw new Error(ad?'Google צריך שתאשר/י מחדש את קוד השרת. ב-Apps Script: בוחרים למעלה את הפונקציה doGet, לוחצים Run (פירוש: "הפעלה") ומאשרים את ההרשאות. אחר כך מעלים שוב את הקובץ.':'שרת הבינה המלאכותית מחכה לאישור של מנהל האפליקציה. נסו שוב מאוחר יותר.');
+    if(/too many times|quota|limit/i.test(t))throw new Error('Google הגביל זמנית את שרת הבינה המלאכותית (יותר מדי בקשות). נסו שוב בעוד כמה דקות, וקובץ אחד בכל פעם.');
+    throw new Error('שרת הבינה המלאכותית החזיר תשובה לא תקינה (קוד '+st+')'+(ad&&t?': '+t.slice(0,160):'')+'. נסו שוב, וקובץ אחד בכל פעם.')}
   if(!j||!j.ok)throw new Error(AIERR[j&&j.err]||'קריאת הקובץ נכשלה.');UP&&(UP.quota={used:j.used,limit:j.limit});
   const d=j.data||{};const items=(d.items||[]).map(x=>{const dd=upDate(x.date),dc=x.cdate?upDate(x.cdate):null,sT=upSeq(dd),sC=dc?upSeq(dc):null;return {seq:sT??sC,seqT:sT,seqC:sC,date:dd?`${dd.d}/${dd.m}/${dd.y}`:String(x.date||''),desc:String(x.desc||'').trim(),amt:Math.round((+x.amount||0)*100)/100,dir:x.dir==='in'?'in':'out',type:x.type||null,aiCat:x.cat||'',aiSub:x.sub||''}}).filter(x=>x.seq!=null&&x.amt&&x.desc);
   if(d.kind==='payslip'){const pen=items.filter(x=>x.type==='pension'),sal=items.find(x=>x.type==='salary');const t=sum(pen.map(x=>x.amt));
