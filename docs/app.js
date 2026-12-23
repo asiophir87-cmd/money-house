@@ -679,7 +679,7 @@ function mergeFlow(nf,old){if(!old)return nf;const ok=x=>key(x.name);
   for(const c of nf.cats){const oc=old.cats.find(x=>ok(x)===ok(c));if(!oc)continue;for(const s of c.subs){const os=oc.subs.find(x=>ok(x)===ok(s));if(os&&os.lock!=null)s.lock=os.lock;if(os&&os.u)s.u={...os.u}}for(const os of oc.subs)if(os.man&&!c.subs.some(x=>ok(x)===ok(os)))c.subs.push(os)}
   for(const oc of old.cats)if(oc.man&&!nf.cats.some(x=>ok(x)===ok(oc)))nf.cats.push(oc);
   for(const i of nf.income){const oi=old.income.find(x=>ok(x)===ok(i));if(oi&&oi.m)i.m={...oi.m};if(oi&&oi.u)i.u={...oi.u}}
-  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;for(const k of ['chk','pinv','mok','sheetUrl','utx','invk','wz','src'])if(old[k])nf[k]=old[k];
+  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;for(const k of ['chk','pinv','mok','sheetUrl','utx','invk','wz','src','cmpOk'])if(old[k])nf[k]=old[k];
   // the sheet no longer has the "מאזן כספים" tab: the incomes stay as they are here, and are kept and edited here from now on
   if(!nf.balTab&&!nf.income.length){nf.income=old.income.map(i=>({...i,man:true}));return nf}
   for(const oi of old.income)if(oi.man&&!nf.income.some(x=>ok(x)===ok(oi)))nf.income.push(oi);
