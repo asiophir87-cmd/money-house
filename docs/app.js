@@ -1324,6 +1324,8 @@ function parseRules(txt){const L=String(txt||'').replace(/[\u200b-\u200f\u202a-\
     if(ar.length>1){const lhs=ar[0].trim(),t=ar.slice(1).join(' ').trim();if(!t)continue;
       if(/:\s*$/.test(lhs)||!cur){addL(lhs.replace(/:\s*$/,''),t);continue}
       const dv=/דרייב|drive/i.test(lhs)&&lhs.match(/["״“”'׳]([^"״“”'׳]+)["״“”'׳]/);if(dv){cur.drive={folder:dv[1].trim(),t};if(/חצי|מחצית/.test(lhs))cur.drive.half=1;continue}
+      // by date: "מנובמבר 26 ⬅️ X" is for charges of that month and on; "לפני כן ⬅️ Y" for the ones before
+      {const fm=lhs.match(/^(?:החל\s*)?מ-?\s*([\u05d0-\u05ea]+['׳]?\s*\d{2,4})(?:\s*(?:והלאה|ואילך))?$/),fq=fm&&seqLoose(fm[1]);if(fq!=null){cur.from={seq:fq,t};continue}if(/^לפני כן|^לפני זה|^קודם לכן/.test(lhs)){cur.before={t};continue}}
       const lt=lhs.match(/מתחת ל-?\s*(\d[\d,]*(?:\.\d+)?)/),ge=lhs.match(/(\d[\d,]*(?:\.\d+)?)\s*₪?\s*ומעלה|מעל\s*(\d[\d,]*(?:\.\d+)?)/);
       if(lt)cur.lt={v:num(lt[1]),t};else if(ge)cur.ge={v:num(ge[1]||ge[2]),t};else if(/סכום אחר|כל סכום/.test(lhs))cur.other={t};
       else{const v=(lhs.replace(/\([^)]*\)/g,' ').match(/\d[\d,]*(?:\.\d+)?/g)||[]).map(num).filter(x=>x>0);const v2=(lhs.match(/\(([^)]*)\)/)||['',''])[1].match(/\d[\d,]*\.\d+/g)||[];v.push(...v2.map(num));if(v.length)cur.amts.push({v,t})}
@@ -1331,7 +1333,7 @@ function parseRules(txt){const L=String(txt||'').replace(/[\u200b-\u200f\u202a-\
     const m=l.match(/^(.+?):\s*(.*)$/);if(!m)continue;
     if(!m[2]){const names=m[1].replace(/\([^)]*\)/g,' ').split(/\s+\/\s+/).map(x=>x.trim()).filter(x=>rnorm(x).length>=2);if(names.length){cur={names,amts:[]};cond.push(cur)}continue}
     cur=null;const t=m[1].trim();for(const n of m[2].split(/\s*;\s*/))addL(n.replace(/\s*\((מופיע|כפי)[^)]*\)\s*$/,''),t)}
-  const C=cond.filter(c=>c.amts.length||c.lt||c.ge||c.other||c.drive);
+  const C=cond.filter(c=>c.amts.length||c.lt||c.ge||c.other||c.drive||c.from);
   return {cond:C,list,n:nl+C.length,nl,nc:C.length}}
 // a rule can ask: is there a bill with exactly this amount in a Drive folder? Drive already keeps the text of PDFs, so it is searched there
 const DRV_SCOPE='https://www.googleapis.com/auth/drive.readonly',dKey=(f,a,h)=>(h?'½':'')+f+'|'+(Math.round(a*100)/100).toFixed(2);
@@ -1360,6 +1362,7 @@ async function drvCheck(){const F=flowData();const todo=drvTodo(F);if(!todo.leng
 function ruleHit(F,it){const R=F.rules;if(!R)return null;const d=rnorm(it.desc);if(d.length<2)return null;
   const len=x=>{if(!x)return 0;if(d===x)return 1e3;if(x.length>=4&&d.startsWith(x))return x.length;if(d.length>=12&&x.startsWith(d))return d.length;return 0};
   let cb=null,cl=0;for(const c of R.cond||[])for(const n of c.names){const l=len(rnorm(n));if(l>cl){cl=l;cb=c}}
+  if(cb&&cb.from&&it.seq!=null){if(it.seq>=cb.from.seq)return {t:cb.from.t,d:cb.from.d,slot:cb.from,cond:true};if(cb.before)return {t:cb.before.t,d:cb.before.d,slot:cb.before,cond:true}}
   if(cb&&cb.drive){const a=Math.abs(it.amt),r=UP&&UP.dhit&&UP.dhit[dKey(cb.drive.folder,a,cb.drive.half)];if(r&&r.hit)return {t:cb.drive.t,d:cb.drive.d,slot:cb.drive,cond:true,dfile:r.file}}
   if(cb){const a=Math.abs(it.amt);let x=(cb.amts||[]).find(x=>x.v.some(v=>Math.abs(v-a)<.006))||null;
     if(!x&&cb.lt&&a<cb.lt.v)x=cb.lt;if(!x&&cb.ge&&a>=cb.ge.v)x=cb.ge;if(!x&&cb.other)x=typeof cb.other==='string'?{t:cb.other}:cb.other;if(x)return {t:x.t,d:x.d,slot:x,cond:true}}
@@ -1387,7 +1390,7 @@ function rowDest(F,t,desc){const t2=rStrip(t);
   const g=rowGuess(F,t2,desc);if(g)return g;
   for(const z of [t2,desc||''])for(const [rx,crx,nc] of UPG)if(rx.test(z)){const c=fcFind(F,crx);return enc(c?c.name:nc,t2)}
   return enc((fcFind(F,/שונות|כללי/)||{}).name||'שונות',t2)}
-function rulesMissing(F){const R=F.rules;if(!R)return [];const T=new Set();for(const c of R.cond||[]){for(const a of c.amts)T.add(a.t);c.lt&&T.add(c.lt.t);c.ge&&T.add(c.ge.t);c.other&&T.add(c.other.t||c.other);c.drive&&T.add(c.drive.t)}for(const k in R.list||{})R.list[k].t&&T.add(R.list[k].t);
+function rulesMissing(F){const R=F.rules;if(!R)return [];const T=new Set();for(const c of R.cond||[]){for(const a of c.amts)T.add(a.t);c.lt&&T.add(c.lt.t);c.ge&&T.add(c.ge.t);c.other&&T.add(c.other.t||c.other);c.drive&&T.add(c.drive.t);c.from&&T.add(c.from.t);c.before&&T.add(c.before.t)}for(const k in R.list||{})R.list[k].t&&T.add(R.list[k].t);
   return [...T].filter(t=>!/^(להתעלם|לבירור)/.test(t)&&!upExists(F,rowDest(F,t,''))).map(rStrip)}
 function upSuggest(it,F,kind){const r=upSuggest0(it,F,kind);return r.d&&r.d!=='s'&&/להתעלם/.test(r.d)?{...r,d:'s',how:'ignore'}:r}
 function upSuggest0(it,F,kind){const rh=it.type==='salgross'?null:ruleHit(F,it);
