@@ -1087,7 +1087,7 @@ function cmpPlan(){const F=flowData(),mp=CMP.mp,rows=CMP.rows,app=[],miss=[],cel
     const S=cmpSel(o),mv={};for(const q of o.ms){const on=S[q].filter(x=>x.on);if(on.length)mv[q]=on}
     const whole=o.ms.every(q=>mv[q]&&mv[q].length===S[q].length)&&!(o.s.avg!=null&&o.s.avg!=='');
     if(!Object.keys(mv).length){app.push(`⚠️ <b>${esc(o.s.name)}</b>: לא סומן אף תשלום להעברה`);continue}
-    app.push(whole?`➡️ כל הסכומים של <b>${esc(o.s.name)}</b> (${esc(o.c.name)}) יעברו לשורה <b>${esc(L.sub)}</b> (${esc(L.cat)}), והשורה הישנה תימחק מהאפליקציה`
+    app.push(whole?`➡️ ${Object.keys(mv).map(q=>esc(labelOf(+q))+': '+mv[q].map(x=>esc(x.l)+' <span class="n">'+esc(fmt(x.a))+'</span>').join(', ')).join(' · ')} יעברו לשורה <b>${esc(L.sub)}</b> (${esc(L.cat)}). אלה כל הסכומים שיש בשורה <b>${esc(o.s.name)}</b> (${esc(o.c.name)}), ולכן היא תימחק מהאפליקציה`
       :`➡️ ${Object.values(mv).flat().map(x=>esc(x.l)+' <span class="n">'+esc(fmt(x.a))+'</span>').join(', ')} יעברו לשורה <b>${esc(L.sub)}</b> (${esc(L.cat)}). השורה <b>${esc(o.s.name)}</b> נשארת עם שאר הסכומים, והכללים שלה לא משתנים`);
     const vals={},take={};for(const q of Object.keys(mv).map(Number)){const am=Math.round(mv[q].reduce((t,x)=>t+x.a,0)*100)/100;take[q]=am;const k=ts.name+'|'+q,sc=mp.mc[q]!=null?cellAmt((rows[L.r]||[])[mp.mc[q]]):null,base=sums[k]!=null?sums[k]:sc!=null?sc:cmpV(ts.m[q])||0,nv=Math.round((base+am)*100)/100;sums[k]=nv;vals[q]=nv;addCell(L,q,nv,L.cat,L.sub,mv[q].map(x=>({a:x.a,l:x.l})))}
     ops.push({t:'mv',o,ts,tc,vals,mk,whole,take,mv})}
