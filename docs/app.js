@@ -1126,7 +1126,7 @@ function cmpText(c){if(c.mode!=='lines'||!c.adds.length||(!c.old&&c.adds.length<
 function cmpSrc(F,c,s,ms){const d=enc(c.name,s.name),sr=F.src&&F.src[d],out=[];
   // the charges kept may be only part of the amount: what came before they were kept, from another file or by hand is shown as the rest
   if(sr)for(const q of ms){const l=sr[q];if(!l||!l.length)continue;const t=Math.round(l.reduce((x,e)=>x+(+SE(e).a||0),0)*100)/100,tot=cmpV(s.m[q]),rest=tot!=null?Math.round((tot-t)*100)/100:0;
-    out.push(esc(labelL(q))+': '+l.map(SE).map(({t,a,d:dt})=>esc(t)+' <span class="n">'+esc(fmtA(a))+'</span>'+(dt?' <small>('+esc(dt)+')</small>':'')).join(' · ')
+    out.push(esc(labelL(q))+': '+l.map(SE).map(({t,a,d:dt,w})=>esc(t)+' <span class="n">'+esc(fmtA(a))+'</span>'+(dt?' <small>('+esc(dt)+')</small>':'')+(w?'<br><small class="why">↳ למה כאן: '+esc(w)+'</small><br>':'')).join(' · ')
       +(Math.abs(rest)>=.011?`<br><b>סך התשלומים האלה: <span class="n">${esc(fmtA(t))}</span>. עוד <span class="n">${esc(fmtA(rest))}</span> הגיעו ממקור שהפרטים שלו לא נשמרו</b> <small>(קובץ שהועלה לפני שהתחלנו לשמור פרטים, למשל דף בנק, או סכום שהוזן ידנית)</small>`:''))}
   if(out.length)return '🧾 מאיפה זה הגיע: '+out.join('<br>');
   const bz=Object.keys(F.learn||{}).filter(k=>F.learn[k]===d&&k&&k[0]!=='#'),rl=F.rules&&F.rules.list?Object.keys(F.rules.list).filter(k=>F.rules.list[k]&&F.rules.list[k].d===d):[],ch=(F.chk||[]).filter(x=>x.row===d);
@@ -1141,6 +1141,8 @@ async function cmpApply(){const F=flowData(),P=CMP.plan,cs=CMP.cells.filter(c=>c
   for(const op of P.ops){
     if(op.t==='del')rm(op.o.c,op.o.s);
     else if(op.t==='mv'){const {o,ts,tc,vals,mk,whole,take,mv}=op;if(mk){if(mk.newc&&!F.cats.includes(tc))F.cats.push(tc);if(!tc.subs.includes(ts))tc.subs.push(ts)}ts.u=ts.u||{};for(const q in vals){const nv=vals[q];ts.m[q]=nv;ts.u[q]=nv}
+      {const to=enc(tc.name,ts.name),fr=enc(o.c.name,o.s.name),l0=F.src&&F.src[fr];const why='הועבר ידנית במסך ההשוואה מהשורה "'+o.s.name+'"';
+        if(l0)for(const q in vals)if(l0[q]){const go=whole?null:mv[q].map(x=>x.l);l0[q]=l0[q].map(SE).map(x=>{if(go){const k=go.indexOf(cmpClean(x.t)+(shortD(x.d)?' '+shortD(x.d):''));if(k<0)return x;go.splice(k,1)}return x.w&&!/^(נבחר|הועבר) ידנית/.test(x.w)?x:{...x,w:why}})}}
       if(whole){redest(F,enc(o.c.name,o.s.name),enc(tc.name,ts.name));rm(o.c,o.s)}
       else{const fr=enc(o.c.name,o.s.name),to=enc(tc.name,ts.name);o.s.u=o.s.u||{};
         for(const q in take){const left=Math.round(((+o.s.m[q]||0)-take[q])*100)/100;if(Math.abs(left)<.011){delete o.s.m[q];delete o.s.u[q]}else{o.s.m[q]=left;o.s.u[q]=left}
@@ -1383,11 +1385,12 @@ async function drvCheck(){const F=flowData();const todo=drvTodo(F);if(!todo.leng
 function ruleHit(F,it){const R=F.rules;if(!R)return null;const d=rnorm(it.desc);if(d.length<2)return null;
   const len=x=>{if(!x)return 0;if(d===x)return 1e3;if(x.length>=4&&d.startsWith(x))return x.length;if(d.length>=12&&x.startsWith(d))return d.length;return 0};
   let cb=null,cl=0;for(const c of R.cond||[])for(const n of c.names){const l=len(rnorm(n));if(l>cl){cl=l;cb=c}}
-  if(cb&&cb.from&&it.seq!=null){if(it.seq>=cb.from.seq)return {t:cb.from.t,d:cb.from.d,slot:cb.from,cond:true};if(cb.before)return {t:cb.before.t,d:cb.before.d,slot:cb.before,cond:true}}
-  if(cb&&cb.drive){const a=Math.abs(it.amt),r=UP&&UP.dhit&&UP.dhit[dKey(cb.drive.folder,a,cb.drive.half)];if(r&&r.hit)return {t:cb.drive.t,d:cb.drive.d,slot:cb.drive,cond:true,dfile:r.file}}
+  if(cb&&cb.from&&it.seq!=null){if(it.seq>=cb.from.seq)return {t:cb.from.t,d:cb.from.d,slot:cb.from,cond:true,why:'לפי כלל לפי תאריך: מ'+labelL(cb.from.seq)+' והלאה'};if(cb.before)return {t:cb.before.t,d:cb.before.d,slot:cb.before,cond:true,why:'לפי כלל לפי תאריך: לפני '+labelL(cb.from.seq)}}
+  if(cb&&cb.drive){const a=Math.abs(it.amt),r=UP&&UP.dhit&&UP.dhit[dKey(cb.drive.folder,a,cb.drive.half)];if(r&&r.hit)return {t:cb.drive.t,d:cb.drive.d,slot:cb.drive,cond:true,dfile:r.file,why:'הצלבה עם הדרייב: בתיקייה "'+cb.drive.folder+'" נמצא החשבון "'+r.file+'" '+(cb.drive.half?'על סכום כפול בדיוק (החיוב הוא חצי מהחשבון)':'על אותו סכום בדיוק')}}
   if(cb){const a=Math.abs(it.amt);let x=(cb.amts||[]).find(x=>x.v.some(v=>Math.abs(v-a)<.006))||null;
-    if(!x&&cb.lt&&a<cb.lt.v)x=cb.lt;if(!x&&cb.ge&&a>=cb.ge.v)x=cb.ge;if(!x&&cb.other)x=typeof cb.other==='string'?{t:cb.other}:cb.other;if(x)return {t:x.t,d:x.d,slot:x,cond:true}}
-  const L=R.list||{};let bk='',bl=0;for(const k in L){const l=len(k);if(l>bl){bl=l;bk=k}}return bk?{...L[bk],rk:bk}:null}
+    let w='';if(x)w='לפי כלל לפי סכום: '+a;if(!x&&cb.lt&&a<cb.lt.v){x=cb.lt;w='לפי כלל: סכום מתחת ל-'+cb.lt.v}if(!x&&cb.ge&&a>=cb.ge.v){x=cb.ge;w='לפי כלל: סכום של '+cb.ge.v+' ומעלה'}
+    if(!x&&cb.other){x=typeof cb.other==='string'?{t:cb.other}:cb.other;w='לפי כלל: "סכום אחר"'+(cb.drive?' (לא נמצא בדרייב חשבון על הסכום הזה)':'')}if(x)return {t:x.t,d:x.d,slot:x,cond:true,why:w}}
+  const L=R.list||{};let bk='',bl=0;for(const k in L){const l=len(k);if(l>bl){bl=l;bk=k}}return bk?{...L[bk],rk:bk,why:'לפי רשימת הכללים: "'+bk+'"'}:null}
 const rStrip=t=>String(t).replace(/\s*\([^)]*\)\s*$/,'').trim()||String(t).trim();
 // a rule's target is the name of a row. The names often differ a little from the rows in the house ("דלק" and "דלק + שמן"),
 // so the row whose words fit best is chosen; a name that fits nothing becomes a new row, in the category that fits it
@@ -1413,12 +1416,13 @@ function rowDest(F,t,desc){const t2=rStrip(t);
   return enc((fcFind(F,/שונות|כללי/)||{}).name||'שונות',t2)}
 function rulesMissing(F){const R=F.rules;if(!R)return [];const T=new Set();for(const c of R.cond||[]){for(const a of c.amts)T.add(a.t);c.lt&&T.add(c.lt.t);c.ge&&T.add(c.ge.t);c.other&&T.add(c.other.t||c.other);c.drive&&T.add(c.drive.t);c.from&&T.add(c.from.t);c.before&&T.add(c.before.t)}for(const k in R.list||{})R.list[k].t&&T.add(R.list[k].t);
   return [...T].filter(t=>!/^(להתעלם|לבירור)/.test(t)&&!upExists(F,rowDest(F,t,''))).map(rStrip)}
+const WHYHOW={learn:'כמו שבחרת בפעם קודמת לעסק הזה',guess:'ניחוש לפי שם העסק',check:'לבירור'};
 function upSuggest(it,F,kind){const r=upSuggest0(it,F,kind);return r.d&&r.d!=='s'&&/להתעלם/.test(r.d)?{...r,d:'s',how:'ignore'}:r}
 function upSuggest0(it,F,kind){const rh=it.type==='salgross'?null:ruleHit(F,it);
-  if(rh){if(rh.d)return {d:rh.d,how:'rules',rk:rh.rk,slot:rh.slot,split:true,note:rh.dfile?'נמצא בדרייב: '+rh.dfile:''};const t=rh.t;
+  if(rh){if(rh.d)return {d:rh.d,how:'rules',rk:rh.rk,slot:rh.slot,split:true,note:rh.dfile?'נמצא בדרייב: '+rh.dfile:'',why:rh.why};const t=rh.t;
     if(/^להתעלם/.test(t))return {d:'s',how:'ignore',rk:rh.rk,slot:rh.slot,split:true};
     if(/^לבירור/.test(t)){const b=upBase(it,F,kind);return {...b,how:'check',note:t,rk:rh.rk,slot:rh.slot,split:true}}
-    return {d:rowDest(F,t,it.desc),how:'rules',rk:rh.rk,slot:rh.slot,split:true,note:rh.dfile?'נמצא בדרייב: '+rh.dfile:''}}
+    return {d:rowDest(F,t,it.desc),how:'rules',rk:rh.rk,slot:rh.slot,split:true,note:rh.dfile?'נמצא בדרייב: '+rh.dfile:'',why:rh.why}}
   return upBase(it,F,kind)}
 // bills (electricity, gas, water, city tax): the consumer number on the bill says which property it is for
 const FAMS=[['elec',/חשמל|electric|אנרג/i],['gas',/גז(?![א-ת])|gas/i],['water',/(^|\s)מי(\s|-)|מים|תאגיד|water/i],['city',/עירי|ארנונה|מועצה|municipal/i]];
@@ -1551,7 +1555,7 @@ function upDedup(F){const per=UP.raw.map(({r})=>{const c={};for(const it of r.it
   return drop}
 function upRegroup(){const F=flowData()||{income:[],cats:[]};const G=[];for(const v of UP.invs)v.hit=null;const drop=upDedup(F);
   for(const {r,fname} of UP.raw)for(const it0 of r.items){if(drop.has(it0))continue;const it={...it0,seq:pickSeq(it0)};if(it.seq==null)continue;
-    let s=upSuggest(it,F,r.kind);const v=invHit(it);if(v){if(!v.hit)v.hit={desc:it.desc,date:it.date,sd:s.d,how:s.how};const m=invMap(v,F);if(m)s={d:m,how:'inv',split:true,no:v.no}}
+    let s=upSuggest(it,F,r.kind);const v=invHit(it);if(v){if(!v.hit)v.hit={desc:it.desc,date:it.date,sd:s.d,how:s.how};const m=invMap(v,F);if(m)s={d:m,how:'inv',split:true,no:v.no,why:'הצלבה עם חשבונית שהועלתה'+(v.sup?' של '+v.sup:'')+(v.no?' (מספר '+v.no+')':'')+(v.addr?', כתובת: '+v.addr:'')+', על אותו סכום'}}it.why=s.why||WHYHOW[s.how]||'';
     const mk=it.type==='salgross'?'#salgross':mkOf(it.desc),k=s.split?mk+'#'+s.d+'#'+(s.how==='check'?'c':''):mk;let g=G.find(x=>x.k===k);
     if(!g){g={k,mk,label:it.desc,items:[],dest:s.d,how:s.how,note:s.note||'',rk:s.rk||'',slot:s.slot||null,nol:!!s.split,lock:!!s.lock,hint:it.hint||'',src:r.kind,sal:it.type==='salary'};G.push(g)}
     g.items.push({...it,v:it.dir==='in'?-it.amt:it.amt,file:fname})}
@@ -1570,7 +1574,7 @@ function upApply(){if(!UP||UP.busy)return;const F=ensureFlow();F.learn=F.learn||
     const r=Object.keys(per).length?upRow(F,g.dest,true,g.lock||PENRX.test(g.dest)||LOCKRX.test(g.dest)):upRow(F,g.dest,false)||{u:{},m:{}};if(!r)continue;r.u=r.u&&typeof r.u==='object'?r.u:{};
     // where each amount came from: the charges behind it, kept to show later (F.src[row][month])
     {const sr=((F.src=F.src||{})[g.dest]=F.src[g.dest]||{});for(const q in per)if(r.u[q]==null&&!add)sr[q]=[];
-     for(const it of g.items){const l=sr[it.seq]=(sr[it.seq]||[]).map(SE);const e0={t:String(it.desc||'').slice(0,50),a:Math.round((inc?-it.v:it.v)*100)/100,d:String(it.date||'').slice(0,10)};if(l.some(x=>x.t===e0.t&&x.a===e0.a&&x.d===e0.d))continue;l.push(e0);if(l.length>40)l.shift()}}
+     for(const it of g.items){const l=sr[it.seq]=(sr[it.seq]||[]).map(SE);const e0={t:String(it.desc||'').slice(0,50),a:Math.round((inc?-it.v:it.v)*100)/100,d:String(it.date||'').slice(0,10)};{const w=g.how==='user'?'נבחר ידנית במסך ההעלאה':g.how==='inv'&&!it.why?'הצלבה עם חשבונית שהועלתה':it.why||'';if(w)e0.w=w.slice(0,200)}if(l.some(x=>x.t===e0.t&&x.a===e0.a&&x.d===e0.d))continue;l.push(e0);if(l.length>40)l.shift()}}
     for(const s in per){const v=Math.round(per[s]*100)/100;const base=r.u[s]!=null?+r.u[s]:add?(+r.m[s]||0):0;r.u[s]=Math.round((base+v)*100)/100;nr++}
     if(g.how==='guess'||g.how==='check')for(const q in pc)F.chk=(F.chk||[]).filter(x=>!(x.seq===+q&&x.row===g.dest&&x.label===g.label)).concat({id:Math.random().toString(36).slice(2,9),seq:+q,row:g.dest,label:g.label,amt:Math.round(pc[q]*100)/100,note:g.how==='check'?(g.note||'לבירור'):'',at:Date.now()}).slice(-150);
     if(r.newr){delete r.newr;const vs=Object.values(r.u).map(Number);r.exp=Math.round(sum(vs)/vs.length)}}
