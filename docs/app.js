@@ -961,18 +961,20 @@ function spClose(){const el=$('spDlg');if(el)el.remove();SP=null}
 function openSheetPush(){if(!canEdit())return;spClose();const F=flowData();if(!F)return;
   const url=F.sheetUrl||localStorage.getItem('money-house:sheet')||'';SP={st:sheetIdOf(url)?'load':'url',url,cells:[],miss:[],err:''};
   const el=document.createElement('div');el.id='spDlg';el.className='addwrap';el.innerHTML=`<div class="adlg fixed" role="dialog" aria-modal="true" aria-label="עדכון הגיליון המקורי"><h3>📤 עדכון הגיליון המקורי</h3><div id="spBody"></div></div>`;document.body.appendChild(el);
-  el.addEventListener('click',spClick);el.addEventListener('change',e=>{const i=e.target.dataset.spc;if(i!=null&&SP){SP.cells[+i].on=e.target.checked;spRender()}});spRender();if(SP.st==='load')spLoad(false)}
+  el.addEventListener('click',spClick);el.addEventListener('change',e=>{if(!SP)return;const i=e.target.dataset.spc,m=e.target.dataset.spm;if(i!=null){SP.cells[+i].on=e.target.checked;spRender()}else if(m!=null){SP.cells[+m].mode=e.target.value;SP.cells[+m].on=true;spRender()}});spRender();if(SP.st==='load')spLoad(false)}
+function spModes(c,i){const ad=c.ad;return `<span class="spmode">`+(ad?`<label><input type="radio" name="spm${i}" data-spm="${i}" value="add"${c.mode==='add'?' checked':''}> להוסיף מתחת למה שכבר רשום${ad.ok?'':' <small>(לא ידוע מאילו תשלומים ההפרש מורכב)</small>'}:<br><small class="n">${ad.lines.map(esc).join('<br>')}</small></label>`:'')
+  +`<label><input type="radio" name="spm${i}" data-spm="${i}" value="set"${c.mode==='set'?' checked':''}> להחליף את כל מה שבתא בסכום אחד: <span class="n">${esc(String(c.v))}</span> <small>(הפירוט שבתא יימחק)</small></label></span>`}
 function spRender(){const b=$('spBody');if(!b||!SP)return;let h='';
   if(SP.st==='url')h=`<p class="muted">מדביקים פעם אחת את הקישור לגיליון המקורי. הוא נשמר בחשבון שלך באתר.</p><label class="f">קישור לגיליון<input type="url" id="spUrl" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/..." value="${esc(SP.url)}"></label><div class="fxb main"><button type="button" data-sp="go">המשך</button><button type="button" data-sp="x">ביטול</button></div>`;
   else if(SP.st==='load')h='<p>קורא את הלשונית "פירוט הוצאות"… <small>(בפעם הראשונה Google יבקש אישור לעדכן את הגיליונות שלך)</small></p>';
   else if(SP.st==='busy')h='<p>כותב לגיליון…</p>';
   else if(SP.st==='err')h=`<div class="upconf">${SP.err}</div><div class="fxb main"><button type="button" data-sp="retry">לנסות שוב</button><button type="button" data-sp="url">לשנות קישור</button><button type="button" data-sp="x">סגירה</button></div>`;
   else{const on=SP.cells.filter(c=>c.on).length,nw=SP.cells.filter(c=>!c.old),ch=SP.cells.filter(c=>c.old);
-    const row=c=>{const i=SP.cells.indexOf(c);return `<label class="sprow"><input type="checkbox" data-spc="${i}"${c.on?' checked':''}><span><b>${esc(c.sub)}</b> <small>(${esc(c.cat)})</small> · ${esc(labelOf(c.q))}<br><small>${c.old?`בגיליון עכשיו: <span class="n">${esc(c.old.replace(/\n/g,' · '))}</span><br>`:''}ייכתב: <span class="n">${esc(String(c.v))}</span></small></span></label>`};
+    const row=c=>{const i=SP.cells.indexOf(c);return `<div class="sprow"><label><input type="checkbox" data-spc="${i}"${c.on?' checked':''}><span><b>${esc(c.sub)}</b> <small>(${esc(c.cat)})</small> · ${esc(labelOf(c.q))}<br><small>${c.old?`בגיליון עכשיו: <span class="n">${esc(c.old.replace(/\n/g,' · '))}</span><br>`:''}${c.old?'':`ייכתב: <span class="n">${esc(String(c.v))}</span>`}</small></span></label>${c.old?spModes(c,i):''}</div>`};
     h=`<p class="muted">אלה הסכומים שהגיעו מהקבצים שהעלית ועדיין לא מופיעים בגיליון. רק התאים המסומנים ייכתבו ללשונית "פירוט הוצאות". שום דבר אחר בגיליון לא משתנה.</p>`;
     if(!SP.cells.length)h+='<div class="box">הגיליון כבר מעודכן ✓ אין סכומים חדשים לכתוב.</div>';
     if(nw.length)h+=`<h4 class="uph">תאים ריקים בגיליון (${nw.length})</h4>`+nw.map(row).join('');
-    if(ch.length)h+=`<h4 class="uph">⚠️ תאים שכבר יש בהם סכום אחר (${ch.length}) <small>לא מסומנים: מסמנים רק אם רוצים להחליף. הטקסט שבתא יוחלף במספר.</small></h4>`+ch.map(row).join('');
+    if(ch.length)h+=`<h4 class="uph">תאים שכבר רשום בהם משהו (${ch.length}) <small>בוחרים לכל תא אם להוסיף את התשלומים החסרים מתחת למה שרשום, או להחליף. רק תא מסומן ייכתב.</small></h4>`+ch.map(row).join('');
     if(SP.miss.length)h+=`<h4 class="uph">לא נכתב (${SP.miss.length}) <small>אין בגיליון שורה או עמודת חודש מתאימה</small></h4><small>${SP.miss.map(esc).join('<br>')}</small>`;
     h+=`<div class="fxb main">${on?`<button type="button" data-sp="write">✓ לכתוב ${on} תאים לגיליון</button>`:''}<button type="button" data-sp="x">סגירה</button></div>`}
   b.innerHTML=h}
@@ -990,11 +992,20 @@ async function spLoad(){if(!SP)return;SP.st='load';spRender();const id=sheetIdOf
       for(const q of qs){const v=Math.round(+s.u[q]*100)/100,col=mp.mc[q];
         if(!hit||col==null){SP.miss.push(c.name+' › '+s.name+' · '+labelOf(q)+(hit?' (אין עמודה לחודש)':' (אין שורה כזו)'));continue}
         const old=String((rows[hit.r]||[])[col]??'').trim(),oa=cellAmt(old);if(oa!=null&&Math.abs(oa-v)<.011)continue;if(!old&&!v)continue;
-        const a1=colA(col)+(hit.r+1);if(SP.cells.some(x=>x.a1===a1))continue;SP.cells.push({sub:s.name,cat:c.name,q,v,old,on:!old,a1})}}
+        const a1=colA(col)+(hit.r+1);if(SP.cells.some(x=>x.a1===a1))continue;const ad=old?spAdds(F,c,s,q,old,v):null;SP.cells.push({sub:s.name,cat:c.name,q,v,old,on:!old||!!(ad&&ad.ok),a1,ad,mode:ad&&ad.ok?'add':'set'})}}
     SP.st='list';spRender()}
   catch(e){if(!SP)return;SP.err=spAuthErr(e);SP.st='err';spRender()}}
+// a cell that already has payments in it: the payments the app knows of and the cell does not are added as lines under it
+const lnAmt=l=>{const m=String(l).replace(/,/g,'').match(/-?\d+(?:\.\d+)?/);return m?+m[0]:null};
+function spAdds(F,c,s,q,old,v){const oa=cellAmt(old)||0,diff=Math.round((v-oa)*100)/100;if(diff<=0)return null;
+  const have=old.split(/\n/).map(lnAmt).filter(x=>x!=null),ch=cmpCh(F,c,s,q)||[],add=[];
+  for(const x of ch){const k=have.findIndex(a=>Math.abs(a-x.a)<.011);if(k>=0)have.splice(k,1);else add.push(x)}
+  const t=Math.round(add.reduce((a,x)=>a+x.a,0)*100)/100;
+  if(add.length&&Math.abs(t-diff)<.011)return {ok:true,lines:add.map(x=>x.a+(cmpClean(x.l)?' ('+cmpClean(x.l)+')':''))};
+  return {ok:false,lines:[diff+' (תוספת מהאפליקציה)']}}
+const spText=c=>c.mode==='add'&&c.ad?c.old+'\n'+c.ad.lines.join('\n'):c.v;
 async function spWrite(){const cs=SP.cells.filter(c=>c.on);if(!cs.length)return;SP.st='busy';spRender();
-  try{const r=await spCall(sheetIdOf(SP.url)+'/values:batchUpdate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({valueInputOption:'USER_ENTERED',data:cs.map(c=>({range:"'"+SPTAB+"'!"+c.a1,values:[[c.v]]}))})});
+  try{const r=await spCall(sheetIdOf(SP.url)+'/values:batchUpdate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({valueInputOption:'USER_ENTERED',data:cs.map(c=>({range:"'"+SPTAB+"'!"+c.a1,values:[[spText(c)]]}))})});
     if(!SP)return;if(!r.ok){SP.err=await spErr(r);SP.st='err';spRender();return}spClose();toast(`✓ נכתבו ${cs.length} תאים ללשונית "פירוט הוצאות"`,5000)}
   catch(e){if(!SP)return;SP.err=spAuthErr(e);SP.st='err';spRender()}}
 function spClick(e){const b=e.target.closest('[data-sp]');if(!b||!SP)return;const a=b.dataset.sp;
