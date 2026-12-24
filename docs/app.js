@@ -2015,11 +2015,13 @@ function gapBox(c){const g=Math.round(c.gap);return `<div class="box ${Math.abs(
 const MSTOP=new Set('להוריד להוסיף מעשר מעשרות מעשרי על עד מחודש לשנה חודשים חודש עמותת ארגון שח ירוש ישראל הוק ינואר פברואר מרץ אפריל מאי יוני יולי אוגוסט ספטמבר אוקטובר נובמבר דצמבר ינו פבר אפר יונ יול אוג ספט אוק נוב דצמ'.split(' '));
 const mTok=t=>String(t||'').replace(/["'׳״]/g,'').replace(/[^\u0590-\u05FFA-Za-z]+/g,' ').split(' ').filter(w=>w.length>=3&&!MSTOP.has(w));
 const mName=t=>mTok(t).join(' ');
+// a charge date as "2.11", from 2026-11-02 or 2/11/2026
+const mDay=d=>{d=String(d||'');let m=d.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return (+m[3])+'.'+(+m[2]);m=d.match(/^(\d{1,2})[\/.](\d{1,2})/);return m?(+m[1])+'.'+(+m[2]):''};
 function mCharges(seq){const F=flowData();if(!F||seq==null)return null;const out=[];let any=false;
   for(const c of F.cats||[])for(const sb of c.subs||[]){if(!/מעשר/.test(sb.name))continue;if(sb.lock)continue;
+    const x=sb.x&&sb.x[seq];if(x){any=true;for(const l of String(x).split('\n')){const a=cellAmt(l);if(a==null)continue;out.push({t:l.replace(/^\s*[\d.,]+\s*(ש["״']?ח)?\s*-?\s*/,'').replace(/^\((.*)\)$/,'$1').trim(),a,d:''})}continue}
     const L=F.src&&F.src[enc(c.name,sb.name)]&&F.src[enc(c.name,sb.name)][seq];
     if(L&&L.length){any=true;for(const e of L)out.push({t:String(e.t||''),a:+e.a||0,d:e.d||''});continue}
-    const x=sb.x&&sb.x[seq];if(x){any=true;for(const l of String(x).split('\n')){const a=cellAmt(l);if(a==null)continue;out.push({t:l.replace(/^\s*[\d.,]+\s*(ש["״']?ח)?\s*-?\s*/,'').replace(/^\((.*)\)$/,'$1').trim(),a,d:''})}continue}
     if(sb.m&&sb.m[seq]){any=true;out.push({t:sb.name,a:+sb.m[seq],d:'',whole:true})}}
   return any?out:null}
 function maaserCheck(b){try{return maaserCheck0(b)}catch(e){console.error(e);return `<div class="mchk"><h4>🔎 השוואה למה שירד בפועל</h4><p class="muted">משהו השתבש בבדיקה: ${esc(String(e&&e.message||e))}</p></div>`}}
@@ -2032,7 +2034,7 @@ function maaserCheck0(b){const s0=seqOf(b.month)??nowSeq();let seq=s0,ch=mCharge
   const at=ch.map(c=>{const nm=mName(c.t),man=LK[nm];if(man==='-')return -2;if(man!=null){const i=rk.indexOf(man);if(i>=0)return i}
     const ct=mTok(c.t);let bi=-1,bs=0;rt.forEach((T,i)=>{let sc=ct.filter(w=>T.has(w)).length;if(sc&&Math.abs((R[i].amt||0)-c.a)<.5)sc+=.5;if(sc>bs){bs=sc;bi=i}});return bi});
   const opt=(c,j)=>{const v=at[j];return `<select data-mlk="${esc(mName(c.t)||c.t)}" aria-label="שיוך החיוב"><option value=""${v===-1?' selected':''}>לא משויך</option>${R.map((x,i)=>`<option value="${esc(rk[i])}"${v===i?' selected':''}>${esc(x.label.replace(/^להוריד (מעשר )?/,''))}</option>`).join('')}<option value="-"${v===-2?' selected':''}>להתעלם (לא הוראת קבע)</option></select>`};
-  const lbl=c=>`${esc(fmtA(c.a))} ${esc(c.t)}${c.d?' ('+esc(String(c.d).slice(8,10)+'.'+(+String(c.d).slice(5,7)))+')':''}`;
+  const lbl=c=>`${esc(fmtA(c.a))} ${esc(c.t)}${mDay(c.d)?' ('+esc(mDay(c.d))+')':''}`;
   let h='',tD=0,tA=0,bad=0;
   R.forEach((x,i)=>{const mine=ch.filter((c,j)=>at[j]===i),a=Math.round(mine.reduce((t,c)=>t+c.a,0)*100)/100,d=Math.round((a-(x.amt||0))*100)/100;tD+=x.amt||0;tA+=a;
     const ok=Math.abs(d)<1;if(!ok)bad++;
