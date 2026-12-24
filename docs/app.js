@@ -1050,7 +1050,12 @@ async function cmpLoad(){if(!CMP)return;CMP.st='load';cmpRender();const id=sheet
   catch(e){if(!CMP)return;CMP.err=spAuthErr(e);CMP.st='err';cmpRender()}}
 function cmpRowOpts(o){const L=CMP.mp.L;let h='',cat=null;
   L.forEach((x,i)=>{if(x.cat!==cat){if(cat!=null)h+='</optgroup>';cat=x.cat;h+=`<optgroup label="${esc(cat)}">`}h+=`<option value="mv:${i}"${o.act==='mv:'+i?' selected':''}>➡️ להעביר אל: ${esc(x.sub)}</option>`});
-  return `<option value="keep"${o.act==='keep'?' selected':''}>להשאיר כמו שזה</option><option value="del"${o.act==='del'?' selected':''}>🗑️ למחוק מהאפליקציה</option>`+h+(cat!=null?'</optgroup>':'')}
+  const S=cmpSel(o),many=Object.values(S).reduce((t,l)=>t+l.filter(x=>!x.all).length,0)>1;
+  return `<option value="keep"${o.act==='keep'?' selected':''}>להשאיר כמו שזה</option>${many?`<option value="each"${o.act==='each'?' selected':''}>✂️ לבחור לכל חיוב בנפרד</option>`:''}<option value="del"${o.act==='del'?' selected':''}>🗑️ למחוק מהאפליקציה</option>`+h+(cat!=null?'</optgroup>':'')}
+// one choice for each charge of the row: where it goes, or to leave or delete it
+function cmpEachOpts(v){const L=CMP.mp.L;let h='',cat=null;L.forEach((x,i)=>{if(x.cat!==cat){if(cat!=null)h+='</optgroup>';cat=x.cat;h+=`<optgroup label="${esc(cat)}">`}h+=`<option value="mv:${i}"${v==='mv:'+i?' selected':''}>➡️ ${esc(x.sub)}</option>`});
+  return `<option value="keep"${v==='keep'?' selected':''}>להשאיר כאן</option><option value="del"${v==='del'?' selected':''}>🗑️ למחוק</option>`+h+(cat!=null?'</optgroup>':'')}
+function cmpEach(o,i){const S=cmpSel(o);return '<div class="cmpmode"><b>לאן כל חיוב?</b>'+o.ms.map(q=>S[q].map((x,j)=>`<div class="cmpeach"><span>${esc(labelL(q))}: ${esc(x.l)} <span class="n">${esc(fmtA(x.a))}</span></span><select data-cmpe="${i}|${q}|${j}">${cmpEachOpts(x.to||'keep')}</select></div>`).join('')).join('')+'</div>'}
 function cmpRender(){const b=$('cmpBody');if(!b||!CMP)return;let h='';
   if(CMP.st==='url')h=`<p class="muted">מדביקים פעם אחת את הקישור לגיליון המקורי. הוא נשמר בחשבון שלך באתר.</p><label class="f">קישור לגיליון<input type="url" id="cmpUrl" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/..." value="${esc(CMP.url)}"></label><div class="fxb main"><button type="button" data-cmp="go">המשך</button><button type="button" data-cmp="x">ביטול</button></div>`;
   else if(CMP.st==='load')h='<p>קורא את הלשונית "פירוט הוצאות" ומשווה… <small>(אם Google מבקש אישור, מאשרים)</small></p>';
@@ -1062,7 +1067,7 @@ function cmpRender(){const b=$('cmpBody');if(!b||!CMP)return;let h='';
     else h+=`<p><button type="button" class="sbtn" data-cmp="pull">🔄 לעדכן את האפליקציה מהגיליון</button></p>`;
     if(!CMP.only.length&&!CMP.diffs.length&&!(CMP.spl||[]).length)h+=`<div class="box">✓ ${CMP.hid?'אין סעיפים חדשים לבדיקה.':'אין הבדלים. האפליקציה והגיליון זהים.'}</div>`;
     if(CMP.spl&&CMP.spl.length)h+=`<h4 class="uph">אפשר לפרט לפי תשלומים (${CMP.spl.length}) <small>בתא רשום סכום אחד, וידוע מאילו תשלומים הוא מורכב</small></h4>`+CMP.spl.map((o,i)=>`<div class="cmprow"><b>${esc(o.s.name)}</b> <small>(${esc(o.c.name)})</small> · ${esc(labelL(o.q))}<br><small>בגיליון: <span class="n">${esc(o.cell)}</span></small><div class="cmpsrc">${o.ch.map(x=>'<span class="n">'+esc(fmtA(x.a))+'</span> ('+esc(x.l)+')').join('<br>')}</div><select data-cmps="${i}"><option value="keep"${o.act==='keep'?' selected':''}>להשאיר סכום אחד</option><option value="split"${o.act==='split'?' selected':''}>📋 לרשום בתא כל תשלום בשורה משלו</option></select><button type="button" class="sbtn cmpok" data-cmp="ok" data-k="spl|${i}">✓ בדקתי, לא להציג שוב</button></div>`).join('');
-    if(CMP.only.length)h+=`<h4 class="uph">שורות שקיימות רק באפליקציה (${CMP.only.length}) <small>אפשר להעביר את הסכומים לשורה שקיימת בגיליון, או למחוק. שורה חדשה בגיליון מוסיפים בגיליון עצמו, והיא תתחבר לבד.</small></h4>`+CMP.only.map((o,i)=>`<div class="cmprow"><b>${esc(o.s.name)}</b> <small>(${esc(o.c.name)})</small><br><small>${o.ms.length?o.ms.map(q=>esc(labelL(q))+': <span class="n">'+esc(fmtA(+o.s.m[q]))+'</span>').join(' · '):(o.s.avg!=null&&o.s.avg!==''?'ממוצע שהוזן ידנית: <span class="n">'+esc(fmtA(+o.s.avg))+'</span>':'בלי סכומים')}</small><div class="cmpsrc">${cmpSrc(flowData(),o.c,o.s,o.ms)}</div><select data-cmpo="${i}">${cmpRowOpts(o)}</select>${o.act.startsWith('mv:')?cmpPick(o,i):''}<button type="button" class="sbtn cmpok" data-cmp="ok" data-k="only|${i}">✓ בדקתי, לא להציג שוב</button></div>`).join('');
+    if(CMP.only.length)h+=`<h4 class="uph">שורות שקיימות רק באפליקציה (${CMP.only.length}) <small>אפשר להעביר את הסכומים לשורה שקיימת בגיליון, או למחוק. שורה חדשה בגיליון מוסיפים בגיליון עצמו, והיא תתחבר לבד.</small></h4>`+CMP.only.map((o,i)=>`<div class="cmprow"><b>${esc(o.s.name)}</b> <small>(${esc(o.c.name)})</small><br><small>${o.ms.length?o.ms.map(q=>esc(labelL(q))+': <span class="n">'+esc(fmtA(+o.s.m[q]))+'</span>').join(' · '):(o.s.avg!=null&&o.s.avg!==''?'ממוצע שהוזן ידנית: <span class="n">'+esc(fmtA(+o.s.avg))+'</span>':'בלי סכומים')}</small><div class="cmpsrc">${cmpSrc(flowData(),o.c,o.s,o.ms)}</div><select data-cmpo="${i}">${cmpRowOpts(o)}</select>${o.act.startsWith('mv:')?cmpPick(o,i):o.act==='each'?cmpEach(o,i):''}<button type="button" class="sbtn cmpok" data-cmp="ok" data-k="only|${i}">✓ בדקתי, לא להציג שוב</button></div>`).join('');
     if(CMP.diffs.length)h+=`<h4 class="uph">סכומים שונים (${CMP.diffs.length})</h4>`+CMP.diffs.map((d,i)=>`<div class="cmprow"><b>${esc(d.s.name)}</b> <small>(${esc(d.c.name)})</small> · ${esc(labelL(d.q))}<div class="cmpsrc">${cmpSrc(flowData(),d.c,d.s,[d.q])}</div><small>באפליקציה: <span class="n">${esc(cmpF(d.av))}</span> · בגיליון: <span class="n">${esc(d.cell?d.cell.replace(/\n/g,' · '):'ריק')}</span></small>
       <select data-cmpd="${i}"><option value="keep"${d.act==='keep'?' selected':''}>להשאיר כמו שזה</option><option value="take"${d.act==='take'?' selected':''}>⬇️ לקחת את הסכום מהגיליון (${esc(cmpF(d.sv))})</option>${d.av!=null?`<option value="put"${d.act==='put'?' selected':''}>⬆️ לכתוב לגיליון את הסכום מהאפליקציה (${esc(cmpF(d.av))})</option>`:''}</select><button type="button" class="sbtn cmpok" data-cmp="ok" data-k="diffs|${i}">✓ בדקתי, לא להציג שוב</button></div>`).join('');
     if(CMP.hid)h+=`<p class="muted"><small>${CMP.hid} סעיפים שסימנת "בדקתי" מוסתרים. אם משהו בהם ישתנה, הם יופיעו שוב.</small> <button type="button" class="sbtn" data-cmp="unok">להציג אותם שוב</button></p>`;
@@ -1080,6 +1085,7 @@ function cmpRender(){const b=$('cmpBody');if(!b||!CMP)return;let h='';
 function cmpSel(o){const F=flowData();if(!o.sel){o.sel={};for(const q of o.ms){const ch=cmpCh(F,o.c,o.s,q),ok=ch&&Math.abs(ch.reduce((t,x)=>t+x.a,0)-(+o.s.m[q]||0))<.011;o.sel[q]=ok?ch.map(x=>({...x,on:true})):[{a:Math.round((+o.s.m[q]||0)*100)/100,l:cmpLbl(F,o.c,o.s,q),on:true,all:true}]}}return o.sel}
 function cmpPick(o,i){const S=cmpSel(o);return `<div class="cmpmode"><b>מה להעביר?</b> <small>רק מה שמסומן יעבור. השורה <b>${esc(o.s.name)}</b> נשארת עם השאר.</small>`+o.ms.map(q=>S[q].map((x,j)=>`<label class="chk"><input type="checkbox" data-cmpx="${i}|${q}|${j}"${x.on?' checked':''}> ${esc(labelL(q))}: ${esc(x.l)} <span class="n">${esc(fmtA(x.a))}</span></label>`).join('')).join('')+'</div>'}
 function cmpChange(e){if(!CMP)return;const t=e.target;
+  if(t.dataset.cmpe!=null){const [i,q,j]=t.dataset.cmpe.split('|');CMP.only[+i].sel[q][+j].to=t.value;return}
   if(t.dataset.cmpx!=null){const [i,q,j]=t.dataset.cmpx.split('|');CMP.only[+i].sel[q][+j].on=t.checked;return}
   if(t.dataset.cmpo!=null){CMP.only[+t.dataset.cmpo].act=t.value;cmpRender()}
   else if(t.dataset.cmpd!=null){CMP.diffs[+t.dataset.cmpd].act=t.value;cmpRender()}
@@ -1094,14 +1100,19 @@ function cmpInput(e){if(!CMP)return;const t=e.target;let i=null;
 function cmpPlan(){const F=flowData(),mp=CMP.mp,rows=CMP.rows,app=[],miss=[],cells=[],ops=[],sums={};CMP.mk={};
   const addCell=(L,q,v,cat,sub,ad)=>{const col=mp.mc[q];if(col==null){miss.push(cat+' › '+sub+' · '+labelL(q));return}const a1=colA(col)+(L.r+1),old=String((rows[L.r]||[])[col]??'').trim();
     let ex=cells.find(x=>x.a1===a1);if(ex)ex.v=v;else{ex={a1,q,v,old,cat,sub,on:true,adds:[],mode:'sum',l0:''};cells.push(ex)}if(ad)for(const x of [].concat(ad))ex.adds.push(x)};
-  for(const o of CMP.only){if(o.act==='keep')continue;
+  const only=[];for(const o of CMP.only){if(o.act!=='each'){only.push(o);continue}const S=cmpSel(o),ds=new Set();for(const q in S)for(const x of S[q])if(x.to&&x.to!=='keep')ds.add(x.to);
+    if(!ds.size)app.push(`⚠️ <b>${esc(o.s.name)}</b>: לא נבחר לאן להעביר אף חיוב`);
+    for(const d of ds){const sel={};for(const q in S)sel[q]=S[q].map(x=>({...x,on:x.to===d}));only.push({...o,act:d,sel,each:true})}}
+  for(const o of only){if(o.act==='keep')continue;
+    if(o.each&&o.act==='del'){const S=o.sel,mv={},take={};for(const q in S){const on=S[q].filter(x=>x.on);if(on.length){mv[q]=on;take[q]=Math.round(on.reduce((t,x)=>t+x.a,0)*100)/100}}
+      app.push(`🗑️ ${Object.values(mv).flat().map(x=>esc(x.l)+' <span class="n">'+esc(fmtA(x.a))+'</span>').join(', ')} יימחקו מהשורה <b>${esc(o.s.name)}</b>`);ops.push({t:'dl',o,take,mv});continue}
     if(o.act==='del'){app.push(`🗑️ השורה <b>${esc(o.s.name)}</b> (${esc(o.c.name)}) תימחק מהאפליקציה`);ops.push({t:'del',o});continue}
     const L=mp.L[+o.act.slice(3)];let tc=F.cats.find(c=>key(c.name)===key(L.cat)),ts=tc&&tc.subs.find(x=>key(x.name)===key(L.sub)),mk=null;
     // a row that was added to the sheet and has not reached the app yet is made in the app too
     if(!ts){const k2=key(L.cat)+'|'+key(L.sub);mk=CMP.mk=CMP.mk||{};if(!mk[k2])mk[k2]={tc:tc||{name:L.cat,subs:[]},ts:{name:L.sub,m:{},u:{}},newc:!tc};tc=mk[k2].tc;ts=mk[k2].ts;mk=mk[k2];
       app.push(`➕ השורה <b>${esc(L.sub)}</b> (${esc(L.cat)}) קיימת בגיליון ותיווצר עכשיו גם באפליקציה`)}
     const S=cmpSel(o),mv={};for(const q of o.ms){const on=S[q].filter(x=>x.on);if(on.length)mv[q]=on}
-    const whole=o.ms.every(q=>mv[q]&&mv[q].length===S[q].length)&&!(o.s.avg!=null&&o.s.avg!=='');
+    const whole=!o.each&&o.ms.every(q=>mv[q]&&mv[q].length===S[q].length)&&!(o.s.avg!=null&&o.s.avg!=='');
     if(!Object.keys(mv).length){app.push(`⚠️ <b>${esc(o.s.name)}</b>: לא סומן אף תשלום להעברה`);continue}
     app.push(whole?`➡️ ${Object.keys(mv).map(q=>esc(labelL(+q))+': '+mv[q].map(x=>esc(x.l)+' <span class="n">'+esc(fmtA(x.a))+'</span>').join(', ')).join(' · ')} יעברו לשורה <b>${esc(L.sub)}</b> (${esc(L.cat)}). אלה כל הסכומים שיש בשורה <b>${esc(o.s.name)}</b> (${esc(o.c.name)}), ולכן היא תימחק מהאפליקציה`
       :`➡️ ${Object.values(mv).flat().map(x=>esc(x.l)+' <span class="n">'+esc(fmtA(x.a))+'</span>').join(', ')} יעברו לשורה <b>${esc(L.sub)}</b> (${esc(L.cat)}). השורה <b>${esc(o.s.name)}</b> נשארת עם שאר הסכומים, והכללים שלה לא משתנים`);
@@ -1119,7 +1130,13 @@ const cmpClean=t=>String(t||'').replace(/[()\n\r]/g,' ').replace(/\s+/g,' ').tri
 const SE=x=>Array.isArray(x)?{t:x[0],a:x[1],d:x[2]}:x||{};
 const shortD=d=>{d=String(d||'');let m=d.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return +m[3]+'.'+(+m[2]);m=d.match(/^(\d{1,2})[\/.](\d{1,2})/);return m?+m[1]+'.'+(+m[2]):''};
 function cmpLbl(F,c,s,q){const l=F.src&&F.src[enc(c.name,s.name)]&&F.src[enc(c.name,s.name)][q];const n=l&&l.length?[...new Set(l.map(x=>cmpClean(SE(x).t)).filter(Boolean))].join(' + '):'';return n||cmpClean(s.name)}
-function cmpCh(F,c,s,q){const l=F.src&&F.src[enc(c.name,s.name)]&&F.src[enc(c.name,s.name)][q];return l&&l.length?l.map(SE).map(x=>({a:x.a,l:cmpClean(x.t)+(x.p?', תקופה '+cmpClean(x.p):'')+(shortD(x.d)?' '+shortD(x.d):'')})):null}
+const chLbl=x=>cmpClean(x.t)+(x.p?', תקופה '+cmpClean(x.p):'')+(shortD(x.d)?' '+shortD(x.d):'');
+function cmpCh(F,c,s,q){const l=F.src&&F.src[enc(c.name,s.name)]&&F.src[enc(c.name,s.name)][q];return l&&l.length?l.map(SE).map(x=>({a:x.a,l:chLbl(x)})):null}
+// charges taken out of a row: its amount is lowered, and the kept charges go to the new row, or away when deleted
+function cmpTake(F,o,take,mv,to){const fr=enc(o.c.name,o.s.name);o.s.u=o.s.u||{};
+  for(const q in take){const left=Math.round(((+o.s.m[q]||0)-take[q])*100)/100;if(Math.abs(left)<.011){delete o.s.m[q];delete o.s.u[q]}else{o.s.m[q]=left;o.s.u[q]=left}
+    const l=F.src&&F.src[fr]&&F.src[fr][q];if(l&&!mv[q].some(x=>x.all)){const gone=mv[q].map(x=>x.l),keep=[],went=[];for(const e of l){const x=SE(e),k=gone.indexOf(chLbl(x));if(k>=0){gone.splice(k,1);went.push(x)}else keep.push(x)}
+      F.src[fr][q]=keep;if(!keep.length)delete F.src[fr][q];if(to){const b=F.src[to]=F.src[to]||{};b[q]=(b[q]||[]).concat(went)}}}}
 function cmpText(c){if(c.mode!=='lines'||!c.adds.length||(!c.old&&c.adds.length<2&&!c.split))return c.v;
   const first=c.split||!c.old?null:c.l0&&!/\(/.test(c.old)?c.old+' ('+cmpClean(c.l0)+')':c.old;
   return [first,...c.adds.map(x=>x.a+(cmpClean(x.l)?' ('+cmpClean(x.l)+')':''))].filter(x=>x!=null).join('\n')}
@@ -1144,14 +1161,12 @@ async function cmpApply(){const F=flowData(),P=CMP.plan,cs=CMP.cells.filter(c=>c
     if(op.t==='del')rm(op.o.c,op.o.s);
     else if(op.t==='mv'){const {o,ts,tc,vals,mk,whole,take,mv}=op;if(mk){if(mk.newc&&!F.cats.includes(tc))F.cats.push(tc);if(!tc.subs.includes(ts))tc.subs.push(ts)}ts.u=ts.u||{};for(const q in vals){const nv=vals[q];ts.m[q]=nv;ts.u[q]=nv}
       {const to=enc(tc.name,ts.name),fr=enc(o.c.name,o.s.name),l0=F.src&&F.src[fr];const why='הועבר ידנית במסך ההשוואה מהשורה "'+o.s.name+'"';
-        if(l0)for(const q in vals)if(l0[q]){const go=whole?null:mv[q].map(x=>x.l);l0[q]=l0[q].map(SE).map(x=>{if(go){const k=go.indexOf(cmpClean(x.t)+(shortD(x.d)?' '+shortD(x.d):''));if(k<0)return x;go.splice(k,1)}return x.w&&!/^(נבחר|הועבר) ידנית/.test(x.w)?x:{...x,w:why}})}}
+        if(l0)for(const q in vals)if(l0[q]){const go=whole?null:mv[q].map(x=>x.l);l0[q]=l0[q].map(SE).map(x=>{if(go){const k=go.indexOf(chLbl(x));if(k<0)return x;go.splice(k,1)}return x.w&&!/^(נבחר|הועבר) ידנית/.test(x.w)?x:{...x,w:why}})}}
       if(whole){redest(F,enc(o.c.name,o.s.name),enc(tc.name,ts.name));rm(o.c,o.s)}
-      else{const fr=enc(o.c.name,o.s.name),to=enc(tc.name,ts.name);o.s.u=o.s.u||{};
-        for(const q in take){const left=Math.round(((+o.s.m[q]||0)-take[q])*100)/100;if(Math.abs(left)<.011){delete o.s.m[q];delete o.s.u[q]}else{o.s.m[q]=left;o.s.u[q]=left}
-          // the kept payments that moved go with the amount
-          const l=F.src&&F.src[fr]&&F.src[fr][q];if(l&&!mv[q].some(x=>x.all)){const gone=mv[q].map(x=>x.l),keep=[],went=[];for(const e of l){const x=SE(e),lb=cmpClean(x.t)+(shortD(x.d)?' '+shortD(x.d):''),k=gone.indexOf(lb);if(k>=0){gone.splice(k,1);went.push(x)}else keep.push(x)}
-            F.src[fr][q]=keep;if(!keep.length)delete F.src[fr][q];const b=F.src[to]=F.src[to]||{};b[q]=(b[q]||[]).concat(went)}}}}
+      else cmpTake(F,o,take,mv,enc(tc.name,ts.name))}
+    else if(op.t==='dl')cmpTake(F,op.o,op.take,op.mv,null);
     else if(op.t==='take'){const {d}=op;if(d.s.u)delete d.s.u[d.q];if(d.sv==null)delete d.s.m[d.q];else d.s.m[d.q]=d.sv}}
+  for(const op of P.ops){const o=op.o;if(o&&o.each&&!Object.keys(o.s.m||{}).some(q=>cmpV(o.s.m[q]))&&!(o.s.avg!=null&&o.s.avg!=='')){if(F.src)delete F.src[enc(o.c.name,o.s.name)];rm(o.c,o.s)}}
   saveFlow();rebuildAll();
   if(!cs.length){cmpClose();toast('✓ האפליקציה עודכנה',4000);return}
   CMP.st='busy';cmpRender();
