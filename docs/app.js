@@ -1055,7 +1055,9 @@ function cmpRowOpts(o){const L=CMP.mp.L;let h='',cat=null;
 // one choice for each charge of the row: where it goes, or to leave or delete it
 function cmpEachOpts(v){const L=CMP.mp.L;let h='',cat=null;L.forEach((x,i)=>{if(x.cat!==cat){if(cat!=null)h+='</optgroup>';cat=x.cat;h+=`<optgroup label="${esc(cat)}">`}h+=`<option value="mv:${i}"${v==='mv:'+i?' selected':''}>➡️ ${esc(x.sub)}</option>`});
   return `<option value="keep"${v==='keep'?' selected':''}>להשאיר כאן</option><option value="del"${v==='del'?' selected':''}>🗑️ למחוק</option>`+h+(cat!=null?'</optgroup>':'')}
-function cmpEach(o,i){const S=cmpSel(o);return '<div class="cmpmode"><b>לאן כל חיוב?</b>'+o.ms.map(q=>S[q].map((x,j)=>`<div class="cmpeach"><span>${esc(labelL(q))}: ${esc(x.l)} <span class="n">${esc(fmtA(x.a))}</span></span><select data-cmpe="${i}|${q}|${j}">${cmpEachOpts(x.to||'keep')}</select></div>`).join('')).join('')+'</div>'}
+// an itemize item seen as a row's charges in one month, so it can use the same choices
+function splO(o){if(!o.sel)o.sel={[o.q]:o.ch.map(x=>({...x,on:false}))};o.ms=[o.q];return o}
+function cmpEach(o,i,da){da=da||'cmpe';const S=cmpSel(o);return '<div class="cmpmode"><b>לאן כל חיוב?</b>'+o.ms.map(q=>S[q].map((x,j)=>`<div class="cmpeach"><span>${esc(labelL(q))}: ${esc(x.l)} <span class="n">${esc(fmtA(x.a))}</span></span><select data-${da}="${i}|${q}|${j}">${cmpEachOpts(x.to||'keep')}</select></div>`).join('')).join('')+'</div>'}
 function cmpRender(){const b=$('cmpBody');if(!b||!CMP)return;let h='';
   if(CMP.st==='url')h=`<p class="muted">מדביקים פעם אחת את הקישור לגיליון המקורי. הוא נשמר בחשבון שלך באתר.</p><label class="f">קישור לגיליון<input type="url" id="cmpUrl" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/..." value="${esc(CMP.url)}"></label><div class="fxb main"><button type="button" data-cmp="go">המשך</button><button type="button" data-cmp="x">ביטול</button></div>`;
   else if(CMP.st==='load')h='<p>קורא את הלשונית "פירוט הוצאות" ומשווה… <small>(אם Google מבקש אישור, מאשרים)</small></p>';
@@ -1066,7 +1068,7 @@ function cmpRender(){const b=$('cmpBody');if(!b||!CMP)return;let h='';
     if(CMP.newr&&CMP.newr.length)h+=`<div class="upconf"><b>בגיליון יש ${CMP.newr.length===1?'שורה חדשה שעוד לא הגיעה':CMP.newr.length+' שורות חדשות שעוד לא הגיעו'} לאפליקציה:</b> ${CMP.newr.map(x=>esc(x.sub)+' <small>('+esc(x.cat)+')</small>').join(', ')}<br><button type="button" class="sbtn" data-cmp="pull">🔄 לעדכן את האפליקציה מהגיליון</button><br><small>מעתיק לאפליקציה את השורות והסכומים של הלשונית "פירוט הוצאות". שורות שקיימות רק באפליקציה, וסכומים מקבצים שהועלו, נשארים.</small></div>`;
     else h+=`<p><button type="button" class="sbtn" data-cmp="pull">🔄 לעדכן את האפליקציה מהגיליון</button></p>`;
     if(!CMP.only.length&&!CMP.diffs.length&&!(CMP.spl||[]).length)h+=`<div class="box">✓ ${CMP.hid?'אין סעיפים חדשים לבדיקה.':'אין הבדלים. האפליקציה והגיליון זהים.'}</div>`;
-    if(CMP.spl&&CMP.spl.length)h+=`<h4 class="uph">אפשר לפרט לפי תשלומים (${CMP.spl.length}) <small>בתא רשום סכום אחד, וידוע מאילו תשלומים הוא מורכב</small></h4>`+CMP.spl.map((o,i)=>`<div class="cmprow"><b>${esc(o.s.name)}</b> <small>(${esc(o.c.name)})</small> · ${esc(labelL(o.q))}<br><small>בגיליון: <span class="n">${esc(o.cell)}</span></small><div class="cmpsrc">${o.ch.map(x=>'<span class="n">'+esc(fmtA(x.a))+'</span> ('+esc(x.l)+')').join('<br>')}</div><select data-cmps="${i}"><option value="keep"${o.act==='keep'?' selected':''}>להשאיר סכום אחד</option><option value="split"${o.act==='split'?' selected':''}>📋 לרשום בתא כל תשלום בשורה משלו</option></select><button type="button" class="sbtn cmpok" data-cmp="ok" data-k="spl|${i}">✓ בדקתי, לא להציג שוב</button></div>`).join('');
+    if(CMP.spl&&CMP.spl.length)h+=`<h4 class="uph">אפשר לפרט לפי תשלומים (${CMP.spl.length}) <small>בתא רשום סכום אחד, וידוע מאילו תשלומים הוא מורכב</small></h4>`+CMP.spl.map((o,i)=>`<div class="cmprow"><b>${esc(o.s.name)}</b> <small>(${esc(o.c.name)})</small> · ${esc(labelL(o.q))}<br><small>בגיליון: <span class="n">${esc(o.cell)}</span></small><div class="cmpsrc">${o.ch.map(x=>'<span class="n">'+esc(fmtA(x.a))+'</span> ('+esc(x.l)+')').join('<br>')}</div><select data-cmps="${i}"><option value="keep"${o.act==='keep'?' selected':''}>להשאיר סכום אחד</option><option value="split"${o.act==='split'?' selected':''}>📋 לרשום בתא כל תשלום בשורה משלו</option><option value="each"${o.act==='each'?' selected':''}>✂️ לבחור לכל חיוב בנפרד (להעביר או למחוק)</option></select>${o.act==='each'?cmpEach(splO(o),i,'cmpse'):''}<button type="button" class="sbtn cmpok" data-cmp="ok" data-k="spl|${i}">✓ בדקתי, לא להציג שוב</button></div>`).join('');
     if(CMP.only.length)h+=`<h4 class="uph">שורות שקיימות רק באפליקציה (${CMP.only.length}) <small>אפשר להעביר את הסכומים לשורה שקיימת בגיליון, או למחוק. שורה חדשה בגיליון מוסיפים בגיליון עצמו, והיא תתחבר לבד.</small></h4>`+CMP.only.map((o,i)=>`<div class="cmprow"><b>${esc(o.s.name)}</b> <small>(${esc(o.c.name)})</small><br><small>${o.ms.length?o.ms.map(q=>esc(labelL(q))+': <span class="n">'+esc(fmtA(+o.s.m[q]))+'</span>').join(' · '):(o.s.avg!=null&&o.s.avg!==''?'ממוצע שהוזן ידנית: <span class="n">'+esc(fmtA(+o.s.avg))+'</span>':'בלי סכומים')}</small><div class="cmpsrc">${cmpSrc(flowData(),o.c,o.s,o.ms)}</div><select data-cmpo="${i}">${cmpRowOpts(o)}</select>${o.act.startsWith('mv:')?cmpPick(o,i):o.act==='each'?cmpEach(o,i):''}<button type="button" class="sbtn cmpok" data-cmp="ok" data-k="only|${i}">✓ בדקתי, לא להציג שוב</button></div>`).join('');
     if(CMP.diffs.length)h+=`<h4 class="uph">סכומים שונים (${CMP.diffs.length})</h4>`+CMP.diffs.map((d,i)=>`<div class="cmprow"><b>${esc(d.s.name)}</b> <small>(${esc(d.c.name)})</small> · ${esc(labelL(d.q))}<div class="cmpsrc">${cmpSrc(flowData(),d.c,d.s,[d.q])}</div><small>באפליקציה: <span class="n">${esc(cmpF(d.av))}</span> · בגיליון: <span class="n">${esc(d.cell?d.cell.replace(/\n/g,' · '):'ריק')}</span></small>
       <select data-cmpd="${i}"><option value="keep"${d.act==='keep'?' selected':''}>להשאיר כמו שזה</option><option value="take"${d.act==='take'?' selected':''}>⬇️ לקחת את הסכום מהגיליון (${esc(cmpF(d.sv))})</option>${d.av!=null?`<option value="put"${d.act==='put'?' selected':''}>⬆️ לכתוב לגיליון את הסכום מהאפליקציה (${esc(cmpF(d.av))})</option>`:''}</select><button type="button" class="sbtn cmpok" data-cmp="ok" data-k="diffs|${i}">✓ בדקתי, לא להציג שוב</button></div>`).join('');
@@ -1085,6 +1087,7 @@ function cmpRender(){const b=$('cmpBody');if(!b||!CMP)return;let h='';
 function cmpSel(o){const F=flowData();if(!o.sel){o.sel={};for(const q of o.ms){const ch=cmpCh(F,o.c,o.s,q),ok=ch&&Math.abs(ch.reduce((t,x)=>t+x.a,0)-(+o.s.m[q]||0))<.011;o.sel[q]=ok?ch.map(x=>({...x,on:true})):[{a:Math.round((+o.s.m[q]||0)*100)/100,l:cmpLbl(F,o.c,o.s,q),on:true,all:true}]}}return o.sel}
 function cmpPick(o,i){const S=cmpSel(o);return `<div class="cmpmode"><b>מה להעביר?</b> <small>רק מה שמסומן יעבור. השורה <b>${esc(o.s.name)}</b> נשארת עם השאר.</small>`+o.ms.map(q=>S[q].map((x,j)=>`<label class="chk"><input type="checkbox" data-cmpx="${i}|${q}|${j}"${x.on?' checked':''}> ${esc(labelL(q))}: ${esc(x.l)} <span class="n">${esc(fmtA(x.a))}</span></label>`).join('')).join('')+'</div>'}
 function cmpChange(e){if(!CMP)return;const t=e.target;
+  if(t.dataset.cmpse!=null){const [i,q,j]=t.dataset.cmpse.split('|');splO(CMP.spl[+i]).sel[q][+j].to=t.value;return}
   if(t.dataset.cmpe!=null){const [i,q,j]=t.dataset.cmpe.split('|');CMP.only[+i].sel[q][+j].to=t.value;return}
   if(t.dataset.cmpx!=null){const [i,q,j]=t.dataset.cmpx.split('|');CMP.only[+i].sel[q][+j].on=t.checked;return}
   if(t.dataset.cmpo!=null){CMP.only[+t.dataset.cmpo].act=t.value;cmpRender()}
@@ -1100,7 +1103,11 @@ function cmpInput(e){if(!CMP)return;const t=e.target;let i=null;
 function cmpPlan(){const F=flowData(),mp=CMP.mp,rows=CMP.rows,app=[],miss=[],cells=[],ops=[],sums={};CMP.mk={};
   const addCell=(L,q,v,cat,sub,ad)=>{const col=mp.mc[q];if(col==null){miss.push(cat+' › '+sub+' · '+labelL(q));return}const a1=colA(col)+(L.r+1),old=String((rows[L.r]||[])[col]??'').trim();
     let ex=cells.find(x=>x.a1===a1);if(ex)ex.v=v;else{ex={a1,q,v,old,cat,sub,on:true,adds:[],mode:'sum',l0:''};cells.push(ex)}if(ad)for(const x of [].concat(ad))ex.adds.push(x)};
-  const only=[];for(const o of CMP.only){if(o.act!=='each'){only.push(o);continue}const S=cmpSel(o),ds=new Set();for(const q in S)for(const x of S[q])if(x.to&&x.to!=='keep')ds.add(x.to);
+  const only=[],rest=[];for(const o of (CMP.spl||[]).filter(o=>o.act==='each')){splO(o);const S=o.sel[o.q],ds=new Set(S.map(x=>x.to).filter(d=>d&&d!=='keep'));
+    if(!ds.size){app.push(`⚠️ <b>${esc(o.s.name)}</b>: לא נבחר לאן להעביר אף חיוב`);continue}
+    for(const d of ds)only.push({...o,act:d,sel:{[o.q]:S.map(x=>({...x,on:x.to===d}))},each:true,spl:true});
+    rest.push({o,keep:S.filter(x=>!x.to||x.to==='keep')})}
+  for(const o of CMP.only){if(o.act!=='each'){only.push(o);continue}const S=cmpSel(o),ds=new Set();for(const q in S)for(const x of S[q])if(x.to&&x.to!=='keep')ds.add(x.to);
     if(!ds.size)app.push(`⚠️ <b>${esc(o.s.name)}</b>: לא נבחר לאן להעביר אף חיוב`);
     for(const d of ds){const sel={};for(const q in S)sel[q]=S[q].map(x=>({...x,on:x.to===d}));only.push({...o,act:d,sel,each:true})}}
   for(const o of only){if(o.act==='keep')continue;
@@ -1118,6 +1125,8 @@ function cmpPlan(){const F=flowData(),mp=CMP.mp,rows=CMP.rows,app=[],miss=[],cel
       :`➡️ ${Object.values(mv).flat().map(x=>esc(x.l)+' <span class="n">'+esc(fmtA(x.a))+'</span>').join(', ')} יעברו לשורה <b>${esc(L.sub)}</b> (${esc(L.cat)}). השורה <b>${esc(o.s.name)}</b> נשארת עם שאר הסכומים, והכללים שלה לא משתנים`);
     const vals={},take={};for(const q of Object.keys(mv).map(Number)){const am=Math.round(mv[q].reduce((t,x)=>t+x.a,0)*100)/100;take[q]=am;const k=ts.name+'|'+q,sc=mp.mc[q]!=null?cellAmt((rows[L.r]||[])[mp.mc[q]]):null,base=sums[k]!=null?sums[k]:sc!=null?sc:cmpV(ts.m[q])||0,nv=Math.round((base+am)*100)/100;sums[k]=nv;vals[q]=nv;addCell(L,q,nv,L.cat,L.sub,mv[q].map(x=>({a:x.a,l:x.l})))}
     ops.push({t:'mv',o,ts,tc,vals,mk,whole,take,mv})}
+  for(const {o,keep} of rest){const col=mp.mc[o.q];if(col==null)continue;const a1=colA(col)+(o.L.r+1),t=Math.round(keep.reduce((a,x)=>a+x.a,0)*100)/100;
+    cells.push({a1,q:o.q,v:keep.length?t:'',old:o.cell,cat:o.L.cat,sub:o.L.sub,on:true,adds:keep.map(x=>({a:x.a,l:x.l})),mode:'lines',l0:'',split:true})}
   for(const d of CMP.diffs){if(d.act==='keep')continue;
     if(d.act==='take'){app.push(`⬇️ <b>${esc(d.s.name)}</b> · ${esc(labelL(d.q))}: באפליקציה יהיה ${esc(cmpF(d.sv))}, כמו בגיליון`);ops.push({t:'take',d});continue}
     const L=mp.L.find(x=>key(x.cat)===key(d.c.name)&&key(x.sub)===key(d.s.name));if(L)addCell(L,d.q,d.av,d.c.name,d.s.name)}
@@ -1166,7 +1175,7 @@ async function cmpApply(){const F=flowData(),P=CMP.plan,cs=CMP.cells.filter(c=>c
       else cmpTake(F,o,take,mv,enc(tc.name,ts.name))}
     else if(op.t==='dl')cmpTake(F,op.o,op.take,op.mv,null);
     else if(op.t==='take'){const {d}=op;if(d.s.u)delete d.s.u[d.q];if(d.sv==null)delete d.s.m[d.q];else d.s.m[d.q]=d.sv}}
-  for(const op of P.ops){const o=op.o;if(o&&o.each&&!Object.keys(o.s.m||{}).some(q=>cmpV(o.s.m[q]))&&!(o.s.avg!=null&&o.s.avg!=='')){if(F.src)delete F.src[enc(o.c.name,o.s.name)];rm(o.c,o.s)}}
+  for(const op of P.ops){const o=op.o;if(o&&o.each&&!o.spl&&!Object.keys(o.s.m||{}).some(q=>cmpV(o.s.m[q]))&&!(o.s.avg!=null&&o.s.avg!=='')){if(F.src)delete F.src[enc(o.c.name,o.s.name)];rm(o.c,o.s)}}
   saveFlow();rebuildAll();
   if(!cs.length){cmpClose();toast('✓ האפליקציה עודכנה',4000);return}
   CMP.st='busy';cmpRender();
