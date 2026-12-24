@@ -2017,13 +2017,29 @@ const mTok=t=>String(t||'').replace(/["'׳״]/g,'').replace(/[^\u0590-\u05FFA-Za
 const mName=t=>mTok(t).join(' ');
 // a charge date as "2.11", from 2026-11-02 or 2/11/2026
 const mDay=d=>{d=String(d||'');let m=d.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return (+m[3])+'.'+(+m[2]);m=d.match(/^(\d{1,2})[\/.](\d{1,2})/);return m?(+m[1])+'.'+(+m[2]):''};
+// both sources are read: the lines of the sheet cell and the charges of the credit detail. A charge in both is counted once, and each one says where it was found
+const mDayOf=t=>{const m=String(t||'').match(/(?:^|[^\d.])(\d{1,2})\.(\d{1,2})(?![\d.])/);return m?(+m[1])+'.'+(+m[2]):''};
 function mCharges(seq){const F=flowData();if(!F||seq==null)return null;const out=[];let any=false;
-  for(const c of F.cats||[])for(const sb of c.subs||[]){if(!/מעשר/.test(sb.name))continue;if(sb.lock)continue;
-    const x=sb.x&&sb.x[seq];if(x){any=true;for(const l of String(x).split('\n')){const a=cellAmt(l);if(a==null)continue;out.push({t:l.replace(/^\s*[\d.,]+\s*(ש["״']?ח)?\s*-?\s*/,'').replace(/^\((.*)\)$/,'$1').trim(),a,d:''})}continue}
-    const L=F.src&&F.src[enc(c.name,sb.name)]&&F.src[enc(c.name,sb.name)][seq];
-    if(L&&L.length){any=true;for(const e of L)out.push({t:String(e.t||''),a:+e.a||0,d:e.d||''});continue}
-    if(sb.m&&sb.m[seq]){any=true;out.push({t:sb.name,a:+sb.m[seq],d:'',whole:true})}}
-  return any?out:null}
+  const mine=new Set();
+  for(const c of F.cats||[])for(const sb of c.subs||[]){if(!/מעשר/.test(sb.name)||sb.lock)continue;const k=enc(c.name,sb.name);mine.add(k);
+    const S=[];const x=sb.x&&sb.x[seq];
+    if(x){for(const l of String(x).split('\n')){const a=cellAmt(l);if(a==null)continue;S.push({t:l.replace(/^\s*[\d.,]+\s*(ש["״']?ח)?\s*-?\s*/,'').replace(/^\((.*)\)$/,'$1').trim(),a,d:'',day:mDayOf(l)})}}
+    else if(sb.m&&sb.m[seq])S.push({t:sb.name,a:+sb.m[seq],d:'',whole:true});
+    const L=((F.src&&F.src[k]&&F.src[k][seq])||[]).map(e=>({t:String(e.t||''),a:+e.a||0,d:e.d||''}));
+    if(S.length||L.length)any=true;
+    // a cell with only one total and no lines: it agrees with the credit detail when the sums are equal
+    if(S.length===1&&S[0].whole&&L.length){const t=Math.round(L.reduce((q,e)=>q+e.a,0)*100)/100;
+      if(Math.abs(t-S[0].a)<.011){for(const e of L)out.push({...e,src:'both'});continue}}
+    const used=new Set();
+    for(const e of L){const dd=mDay(e.d);let bi=-1,bs=-1;S.forEach((l,i)=>{if(used.has(i)||l.whole||Math.abs(l.a-e.a)>.011)return;const sc=(l.day&&dd&&l.day===dd?2:0)+mTok(l.t).filter(w=>mTok(e.t).includes(w)).length*.1;if(sc>bs){bs=sc;bi=i}});
+      if(bi>=0){used.add(bi);out.push({t:S[bi].t,a:e.a,d:e.d||S[bi].day,src:'both',ct:e.t})}else out.push({...e,src:'card'})}
+    S.forEach((l,i)=>{if(!used.has(i))out.push({...l,d:l.day,src:'sheet'})})}
+  if(!any)return null;
+  // a line that is only in the sheet: maybe the credit detail put that charge in another row
+  const oth=[];for(const k in F.src||{}){if(mine.has(k))continue;const L=F.src[k]&&F.src[k][seq];if(L)for(const e of L)oth.push({k,e,used:false})}
+  for(const o of out){if(o.src!=='sheet'||o.whole)continue;const h=oth.find(z=>!z.used&&Math.abs((+z.e.a||0)-o.a)<.011&&(!o.d||!mDay(z.e.d)||mDay(z.e.d)===o.d));
+    if(h){h.used=true;const [c,sb]=h.k.slice(2).split('|');o.src='elsewhere';o.where=sb===c?sb:c+' › '+sb;o.ct=h.e.t;o.d=o.d||h.e.d}}
+  return out}
 function maaserCheck(b){try{return maaserCheck0(b)}catch(e){console.error(e);return `<div class="mchk"><h4>🔎 השוואה למה שירד בפועל</h4><p class="muted">משהו השתבש בבדיקה: ${esc(String(e&&e.message||e))}</p></div>`}}
 function maaserCheck0(b){const s0=seqOf(b.month)??nowSeq();let seq=s0,ch=mCharges(seq);
   // the balance month may still have no credit detail: show the latest month that has maaser charges
@@ -2034,7 +2050,8 @@ function maaserCheck0(b){const s0=seqOf(b.month)??nowSeq();let seq=s0,ch=mCharge
   const at=ch.map(c=>{const nm=mName(c.t),man=LK[nm];if(man==='-')return -2;if(man!=null){const i=rk.indexOf(man);if(i>=0)return i}
     const ct=mTok(c.t);let bi=-1,bs=0;rt.forEach((T,i)=>{let sc=ct.filter(w=>T.has(w)).length;if(sc&&Math.abs((R[i].amt||0)-c.a)<.5)sc+=.5;if(sc>bs){bs=sc;bi=i}});return bi});
   const opt=(c,j)=>{const v=at[j];return `<select data-mlk="${esc(mName(c.t)||c.t)}" aria-label="שיוך החיוב"><option value=""${v===-1?' selected':''}>לא משויך</option>${R.map((x,i)=>`<option value="${esc(rk[i])}"${v===i?' selected':''}>${esc(x.label.replace(/^להוריד (מעשר )?/,''))}</option>`).join('')}<option value="-"${v===-2?' selected':''}>להתעלם (לא הוראת קבע)</option></select>`};
-  const lbl=c=>`${esc(fmtA(c.a))} ${esc(c.t)}${mDay(c.d)?' ('+esc(mDay(c.d))+')':''}`;
+  const SRC={both:'📄💳 בגיליון ובאשראי',sheet:'📄 רק בגיליון, לא נמצא באשראי',card:'💳 רק באשראי, לא רשום בגיליון',elsewhere:'📄 בגיליון · 💳 באשראי בשורה אחרת'};
+  const lbl=c=>`${esc(fmtA(c.a))} ${esc(c.t)}${mDay(c.d)&&mDayOf(c.t)!==mDay(c.d)?' ('+esc(mDay(c.d))+')':''}${c.src?` <small class="msrc ${c.src}">${esc(SRC[c.src]+(c.src==='elsewhere'?': "'+c.where+'"':''))}${c.ct&&c.src!=='both'?'':''}</small>`:''}`;
   let h='',tD=0,tA=0,bad=0;
   R.forEach((x,i)=>{const mine=ch.filter((c,j)=>at[j]===i),a=Math.round(mine.reduce((t,c)=>t+c.a,0)*100)/100,d=Math.round((a-(x.amt||0))*100)/100;tD+=x.amt||0;tA+=a;
     const ok=Math.abs(d)<1;if(!ok)bad++;
@@ -2044,7 +2061,8 @@ function maaserCheck0(b){const s0=seqOf(b.month)??nowSeq();let seq=s0,ch=mCharge
   if(ig.length)h+=`<div class="mrow"><div class="mh"><span>⏸️ לא נספרים בהשוואה</span></div>${ig.map(([c,j])=>`<div class="mc">${lbl(c)}<br>${canEdit()?opt(c,j):''}</div>`).join('')}</div>`;
   const sA=Math.round(ch.reduce((t,c,j)=>t+(at[j]===-2?0:c.a),0)*100)/100,dd=Math.round((sA-tD)*100)/100;
   const chg=canEdit()?`<details class="mfix"><summary>לשנות לאיזה סעיף שייך כל חיוב</summary>${ch.map((c,j)=>`<div class="mc">${lbl(c)}<br>${opt(c,j)}</div>`).join('')}</details>`:'';
-  return `<div class="mchk"><h4>🔎 השוואה למה שירד בפועל · ${esc(b.month)}</h4><p class="muted">החיובים של שורת המעשרות בהוצאות, מול הרשימה "כבר משולם כל חודש". כל חיוב משויך לסעיף לפי השם שלו.${seq!==s0?` (לחודש ${esc(labelL(s0))} עוד אין חיובים, לכן מוצג ${esc(labelL(seq))}.)`:''}</p>${h}<div class="calc"><div class="row"><span>במגירה (אדום)</span><span class="n">${esc(fmtA(Math.round(tD*100)/100))}</span></div><div class="row"><span>ירד בפועל${ig.length?' (בלי מה שלא נספר)':''}</span><span class="n">${esc(fmtA(sA))}</span></div><div class="row tot"><span>${Math.abs(dd)<1?'✅ יש הלימה':'הפרש'}</span><span class="n ${dd>0?'down':'up'}">${Math.abs(dd)<1?'':esc((dd>0?'+':'')+fmtA(dd))}</span></div></div>${bad||un.length?`<p class="muted">${bad?`${bad} סעיפים לא תואמים`:''}${bad&&un.length?' · ':''}${un.length?`${un.length} חיובים בלי סעיף`:''}</p>`:''}${chg}</div>`}
+  const nS=k=>ch.filter(c=>c.src===k).length,srcBox=`<div class="mrow ${nS('sheet')+nS('card')+nS('elsewhere')?'no':'ok'}"><div class="mh"><span>📄💳 הגיליון מול פירוט האשראי</span></div><div class="mn">${nS('both')} חיובים מופיעים בשניהם${nS('sheet')?` · <b>${nS('sheet')} רק בגיליון</b>`:''}${nS('card')?` · <b>${nS('card')} רק באשראי</b>`:''}${nS('elsewhere')?` · <b>${nS('elsewhere')} באשראי בשורה אחרת</b>`:''}</div>${nS('sheet')+nS('card')+nS('elsewhere')?`<div class="mc">${ch.filter(c=>c.src!=='both').map(lbl).join('<br>')}</div>`:''}</div>`;
+  return `<div class="mchk"><h4>🔎 השוואה למה שירד בפועל · ${esc(b.month)}</h4><p class="muted">החיובים נלקחים גם מתא המעשרות בגיליון וגם מפירוט האשראי. חיוב שמופיע בשניהם נספר פעם אחת. כל חיוב משויך לסעיף ברשימה "כבר משולם כל חודש" לפי השם שלו.${seq!==s0?` (לחודש ${esc(labelL(s0))} עוד אין חיובים, לכן מוצג ${esc(labelL(seq))}.)`:''}</p>${srcBox}${h}<div class="calc"><div class="row"><span>במגירה (אדום)</span><span class="n">${esc(fmtA(Math.round(tD*100)/100))}</span></div><div class="row"><span>ירד בפועל${ig.length?' (בלי מה שלא נספר)':''}</span><span class="n">${esc(fmtA(sA))}</span></div><div class="row tot"><span>${Math.abs(dd)<1?'✅ יש הלימה':'הפרש'}</span><span class="n ${dd>0?'down':'up'}">${Math.abs(dd)<1?'':esc((dd>0?'+':'')+fmtA(dd))}</span></div></div>${bad||un.length?`<p class="muted">${bad?`${bad} סעיפים לא תואמים`:''}${bad&&un.length?' · ':''}${un.length?`${un.length} חיובים בלי סעיף`:''}</p>`:''}${chg}</div>`}
 document.addEventListener('change',e=>{const el=e.target;if(!el.dataset||el.dataset.mlk==null||!canEdit())return;const F=ensureFlow();F.mlink=F.mlink||{};
   if(el.value)F.mlink[el.dataset.mlk]=el.value;else delete F.mlink[el.dataset.mlk];saveFlow();if(panelObj)openPanel(panelObj,false)});
 function panelBody(o){
