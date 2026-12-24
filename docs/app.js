@@ -2025,7 +2025,7 @@ function mCharges(seq){const F=flowData();if(!F||seq==null)return null;const out
     const S=[];const x=sb.x&&sb.x[seq];
     if(x){for(const l of String(x).split('\n')){const a=cellAmt(l);if(a==null)continue;S.push({t:l.replace(/^\s*[\d.,]+\s*(ש["״']?ח)?\s*-?\s*/,'').replace(/^\((.*)\)$/,'$1').trim(),a,d:'',day:mDayOf(l)})}}
     else if(sb.m&&sb.m[seq])S.push({t:sb.name,a:+sb.m[seq],d:'',whole:true});
-    const L=((F.src&&F.src[k]&&F.src[k][seq])||[]).map(e=>({t:String(e.t||''),a:+e.a||0,d:e.d||''}));
+    const L=((F.src&&F.src[k]&&F.src[k][seq])||[]).map(SE).map(e=>({t:String(e.t||''),a:+e.a||0,d:e.d||''}));
     if(S.length||L.length)any=true;
     // a cell with only one total and no lines: it agrees with the credit detail when the sums are equal
     if(S.length===1&&S[0].whole&&L.length){const t=Math.round(L.reduce((q,e)=>q+e.a,0)*100)/100;
@@ -2033,17 +2033,34 @@ function mCharges(seq){const F=flowData();if(!F||seq==null)return null;const out
     const used=new Set();
     for(const e of L){const dd=mDay(e.d);let bi=-1,bs=-1;S.forEach((l,i)=>{if(used.has(i)||l.whole||Math.abs(l.a-e.a)>.011)return;const sc=(l.day&&dd&&l.day===dd?2:0)+mTok(l.t).filter(w=>mTok(e.t).includes(w)).length*.1;if(sc>bs){bs=sc;bi=i}});
       if(bi>=0){used.add(bi);out.push({t:S[bi].t,a:e.a,d:e.d||S[bi].day,src:'both',ct:e.t})}else out.push({...e,src:'card'})}
-    S.forEach((l,i)=>{if(!used.has(i))out.push({...l,d:l.day,src:'sheet'})})}
+    S.forEach((l,i)=>{if(!used.has(i))out.push({...l,d:l.day,src:'sheet',mk:k})})}
   if(!any)return null;
   // a line that is only in the sheet: maybe the credit detail put that charge in another row
-  const oth=[];for(const k in F.src||{}){if(mine.has(k))continue;const L=F.src[k]&&F.src[k][seq];if(L)for(const e of L)oth.push({k,e,used:false})}
+  const oth=[];for(const k in F.src||{}){if(mine.has(k))continue;const L=F.src[k]&&F.src[k][seq];if(L)for(const e of L)oth.push({k,e:SE(e),used:false})}
   for(const o of out){if(o.src!=='sheet'||o.whole)continue;const h=oth.find(z=>!z.used&&Math.abs((+z.e.a||0)-o.a)<.011&&(!o.d||!mDay(z.e.d)||mDay(z.e.d)===o.d));
-    if(h){h.used=true;const [c,sb]=h.k.slice(2).split('|');o.src='elsewhere';o.where=sb===c?sb:c+' › '+sb;o.ct=h.e.t;o.d=o.d||h.e.d}}
+    if(h){h.used=true;const [c,sb]=h.k.slice(2).split('|');o.src='elsewhere';o.where=sb===c?sb:c+' › '+sb;o.ct=h.e.t;o.fk=h.k;o.fe=h.e;o.d=o.d||h.e.d}}
   return out}
+let MCHK=null;
+// a charge the credit detail put in another row: move it to the maaser row, and add a rule so the next charges of that business go there too
+function mMove(j){const F=ensureFlow(),x=MCHK&&MCHK.ch[j],q=MCHK&&MCHK.seq;if(!x||x.src!=='elsewhere'||!x.fk||!x.mk)return;
+  const L=F.src&&F.src[x.fk]&&F.src[x.fk][q];if(!L)return;const i=L.findIndex(e=>{const y=SE(e);return y.t===x.fe.t&&Math.abs((+y.a||0)-(+x.fe.a||0))<.011&&String(y.d||'')===String(x.fe.d||'')});if(i<0)return;
+  const [fc,fs]=x.fk.slice(2).split('|'),[mc,ms]=x.mk.slice(2).split('|'),C=F.cats.find(c=>c.name===fc),Sb=C&&C.subs.find(z=>z.name===fs);
+  const e={...SE(L[i]),w:`הועבר ידנית בבדיקת המעשרות מהשורה "${fs===fc?fs:fc+' › '+fs}"`};L.splice(i,1);if(!L.length)delete F.src[x.fk][q];
+  F.src[x.mk]=F.src[x.mk]||{};F.src[x.mk][q]=(F.src[x.mk][q]||[]).concat([e]);
+  if(Sb){Sb.u=Sb.u||{};const left=Math.round(((+Sb.m[q]||0)-(+e.a||0))*100)/100;if(Math.abs(left)<.011){delete Sb.m[q];delete Sb.u[q]}else{Sb.m[q]=left;Sb.u[q]=left}}
+  const nm=String(e.t||'').trim(),t=mc+' › '+ms;let rl='';
+  if(nm){const P=parseRules(`כללים מותנים\n${nm}:\nמ${labelOf(q)} ⬅️ ${t}`);const R=F.rules=F.rules||{cond:[],list:{}};R.cond=R.cond||[];
+    const ex=R.cond.find(c=>c.names.some(n=>rnorm(n)===rnorm(nm)));
+    if(ex){if(!ex.from){ex.from={seq:q,t};rl='added'}else rl='had'}else if(P.cond[0]){R.cond.push(P.cond[0]);rl='added'}R.at=Date.now()}
+  normFlow(F);saveFlow();
+  toast(`✓ ${fmtA(e.a)} של "${nm}" הועבר למעשרות`+(rl==='added'?`. גם החיובים הבאים שלו מ${labelL(q)} ייכנסו למעשרות`:rl==='had'?'. כבר יש לו כלל לפי חודש, והוא לא שונה':''),5000);
+  if(panelObj)openPanel(panelObj,false);if(typeof rebuildAll==='function')rebuildAll()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mmv]');if(!b||!canEdit())return;e.stopPropagation();mMove(+b.dataset.mmv)},true);
 function maaserCheck(b){try{return maaserCheck0(b)}catch(e){console.error(e);return `<div class="mchk"><h4>🔎 השוואה למה שירד בפועל</h4><p class="muted">משהו השתבש בבדיקה: ${esc(String(e&&e.message||e))}</p></div>`}}
 function maaserCheck0(b){const s0=seqOf(b.month)??nowSeq();let seq=s0,ch=mCharges(seq);
   // the balance month may still have no credit detail: show the latest month that has maaser charges
   for(let k=1;!ch&&k<=12;k++){ch=mCharges(s0-k);if(ch)seq=s0-k}
+  MCHK=ch?{seq,ch}:null;
   b={...b,month:labelL(seq)};
   if(!ch)return `<div class="mchk"><h4>🔎 השוואה למה שירד בפועל</h4><p class="muted">אין עדיין חיובים של מעשרות לחודש ${esc(b.month)} בהוצאות. אחרי שמעלים את פירוט האשראי של החודש (או מעדכנים מהגיליון) תופיע כאן ההשוואה.</p></div>`;
   const F=flowData(),LK=(F&&F.mlink)||{},R=b.maaser.red,rk=R.map(x=>key(x.label)),rt=R.map(x=>new Set(mTok(x.label)));
@@ -2051,7 +2068,7 @@ function maaserCheck0(b){const s0=seqOf(b.month)??nowSeq();let seq=s0,ch=mCharge
     const ct=mTok(c.t);let bi=-1,bs=0;rt.forEach((T,i)=>{let sc=ct.filter(w=>T.has(w)).length;if(sc&&Math.abs((R[i].amt||0)-c.a)<.5)sc+=.5;if(sc>bs){bs=sc;bi=i}});return bi});
   const opt=(c,j)=>{const v=at[j];return `<select data-mlk="${esc(mName(c.t)||c.t)}" aria-label="שיוך החיוב"><option value=""${v===-1?' selected':''}>לא משויך</option>${R.map((x,i)=>`<option value="${esc(rk[i])}"${v===i?' selected':''}>${esc(x.label.replace(/^להוריד (מעשר )?/,''))}</option>`).join('')}<option value="-"${v===-2?' selected':''}>להתעלם (לא הוראת קבע)</option></select>`};
   const SRC={both:'📄💳 בגיליון ובאשראי',sheet:'📄 רק בגיליון, לא נמצא באשראי',card:'💳 רק באשראי, לא רשום בגיליון',elsewhere:'📄 בגיליון · 💳 באשראי בשורה אחרת'};
-  const lbl=c=>`${esc(fmtA(c.a))} ${esc(c.t)}${mDay(c.d)&&mDayOf(c.t)!==mDay(c.d)?' ('+esc(mDay(c.d))+')':''}${c.src?` <small class="msrc ${c.src}">${esc(SRC[c.src]+(c.src==='elsewhere'?': "'+c.where+'"':''))}${c.ct&&c.src!=='both'?'':''}</small>`:''}`;
+  const lbl=c=>`${esc(fmtA(c.a))} ${esc(c.t)}${mDay(c.d)&&mDayOf(c.t)!==mDay(c.d)?' ('+esc(mDay(c.d))+')':''}${c.src?` <small class="msrc ${c.src}">${esc(SRC[c.src]+(c.src==='elsewhere'?': "'+c.where+'"':''))}</small>`:''}${c.src==='elsewhere'&&c.fk&&canEdit()?`<br><button type="button" class="mmv" data-mmv="${ch.indexOf(c)}">➡️ להעביר למעשרות, וגם את החיובים הבאים של "${esc(c.ct||'')}"</button>`:''}`;
   let h='',tD=0,tA=0,bad=0;
   R.forEach((x,i)=>{const mine=ch.filter((c,j)=>at[j]===i),a=Math.round(mine.reduce((t,c)=>t+c.a,0)*100)/100,d=Math.round((a-(x.amt||0))*100)/100;tD+=x.amt||0;tA+=a;
     const ok=Math.abs(d)<1;if(!ok)bad++;
