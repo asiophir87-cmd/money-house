@@ -2012,7 +2012,7 @@ const canEdit=()=>!!B()&&!readOnly&&!GDEMO;
 function drawerHTML(id,d,total){const o=outDrawers.has(id);const ea=edAttr(d.ref);return `<div class="drawer${o?' out':''}" role="button" tabindex="0" data-drawer="${esc(id)}" aria-expanded="${o}"><span class="lb">${esc(first(d.label))}</span><b class="am n${ea?' ed':''}"${ea}>${esc(fmt(d.amt??0))}</b>${chip(d.delta)}</div>${o?`<div class="tray">${d.tray||`<div class="coins">${'<i></i>'.repeat(Math.max(1,Math.min(14,Math.round((d.amt||0)/Math.max(1,total)*14))))}</div>${esc(rest(d.label)||'אין הערות נוספות לשורה הזו')}`}</div>`:''}`}
 function gapBox(c){const g=Math.round(c.gap);return `<div class="box ${Math.abs(g)<1?'good':'bad'}"><b>${Math.abs(g)<1?'המגירות מסונכרנות עם חדר הכספים הנזילים':g>0?`יש יותר כסף במגירות: ${esc(fmt(g))} מעל מה שיש בחדר הנזילים`:`יש יותר כסף בחדר הנזילים: ${esc(fmt(-g))} שלא שובצו במגירות`}</b>\nחדר הנזילים <span class="n">${esc(fmt(c.liqTotal))}</span> · כל המגירות <span class="n">${esc(fmt(c.notOursT+c.oursT))}</span></div>`}
 // maaser: what was really charged this month against the list "already paid every month"
-const MSTOP=new Set('להוריד להוסיף מעשר מעשרות מעשרי על עד מחודש לשנה חודשים חודש עמותת ארגון שח ירוש ישראל הוק ינואר פברואר מרץ אפריל מאי יוני יולי אוגוסט ספטמבר אוקטובר נובמבר דצמבר ינו פבר אפר יונ יול אוג ספט אוק נוב דצמ'.split(' '));
+const MSTOP=new Set('פעמי נוסף להוריד להוסיף מעשר מעשרות מעשרי על עד מחודש לשנה חודשים חודש עמותת ארגון שח ירוש ישראל הוק ינואר פברואר מרץ אפריל מאי יוני יולי אוגוסט ספטמבר אוקטובר נובמבר דצמבר ינו פבר אפר יונ יול אוג ספט אוק נוב דצמ'.split(' '));
 const mTok=t=>String(t||'').replace(/["'׳״]/g,'').replace(/[^\u0590-\u05FFA-Za-z]+/g,' ').split(' ').filter(w=>w.length>=3&&!MSTOP.has(w));
 const mName=t=>mTok(t).join(' ');
 // a charge date as "2.11", from 2026-11-02 or 2/11/2026
@@ -2060,12 +2060,12 @@ function maaserCheck(b){try{return maaserCheck0(b)}catch(e){console.error(e);ret
 function maaserCheck0(b){const s0=seqOf(b.month)??nowSeq();let seq=s0,ch=mCharges(seq);
   // the balance month may still have no credit detail: show the latest month that has maaser charges
   for(let k=1;!ch&&k<=12;k++){ch=mCharges(s0-k);if(ch)seq=s0-k}
-  MCHK=ch?{seq,ch}:null;
+  MCHK=ch?{seq,ch,blk:b}:null;
   b={...b,month:labelL(seq)};
   if(!ch)return `<div class="mchk"><h4>🔎 השוואה למה שירד בפועל</h4><p class="muted">אין עדיין חיובים של מעשרות לחודש ${esc(b.month)} בהוצאות. אחרי שמעלים את פירוט האשראי של החודש (או מעדכנים מהגיליון) תופיע כאן ההשוואה.</p></div>`;
   const F=flowData(),LK=(F&&F.mlink)||{},R=b.maaser.red,rk=R.map(x=>key(x.label)),rt=R.map(x=>new Set(mTok(x.label)));
   const at=ch.map(c=>{const nm=mName(c.t),man=LK[nm];if(man==='-')return -2;if(man!=null){const i=rk.indexOf(man);if(i>=0)return i}
-    const ct=mTok(c.t);let bi=-1,bs=0;rt.forEach((T,i)=>{let sc=ct.filter(w=>T.has(w)).length;if(sc&&Math.abs((R[i].amt||0)-c.a)<.5)sc+=.5;if(sc>bs){bs=sc;bi=i}});return bi});
+    const ct=mTok(c.t),cd=mDayOf(c.t)||mDay(c.d);let bi=-1,bs=0;rt.forEach((T,i)=>{let sc=ct.filter(w=>T.has(w)).length;if(sc&&Math.abs((R[i].amt||0)-c.a)<.5)sc+=.5;const ld=(R[i].label.match(/\((\d{1,2}\.\d{1,2})\)/)||[])[1];if(sc&&ld)sc+=ld===cd?2:-5;if(sc>bs){bs=sc;bi=i}});return bi});
   const opt=(c,j)=>{const v=at[j];return `<select data-mlk="${esc(mName(c.t)||c.t)}" aria-label="שיוך החיוב"><option value=""${v===-1?' selected':''}>לא משויך</option>${R.map((x,i)=>`<option value="${esc(rk[i])}"${v===i?' selected':''}>${esc(x.label.replace(/^להוריד (מעשר )?/,''))}</option>`).join('')}<option value="-"${v===-2?' selected':''}>להתעלם (לא הוראת קבע)</option></select>`};
   const SRC={both:'📄💳 בגיליון ובאשראי',sheet:'📄 רק בגיליון, לא נמצא באשראי',card:'💳 רק באשראי, לא רשום בגיליון',elsewhere:'📄 בגיליון · 💳 באשראי בשורה אחרת'};
   const lbl=c=>`${esc(fmtA(c.a))} ${esc(c.t)}${mDay(c.d)&&mDayOf(c.t)!==mDay(c.d)?' ('+esc(mDay(c.d))+')':''}${c.src?` <small class="msrc ${c.src}">${esc(SRC[c.src]+(c.src==='elsewhere'?': "'+c.where+'"':''))}</small>`:''}${c.src==='elsewhere'&&c.fk&&canEdit()?`<br><button type="button" class="mmv" data-mmv="${ch.indexOf(c)}">➡️ להעביר למעשרות, וגם את החיובים הבאים של "${esc(c.ct||'')}"</button>`:''}`;
@@ -2077,9 +2077,40 @@ function maaserCheck0(b){const s0=seqOf(b.month)??nowSeq();let seq=s0,ch=mCharge
   if(un.length)h+=`<div class="mrow no"><div class="mh"><span>❓ ירד בפועל ולא רשום במגירה</span></div>${un.map(([c,j])=>`<div class="mc">${lbl(c)}<br>${canEdit()?opt(c,j):''}</div>`).join('')}</div>`;
   if(ig.length)h+=`<div class="mrow"><div class="mh"><span>⏸️ לא נספרים בהשוואה</span></div>${ig.map(([c,j])=>`<div class="mc">${lbl(c)}<br>${canEdit()?opt(c,j):''}</div>`).join('')}</div>`;
   const sA=Math.round(ch.reduce((t,c,j)=>t+(at[j]===-2?0:c.a),0)*100)/100,dd=Math.round((sA-tD)*100)/100;
+  MCHK.at=at;const sync=canEdit()?mSyncBox():'';
   const chg=canEdit()?`<details class="mfix"><summary>לשנות לאיזה סעיף שייך כל חיוב</summary>${ch.map((c,j)=>`<div class="mc">${lbl(c)}<br>${opt(c,j)}</div>`).join('')}</details>`:'';
   const nS=k=>ch.filter(c=>c.src===k).length,srcBox=`<div class="mrow ${nS('sheet')+nS('card')+nS('elsewhere')?'no':'ok'}"><div class="mh"><span>📄💳 הגיליון מול פירוט האשראי</span></div><div class="mn">${nS('both')} חיובים מופיעים בשניהם${nS('sheet')?` · <b>${nS('sheet')} רק בגיליון</b>`:''}${nS('card')?` · <b>${nS('card')} רק באשראי</b>`:''}${nS('elsewhere')?` · <b>${nS('elsewhere')} באשראי בשורה אחרת</b>`:''}</div>${nS('sheet')+nS('card')+nS('elsewhere')?`<div class="mc">${ch.filter(c=>c.src!=='both').map(lbl).join('<br>')}</div>`:''}</div>`;
-  return `<div class="mchk"><h4>🔎 השוואה למה שירד בפועל · ${esc(b.month)}</h4><p class="muted">החיובים נלקחים גם מתא המעשרות בגיליון וגם מפירוט האשראי. חיוב שמופיע בשניהם נספר פעם אחת. כל חיוב משויך לסעיף ברשימה "כבר משולם כל חודש" לפי השם שלו.${seq!==s0?` (לחודש ${esc(labelL(s0))} עוד אין חיובים, לכן מוצג ${esc(labelL(seq))}.)`:''}</p>${srcBox}${h}<div class="calc"><div class="row"><span>במגירה (אדום)</span><span class="n">${esc(fmtA(Math.round(tD*100)/100))}</span></div><div class="row"><span>ירד בפועל${ig.length?' (בלי מה שלא נספר)':''}</span><span class="n">${esc(fmtA(sA))}</span></div><div class="row tot"><span>${Math.abs(dd)<1?'✅ יש הלימה':'הפרש'}</span><span class="n ${dd>0?'down':'up'}">${Math.abs(dd)<1?'':esc((dd>0?'+':'')+fmtA(dd))}</span></div></div>${bad||un.length?`<p class="muted">${bad?`${bad} סעיפים לא תואמים`:''}${bad&&un.length?' · ':''}${un.length?`${un.length} חיובים בלי סעיף`:''}</p>`:''}${chg}</div>`}
+  return `<div class="mchk"><h4>🔎 השוואה למה שירד בפועל · ${esc(b.month)}</h4><p class="muted">החיובים נלקחים גם מתא המעשרות בגיליון וגם מפירוט האשראי. חיוב שמופיע בשניהם נספר פעם אחת. כל חיוב משויך לסעיף ברשימה "כבר משולם כל חודש" לפי השם שלו.${seq!==s0?` (לחודש ${esc(labelL(s0))} עוד אין חיובים, לכן מוצג ${esc(labelL(seq))}.)`:''}</p>${srcBox}${h}<div class="calc"><div class="row"><span>במגירה (אדום)</span><span class="n">${esc(fmtA(Math.round(tD*100)/100))}</span></div><div class="row"><span>ירד בפועל${ig.length?' (בלי מה שלא נספר)':''}</span><span class="n">${esc(fmtA(sA))}</span></div><div class="row tot"><span>${Math.abs(dd)<1?'✅ יש הלימה':'הפרש'}</span><span class="n ${dd>0?'down':'up'}">${Math.abs(dd)<1?'':esc((dd>0?'+':'')+fmtA(dd))}</span></div></div>${bad||un.length?`<p class="muted">${bad?`${bad} סעיפים לא תואמים`:''}${bad&&un.length?' · ':''}${un.length?`${un.length} חיובים בלי סעיף`:''}</p>`:''}${sync}${chg}</div>`}
+// what to change so the list "already paid every month" matches what was charged: one row per charge that was not in it, a new amount where the fixed sum changed
+function mPlan(){const M=MCHK;if(!M||!M.at)return null;const b=M.blk,R=b.maaser.red,ops=[],short=[];const day=c=>mDayOf(c.t)||mDay(c.d);
+  const row=c=>`חד פעמי · ${String(c.t).replace(/\s*\d{1,2}\.\d{1,2}\s*$/,'').trim()}${day(c)?' ('+day(c)+')':''}`;
+  R.forEach((x,i)=>{const mine=M.ch.filter((c,j)=>M.at[j]===i),A=+x.amt||0,a=Math.round(mine.reduce((t,c)=>t+c.a,0)*100)/100;
+    if(a<A-.5){short.push({x,a,A});return}if(a-A<.5)return;
+    // the charges that make up the fixed sum stay with it, the rest are extra charges
+    let keep=null;const n=mine.length;if(n<=14)for(let m=1;m<(1<<n)&&!keep;m++){let t=0;for(let k=0;k<n;k++)if(m&(1<<k))t+=mine[k].a;if(Math.abs(t-A)<.5){keep=new Set();for(let k=0;k<n;k++)if(m&(1<<k))keep.add(k)}}
+    if(keep&&A>0)mine.forEach((c,k)=>{if(!keep.has(k))ops.push({k:'add',label:row(c),amt:c.a,why:`חיוב נוסף של "${x.label.replace(/^להוריד (מעשר )?/,'')}"`})});
+    else ops.push({k:'upd',i,label:x.label,from:A,amt:a,why:'הסכום הקבוע השתנה'})});
+  M.ch.forEach((c,j)=>{if(M.at[j]===-1)ops.push({k:'add',label:row(c),amt:c.a,why:'לא היה ברשימה'})});
+  return {ops,short}}
+function mSyncBox(){const P=mPlan();if(!P)return '';const b=MCHK.blk,c=calc(b);
+  if(!P.ops.length)return `<div class="mrow ok"><div class="mh"><span>✅ הרשימה "כבר משולם כל חודש" מסונכרנת עם החיובים</span></div></div>`;
+  const ours=c.ours,mb=c.notOurs.find(x=>x.label.includes('מעשר'));
+  const lines=P.ops.map((o,i)=>`<label class="mop"><input type="checkbox" data-mpo="${i}" checked> ${o.k==='add'?`➕ שורה חדשה: <b>${esc(o.label)}</b> · <span class="n">${esc(fmtA(o.amt))}</span>`:`✏️ <b>${esc(o.label.replace(/^להוריד (מעשר )?/,''))}</b>: <span class="n">${esc(fmtA(o.from))}</span> ← <span class="n">${esc(fmtA(o.amt))}</span>`} <small>(${esc(o.why)})</small></label>`).join('');
+  const tot=Math.round(P.ops.reduce((t,o)=>t+(o.k==='add'?o.amt:o.amt-o.from),0)*100)/100;
+  const off=c.done?(mb?`<p>המגירה כבר עודכנה החודש, ולכן הקיזוז נעשה עכשיו: מהמגירה <b>${esc(mb.label)}</b> יורד <b class="n" id="mOffT">${esc(fmtA(tot))}</b>, והוא עובר למגירה:</p><select id="mOffTo" aria-label="לאיזו מגירה עובר הכסף">${ours.map((x,i)=>`<option value="${i}"${/עו"?ש/.test(x.label)?' selected':''}>${esc(x.label)}</option>`).join('')}</select>`:'<p class="muted">לא נמצאה מגירת מעשרות בשידה "כספים לא שלנו", ולכן אין ממה לקזז.</p>'):`<p>המגירה עוד לא עודכנה החודש, ולכן הקיזוז נעשה בחישוב: "פחות האדום" יגדל, והתוספת למגירה החודש תקטן ב-<b class="n" id="mOffT">${esc(fmtA(tot))}</b>.</p>`;
+  return `<div class="msync"><h4>🔄 לסנכרן עם החיובים ולקזז את הפער</h4><p class="muted">שורות "חד פעמי" נשארות רק בחודש הזה ולא עוברות לחודש הבא. שינוי של סכום קבוע עובר גם לחודשים הבאים.</p>${lines}${P.short.length?`<p class="muted">ירד פחות ממה שרשום (לא משתנה): ${P.short.map(z=>esc(z.x.label.replace(/^להוריד (מעשר )?/,''))+' '+esc(fmtA(z.a))+' מתוך '+esc(fmtA(z.A))).join(' · ')}</p>`:''}<p><b>סך הכל ירד מעבר לרשום: <span class="n">${esc(fmtA(tot))}</span></b></p>${off}<button type="button" class="mmv main" data-msync="1">✓ לעדכן את הרשימה ולקזז</button></div>`}
+function mSyncApply(){const P=mPlan();if(!P)return;const b=MCHK.blk,box=document.querySelector('.msync');const on=i=>{const e=box&&box.querySelector(`[data-mpo="${i}"]`);return !e||e.checked};
+  const ops=P.ops.filter((o,i)=>on(i));if(!ops.length){toast('לא נבחר שום שינוי',2500);return}
+  const c0=calc(b),tot=Math.round(ops.reduce((t,o)=>t+(o.k==='add'?o.amt:o.amt-o.from),0)*100)/100,toI=+((box&&box.querySelector('#mOffTo')||{}).value||0);
+  const sm=snapMonths();
+  for(const o of ops){if(o.k==='add')b.maaser.red.push({label:o.label,amt:o.amt});else b.maaser.red[o.i].amt=o.amt}
+  let msg=`✓ הרשימה עודכנה (${ops.length} שינויים)`;
+  if(c0.done&&tot>0){const mb=c0.notOurs.find(x=>x.label.includes('מעשר')),to=c0.ours[toI];if(mb&&to){mb.amt=Math.round(((+mb.amt||0)-tot)*100)/100;to.amt=Math.round(((+to.amt||0)+tot)*100)/100;msg+=`, ו-${fmtA(tot)} עברו מהמעשרות ל"${to.label}"`}}
+  else if(tot>0)msg+=`, והתוספת למעשרות החודש קטנה ב-${fmtA(tot)}`;
+  recordDiff(sm,STATE.months);saveCur();rebuildAll();if(panelObj)openPanel(panelObj,false);toast(msg,6000)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-msync]');if(!b||!canEdit())return;e.stopPropagation();mSyncApply()},true);
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||t.dataset.mpo==null)return;const P=mPlan(),box=t.closest('.msync');if(!P||!box)return;
+  const tot=P.ops.reduce((s,o,i)=>{const x=box.querySelector(`[data-mpo="${i}"]`);return s+(x&&x.checked?(o.k==='add'?o.amt:o.amt-o.from):0)},0);const el=box.querySelector('#mOffT');if(el)el.textContent=fmtA(Math.round(tot*100)/100)});
 document.addEventListener('change',e=>{const el=e.target;if(!el.dataset||el.dataset.mlk==null||!canEdit())return;const F=ensureFlow();F.mlink=F.mlink||{};
   if(el.value)F.mlink[el.dataset.mlk]=el.value;else delete F.mlink[el.dataset.mlk];saveFlow();if(panelObj)openPanel(panelObj,false)});
 function panelBody(o){
@@ -2327,7 +2358,7 @@ $('eb').addEventListener('click',async e=>{const btn=e.target.closest('[data-act
   if(a==='add'){const arr=getPath(k);arr.push(JSON.parse(btn.dataset.tpl));k.startsWith('H:')?saveMeta():k.startsWith('F:')?saveFlow():saveCur();scheduleRebuild(true);renderEditor();const ins=$('eb').querySelectorAll(`[data-k^="${CSS.escape(k.endsWith(':')?k:k+'.')}"]`);const last=ins[ins.length-1];if(last&&last.tagName==='INPUT'){const row=last.closest('.erow,.cat');(row?row.querySelector('input'):last).focus()}}
   else if(a==='del'){const [pre,path]=k.split(':');const ps=path.split('.');const i=+ps.pop();const arr=getPath(pre+':'+ps.join('.'));if(btn.classList.contains('sbtn')&&!arm(btn,'בטוח? לחיצה נוספת מוחקת'))return;arr.splice(i,1);pre==='H'?saveMeta():pre==='F'?saveFlow():saveCur();scheduleRebuild(true);renderEditor()}
   else if(a==='newmonth'){const last=STATE.months[STATE.months.length-1];let s=seqOf(last.month);let label=s!=null?labelOf(s+1):'חודש חדש';const used=new Set(STATE.months.map(m=>key(m.month)));if(s!=null)while(used.has(key(label)))label=labelOf(++s+1);
-    const nb=normBlock({...clone(last),id:newId(),month:label});nb.maaser.green=nb.maaser.green.map(x=>({...x,amt:null}));nb.maaser.done='';STATE.months.push(nb);derive();viewIdx=STATE.months.indexOf(nb);saveCur();rebuildAll();renderEditor();setSave('נפתח חודש חדש · עדכנו את הסכומים','ok')}
+    const nb=normBlock({...clone(last),id:newId(),month:label});nb.maaser.green=nb.maaser.green.map(x=>({...x,amt:null}));nb.maaser.red=nb.maaser.red.filter(x=>!/^חד פעמי/.test(x.label));nb.maaser.done='';STATE.months.push(nb);derive();viewIdx=STATE.months.indexOf(nb);saveCur();rebuildAll();renderEditor();setSave('נפתח חודש חדש · עדכנו את הסכומים','ok')}
   else if(a==='delmonth'){if(STATE.months.length<2){setSave('אי אפשר למחוק את החודש היחיד','warn');return}if(!arm(btn,'בטוח? לחיצה נוספת מוחקת'))return;const b=B();STATE.months.splice(viewIdx,1);queueSave(b.id,null);viewIdx=Math.min(viewIdx,STATE.months.length-1);rebuildAll();renderEditor()}
   else if(a==='import'){await doImport($('csvFile').files[0],$('impMsg'));}
   else if(a==='export'){exportBackup()}
