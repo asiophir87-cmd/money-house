@@ -2070,9 +2070,12 @@ function maaserCheck0(b){const s0=seqOf(b.month)??nowSeq();let seq=s0,ch=mCharge
   const SRC={both:'📄💳 בגיליון ובאשראי',sheet:'📄 רק בגיליון, לא נמצא באשראי',card:'💳 רק באשראי, לא רשום בגיליון',elsewhere:'📄 בגיליון · 💳 באשראי בשורה אחרת'};
   const lbl=c=>`${esc(fmtA(c.a))} ${esc(c.t)}${mDay(c.d)&&mDayOf(c.t)!==mDay(c.d)?' ('+esc(mDay(c.d))+')':''}${c.src?` <small class="msrc ${c.src}">${esc(SRC[c.src]+(c.src==='elsewhere'?': "'+c.where+'"':''))}</small>`:''}${c.src==='elsewhere'&&c.fk&&canEdit()?`<br><button type="button" class="mmv" data-mmv="${ch.indexOf(c)}">➡️ להעביר למעשרות, וגם את החיובים הבאים של "${esc(c.ct||'')}"</button>`:''}`;
   let h='',tD=0,tA=0,bad=0;
-  R.forEach((x,i)=>{const mine=ch.filter((c,j)=>at[j]===i),a=Math.round(mine.reduce((t,c)=>t+c.a,0)*100)/100,d=Math.round((a-(x.amt||0))*100)/100;tD+=x.amt||0;tA+=a;
+  const curM=seq%12+1,oldOnce=i=>{const m=/^חד פעמי/.test(R[i].label)&&R[i].label.match(/\((\d{1,2})\.(\d{1,2})\)/);return !!m&&+m[2]!==curM};
+  const olds=R.map((x,i)=>i).filter(oldOnce);
+  R.forEach((x,i)=>{if(oldOnce(i))return;const mine=ch.filter((c,j)=>at[j]===i),a=Math.round(mine.reduce((t,c)=>t+c.a,0)*100)/100,d=Math.round((a-(x.amt||0))*100)/100;tD+=x.amt||0;tA+=a;
     const ok=Math.abs(d)<1;if(!ok)bad++;
     h+=`<div class="mrow ${ok?'ok':'no'}"><div class="mh"><span>${ok?'✅':'⚠️'} ${esc(x.label.replace(/^להוריד (מעשר )?/,''))}</span></div><div class="mn">במגירה: <b class="n">${esc(fmtA(x.amt||0))}</b> · ירד בפועל: <b class="n">${esc(fmtA(a))}</b>${ok?'':` · הפרש: <b class="n">${esc((d>0?'+':'')+fmtA(d))}</b>`}</div>${mine.length?`<div class="mc">${mine.map(lbl).join('<br>')}</div>`:''}${!mine.length?'<div class="mc">לא נמצא חיוב החודש</div>':mine.length>1&&ok?'':mine.length>1?`<div class="mc">ירד ${mine.length} פעמים החודש</div>`:''}</div>`});
+  if(olds.length){const t=olds.reduce((q,i)=>q+(+R[i].amt||0),0);tD-=0;h=`<div class="mrow no"><div class="mh"><span>🗑️ שורות "חד פעמי" מחודש קודם</span></div><div class="mn">השורות האלה הועתקו מהטבלה של החודש הקודם בגיליון. הן לא שייכות ל${esc(b.month)} ולא נספרות בהשוואה. כדאי למחוק אותן מהגיליון, בלשונית "חלוקה לקטגוריות", בטבלת המעשרות של ${esc(b.month)}.</div><div class="mc">${olds.map(i=>esc(R[i].label)+' · '+esc(fmtA(+R[i].amt||0))).join('<br>')}</div><div class="mc">עד שיימחקו, הן מגדילות את "פחות האדום" ב-<b class="n">${esc(fmtA(t))}</b>, והתוספת למגירה קטנה בטעות באותו סכום.</div></div>`+h}
   const un=ch.map((c,j)=>[c,j]).filter(([,j])=>at[j]===-1),ig=ch.map((c,j)=>[c,j]).filter(([,j])=>at[j]===-2);
   if(un.length)h+=`<div class="mrow no"><div class="mh"><span>❓ ירד בפועל ולא רשום במגירה</span></div>${un.map(([c,j])=>`<div class="mc">${lbl(c)}<br>${canEdit()?opt(c,j):''}</div>`).join('')}</div>`;
   if(ig.length)h+=`<div class="mrow"><div class="mh"><span>⏸️ לא נספרים בהשוואה</span></div>${ig.map(([c,j])=>`<div class="mc">${lbl(c)}<br>${canEdit()?opt(c,j):''}</div>`).join('')}</div>`;
@@ -2084,7 +2087,7 @@ function maaserCheck0(b){const s0=seqOf(b.month)??nowSeq();let seq=s0,ch=mCharge
 // what to change so the list "already paid every month" matches what was charged: one row per charge that was not in it, a new amount where the fixed sum changed
 function mPlan(){const M=MCHK;if(!M||!M.at)return null;const b=M.blk,R=b.maaser.red,ops=[],short=[];const day=c=>mDayOf(c.t)||mDay(c.d);
   const row=c=>`חד פעמי · ${String(c.t).replace(/\s*\d{1,2}\.\d{1,2}\s*$/,'').trim()}${day(c)?' ('+day(c)+')':''}`;
-  R.forEach((x,i)=>{const mine=M.ch.filter((c,j)=>M.at[j]===i),A=+x.amt||0,a=Math.round(mine.reduce((t,c)=>t+c.a,0)*100)/100;
+  R.forEach((x,i)=>{const om=/^חד פעמי/.test(x.label)&&x.label.match(/\((\d{1,2})\.(\d{1,2})\)/);if(om&&+om[2]!==M.seq%12+1)return;const mine=M.ch.filter((c,j)=>M.at[j]===i),A=+x.amt||0,a=Math.round(mine.reduce((t,c)=>t+c.a,0)*100)/100;
     if(a<A-.5){short.push({x,a,A});return}if(a-A<.5)return;
     // the charges that make up the fixed sum stay with it, the rest are extra charges
     let keep=null;const n=mine.length;if(n<=14)for(let m=1;m<(1<<n)&&!keep;m++){let t=0;for(let k=0;k<n;k++)if(m&(1<<k))t+=mine[k].a;if(Math.abs(t-A)<.5){keep=new Set();for(let k=0;k<n;k++)if(m&(1<<k))keep.add(k)}}
