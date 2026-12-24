@@ -2022,7 +2022,11 @@ function mCharges(seq){const F=flowData();if(!F||seq==null)return null;const out
     const x=sb.x&&sb.x[seq];if(x){any=true;for(const l of String(x).split('\n')){const a=cellAmt(l);if(a==null)continue;out.push({t:l.replace(/^\s*[\d.,]+\s*(ש["״']?ח)?\s*-?\s*/,'').replace(/^\((.*)\)$/,'$1').trim(),a,d:''})}continue}
     if(sb.m&&sb.m[seq]){any=true;out.push({t:sb.name,a:+sb.m[seq],d:'',whole:true})}}
   return any?out:null}
-function maaserCheck(b){const seq=seqOf(b.month),ch=mCharges(seq);
+function maaserCheck(b){try{return maaserCheck0(b)}catch(e){console.error(e);return `<div class="mchk"><h4>🔎 השוואה למה שירד בפועל</h4><p class="muted">משהו השתבש בבדיקה: ${esc(String(e&&e.message||e))}</p></div>`}}
+function maaserCheck0(b){const s0=seqOf(b.month)??nowSeq();let seq=s0,ch=mCharges(seq);
+  // the balance month may still have no credit detail: show the latest month that has maaser charges
+  for(let k=1;!ch&&k<=12;k++){ch=mCharges(s0-k);if(ch)seq=s0-k}
+  b={...b,month:labelL(seq)};
   if(!ch)return `<div class="mchk"><h4>🔎 השוואה למה שירד בפועל</h4><p class="muted">אין עדיין חיובים של מעשרות לחודש ${esc(b.month)} בהוצאות. אחרי שמעלים את פירוט האשראי של החודש (או מעדכנים מהגיליון) תופיע כאן ההשוואה.</p></div>`;
   const F=flowData(),LK=(F&&F.mlink)||{},R=b.maaser.red,rk=R.map(x=>key(x.label)),rt=R.map(x=>new Set(mTok(x.label)));
   const at=ch.map(c=>{const nm=mName(c.t),man=LK[nm];if(man==='-')return -2;if(man!=null){const i=rk.indexOf(man);if(i>=0)return i}
@@ -2038,7 +2042,7 @@ function maaserCheck(b){const seq=seqOf(b.month),ch=mCharges(seq);
   if(ig.length)h+=`<div class="mrow"><div class="mh"><span>⏸️ לא נספרים בהשוואה</span></div>${ig.map(([c,j])=>`<div class="mc">${lbl(c)}<br>${canEdit()?opt(c,j):''}</div>`).join('')}</div>`;
   const sA=Math.round(ch.reduce((t,c,j)=>t+(at[j]===-2?0:c.a),0)*100)/100,dd=Math.round((sA-tD)*100)/100;
   const chg=canEdit()?`<details class="mfix"><summary>לשנות לאיזה סעיף שייך כל חיוב</summary>${ch.map((c,j)=>`<div class="mc">${lbl(c)}<br>${opt(c,j)}</div>`).join('')}</details>`:'';
-  return `<div class="mchk"><h4>🔎 השוואה למה שירד בפועל · ${esc(b.month)}</h4><p class="muted">החיובים של שורת המעשרות בהוצאות, מול הרשימה "כבר משולם כל חודש". כל חיוב משויך לסעיף לפי השם שלו.</p>${h}<div class="calc"><div class="row"><span>במגירה (אדום)</span><span class="n">${esc(fmtA(Math.round(tD*100)/100))}</span></div><div class="row"><span>ירד בפועל${ig.length?' (בלי מה שלא נספר)':''}</span><span class="n">${esc(fmtA(sA))}</span></div><div class="row tot"><span>${Math.abs(dd)<1?'✅ יש הלימה':'הפרש'}</span><span class="n ${dd>0?'down':'up'}">${Math.abs(dd)<1?'':esc((dd>0?'+':'')+fmtA(dd))}</span></div></div>${bad||un.length?`<p class="muted">${bad?`${bad} סעיפים לא תואמים`:''}${bad&&un.length?' · ':''}${un.length?`${un.length} חיובים בלי סעיף`:''}</p>`:''}${chg}</div>`}
+  return `<div class="mchk"><h4>🔎 השוואה למה שירד בפועל · ${esc(b.month)}</h4><p class="muted">החיובים של שורת המעשרות בהוצאות, מול הרשימה "כבר משולם כל חודש". כל חיוב משויך לסעיף לפי השם שלו.${seq!==s0?` (לחודש ${esc(labelL(s0))} עוד אין חיובים, לכן מוצג ${esc(labelL(seq))}.)`:''}</p>${h}<div class="calc"><div class="row"><span>במגירה (אדום)</span><span class="n">${esc(fmtA(Math.round(tD*100)/100))}</span></div><div class="row"><span>ירד בפועל${ig.length?' (בלי מה שלא נספר)':''}</span><span class="n">${esc(fmtA(sA))}</span></div><div class="row tot"><span>${Math.abs(dd)<1?'✅ יש הלימה':'הפרש'}</span><span class="n ${dd>0?'down':'up'}">${Math.abs(dd)<1?'':esc((dd>0?'+':'')+fmtA(dd))}</span></div></div>${bad||un.length?`<p class="muted">${bad?`${bad} סעיפים לא תואמים`:''}${bad&&un.length?' · ':''}${un.length?`${un.length} חיובים בלי סעיף`:''}</p>`:''}${chg}</div>`}
 document.addEventListener('change',e=>{const el=e.target;if(!el.dataset||el.dataset.mlk==null||!canEdit())return;const F=ensureFlow();F.mlink=F.mlink||{};
   if(el.value)F.mlink[el.dataset.mlk]=el.value;else delete F.mlink[el.dataset.mlk];saveFlow();if(panelObj)openPanel(panelObj,false)});
 function panelBody(o){
@@ -2065,7 +2069,7 @@ function openPanel(o,anim=true){
   if(anim){const t=navTop();if(!(t&&t.t==='panel'&&panelObj))navPush({t:'panel'})}
   panelObj=o;const pn=$('panel');pn.style.setProperty('--c',o.color);
   $('ph').innerHTML=`<div><h2>${esc(o.kind==='tv'?'חדר המגמה':first(o.title))}</h2><span class="tot n">${esc(fmt(o.total))}</span> ${chip(o.delta,'מהחודש הקודם')}</div><button class="x" type="button" id="closeP" aria-label="סגירה">✕</button>`;
-  const body=panelBody(o);$('pb').innerHTML=(anim&&o.kind!=='tv'?'<div class="lid"><i></i><i></i></div>':'')+(EDR.size?'<p class="edtip">לחיצה על סכום עם ✎ משנה אותו במקום</p>':'')+body+(canEdit()?`<button class="advlink" type="button" id="editP">${/^f/.test(o.kind)?'עריכת ההכנסות וההוצאות':'עריכה מתקדמת: הוספה, מחיקה ושינוי שמות'}</button>`:'');
+  const body=panelBody(o)+(o.kind==='fcat'&&/מעשר/.test(first(o.title||''))&&D.cur&&D.cur.maaser?maaserCheck(D.cur):'');$('pb').innerHTML=(anim&&o.kind!=='tv'?'<div class="lid"><i></i><i></i></div>':'')+(EDR.size?'<p class="edtip">לחיצה על סכום עם ✎ משנה אותו במקום</p>':'')+body+(canEdit()?`<button class="advlink" type="button" id="editP">${/^f/.test(o.kind)?'עריכת ההכנסות וההוצאות':'עריכה מתקדמת: הוספה, מחיקה ושינוי שמות'}</button>`:'');
   if(anim){pn.classList.remove('on');void pn.offsetWidth}
   pn.classList.add('on');pn.setAttribute('aria-hidden','false');
   if(o.kind==='tv')requestAnimationFrame(drawChart);
