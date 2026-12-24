@@ -660,8 +660,8 @@ function parseExpTab(rows){
   for(let r=1;r<rows.length;r++){const row=rows[r]||[];const cu=String(row[cc]||'').replace(/\s+/g,' ').trim(),cw=String(row[sc]||'').trim();let sub=null;
     if(cw&&cu){if(/^תשלומים על/.test(first(cw))){newCat(first(cw));sub=cu}else{newCat(cu);sub=cw}}else sub=cw||cu||null;
     if(!sub)continue;if(!cur)newCat('הוצאות');
-    const m={};for(const [i,s] of mcols){const a=cellAmt(row[i]);if(a)m[s]=a}
-    cur.subs.push({name:first(sub),note:rest(sub),m})}
+    const m={},x={};for(const [i,s] of mcols){const a=cellAmt(row[i]);if(a){m[s]=a;const t=String(row[i]).trim();if(/\n|\(/.test(t))x[s]=t}}
+    cur.subs.push({name:first(sub),note:rest(sub),m,...(Object.keys(x).length?{x}:{})})}
   return cats.filter(c=>c.subs.length)}
 function parseBalTab(rows){const inc=[],exp=[];if(!rows)return {inc,exp};const hr=rows.findIndex(r=>r&&String(r[0]||'').trim()==='מהות');if(hr<0)return {inc,exp};
   for(let r=hr+1;r<rows.length;r++){const row=rows[r]||[];const a=String(row[0]||'').trim(),d=String(row[3]||'').trim();
@@ -679,7 +679,7 @@ function mergeFlow(nf,old){if(!old)return nf;const ok=x=>key(x.name);
   for(const c of nf.cats){const oc=old.cats.find(x=>ok(x)===ok(c));if(!oc)continue;for(const s of c.subs){const os=oc.subs.find(x=>ok(x)===ok(s));if(os&&os.lock!=null)s.lock=os.lock;if(os&&os.u)s.u={...os.u}}for(const os of oc.subs)if(os.man&&!c.subs.some(x=>ok(x)===ok(os)))c.subs.push(os)}
   for(const oc of old.cats)if(oc.man&&!nf.cats.some(x=>ok(x)===ok(oc)))nf.cats.push(oc);
   for(const i of nf.income){const oi=old.income.find(x=>ok(x)===ok(i));if(oi&&oi.m)i.m={...oi.m};if(oi&&oi.u)i.u={...oi.u}}
-  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;for(const k of ['chk','pinv','mok','sheetUrl','utx','invk','wz','src','cmpOk','billp'])if(old[k])nf[k]=old[k];
+  if(old.learn)nf.learn=old.learn;if(old.upl)nf.upl=old.upl;if(old.rules)nf.rules=old.rules;if(old.props)nf.props=old.props;for(const k of ['chk','pinv','mok','sheetUrl','utx','invk','wz','src','cmpOk','billp','mlink'])if(old[k])nf[k]=old[k];
   // the sheet no longer has the "מאזן כספים" tab: the incomes stay as they are here, and are kept and edited here from now on
   if(!nf.balTab&&!nf.income.length){nf.income=old.income.map(i=>({...i,man:true}));return nf}
   for(const oi of old.income)if(oi.man&&!nf.income.some(x=>ok(x)===ok(oi)))nf.income.push(oi);
@@ -2011,6 +2011,36 @@ const edAttr=ref=>{if(!ref||!canEdit())return '';const k='e'+EDR.size;EDR.set(k,
 const canEdit=()=>!!B()&&!readOnly&&!GDEMO;
 function drawerHTML(id,d,total){const o=outDrawers.has(id);const ea=edAttr(d.ref);return `<div class="drawer${o?' out':''}" role="button" tabindex="0" data-drawer="${esc(id)}" aria-expanded="${o}"><span class="lb">${esc(first(d.label))}</span><b class="am n${ea?' ed':''}"${ea}>${esc(fmt(d.amt??0))}</b>${chip(d.delta)}</div>${o?`<div class="tray">${d.tray||`<div class="coins">${'<i></i>'.repeat(Math.max(1,Math.min(14,Math.round((d.amt||0)/Math.max(1,total)*14))))}</div>${esc(rest(d.label)||'אין הערות נוספות לשורה הזו')}`}</div>`:''}`}
 function gapBox(c){const g=Math.round(c.gap);return `<div class="box ${Math.abs(g)<1?'good':'bad'}"><b>${Math.abs(g)<1?'המגירות מסונכרנות עם חדר הכספים הנזילים':g>0?`יש יותר כסף במגירות: ${esc(fmt(g))} מעל מה שיש בחדר הנזילים`:`יש יותר כסף בחדר הנזילים: ${esc(fmt(-g))} שלא שובצו במגירות`}</b>\nחדר הנזילים <span class="n">${esc(fmt(c.liqTotal))}</span> · כל המגירות <span class="n">${esc(fmt(c.notOursT+c.oursT))}</span></div>`}
+// maaser: what was really charged this month against the list "already paid every month"
+const MSTOP=new Set('להוריד להוסיף מעשר מעשרות מעשרי על עד מחודש לשנה חודשים חודש עמותת ארגון שח ירוש ישראל הוק ינואר פברואר מרץ אפריל מאי יוני יולי אוגוסט ספטמבר אוקטובר נובמבר דצמבר ינו פבר אפר יונ יול אוג ספט אוק נוב דצמ'.split(' '));
+const mTok=t=>String(t||'').replace(/["'׳״]/g,'').replace(/[^\u0590-\u05FFA-Za-z]+/g,' ').split(' ').filter(w=>w.length>=3&&!MSTOP.has(w));
+const mName=t=>mTok(t).join(' ');
+function mCharges(seq){const F=flowData();if(!F||seq==null)return null;const out=[];let any=false;
+  for(const c of F.cats||[])for(const sb of c.subs||[]){if(!/מעשר/.test(sb.name))continue;if(sb.lock)continue;
+    const L=F.src&&F.src[enc(c.name,sb.name)]&&F.src[enc(c.name,sb.name)][seq];
+    if(L&&L.length){any=true;for(const e of L)out.push({t:String(e.t||''),a:+e.a||0,d:e.d||''});continue}
+    const x=sb.x&&sb.x[seq];if(x){any=true;for(const l of String(x).split('\n')){const a=cellAmt(l);if(a==null)continue;out.push({t:l.replace(/^\s*[\d.,]+\s*(ש["״']?ח)?\s*-?\s*/,'').replace(/^\((.*)\)$/,'$1').trim(),a,d:''})}continue}
+    if(sb.m&&sb.m[seq]){any=true;out.push({t:sb.name,a:+sb.m[seq],d:'',whole:true})}}
+  return any?out:null}
+function maaserCheck(b){const seq=seqOf(b.month),ch=mCharges(seq);
+  if(!ch)return `<div class="mchk"><h4>🔎 השוואה למה שירד בפועל</h4><p class="muted">אין עדיין חיובים של מעשרות לחודש ${esc(b.month)} בהוצאות. אחרי שמעלים את פירוט האשראי של החודש (או מעדכנים מהגיליון) תופיע כאן ההשוואה.</p></div>`;
+  const F=flowData(),LK=(F&&F.mlink)||{},R=b.maaser.red,rk=R.map(x=>key(x.label)),rt=R.map(x=>new Set(mTok(x.label)));
+  const at=ch.map(c=>{const nm=mName(c.t),man=LK[nm];if(man==='-')return -2;if(man!=null){const i=rk.indexOf(man);if(i>=0)return i}
+    const ct=mTok(c.t);let bi=-1,bs=0;rt.forEach((T,i)=>{let sc=ct.filter(w=>T.has(w)).length;if(sc&&Math.abs((R[i].amt||0)-c.a)<.5)sc+=.5;if(sc>bs){bs=sc;bi=i}});return bi});
+  const opt=(c,j)=>{const v=at[j];return `<select data-mlk="${esc(mName(c.t)||c.t)}" aria-label="שיוך החיוב"><option value=""${v===-1?' selected':''}>לא משויך</option>${R.map((x,i)=>`<option value="${esc(rk[i])}"${v===i?' selected':''}>${esc(x.label.replace(/^להוריד (מעשר )?/,''))}</option>`).join('')}<option value="-"${v===-2?' selected':''}>להתעלם (לא הוראת קבע)</option></select>`};
+  const lbl=c=>`${esc(fmtA(c.a))} ${esc(c.t)}${c.d?' ('+esc(String(c.d).slice(8,10)+'.'+(+String(c.d).slice(5,7)))+')':''}`;
+  let h='',tD=0,tA=0,bad=0;
+  R.forEach((x,i)=>{const mine=ch.filter((c,j)=>at[j]===i),a=Math.round(mine.reduce((t,c)=>t+c.a,0)*100)/100,d=Math.round((a-(x.amt||0))*100)/100;tD+=x.amt||0;tA+=a;
+    const ok=Math.abs(d)<1;if(!ok)bad++;
+    h+=`<div class="mrow ${ok?'ok':'no'}"><div class="mh"><span>${ok?'✅':'⚠️'} ${esc(x.label.replace(/^להוריד (מעשר )?/,''))}</span></div><div class="mn">במגירה: <b class="n">${esc(fmtA(x.amt||0))}</b> · ירד בפועל: <b class="n">${esc(fmtA(a))}</b>${ok?'':` · הפרש: <b class="n">${esc((d>0?'+':'')+fmtA(d))}</b>`}</div>${mine.length?`<div class="mc">${mine.map(lbl).join('<br>')}</div>`:''}${!mine.length?'<div class="mc">לא נמצא חיוב החודש</div>':mine.length>1&&ok?'':mine.length>1?`<div class="mc">ירד ${mine.length} פעמים החודש</div>`:''}</div>`});
+  const un=ch.map((c,j)=>[c,j]).filter(([,j])=>at[j]===-1),ig=ch.map((c,j)=>[c,j]).filter(([,j])=>at[j]===-2);
+  if(un.length)h+=`<div class="mrow no"><div class="mh"><span>❓ ירד בפועל ולא רשום במגירה</span></div>${un.map(([c,j])=>`<div class="mc">${lbl(c)}<br>${canEdit()?opt(c,j):''}</div>`).join('')}</div>`;
+  if(ig.length)h+=`<div class="mrow"><div class="mh"><span>⏸️ לא נספרים בהשוואה</span></div>${ig.map(([c,j])=>`<div class="mc">${lbl(c)}<br>${canEdit()?opt(c,j):''}</div>`).join('')}</div>`;
+  const sA=Math.round(ch.reduce((t,c,j)=>t+(at[j]===-2?0:c.a),0)*100)/100,dd=Math.round((sA-tD)*100)/100;
+  const chg=canEdit()?`<details class="mfix"><summary>לשנות לאיזה סעיף שייך כל חיוב</summary>${ch.map((c,j)=>`<div class="mc">${lbl(c)}<br>${opt(c,j)}</div>`).join('')}</details>`:'';
+  return `<div class="mchk"><h4>🔎 השוואה למה שירד בפועל · ${esc(b.month)}</h4><p class="muted">החיובים של שורת המעשרות בהוצאות, מול הרשימה "כבר משולם כל חודש". כל חיוב משויך לסעיף לפי השם שלו.</p>${h}<div class="calc"><div class="row"><span>במגירה (אדום)</span><span class="n">${esc(fmtA(Math.round(tD*100)/100))}</span></div><div class="row"><span>ירד בפועל${ig.length?' (בלי מה שלא נספר)':''}</span><span class="n">${esc(fmtA(sA))}</span></div><div class="row tot"><span>${Math.abs(dd)<1?'✅ יש הלימה':'הפרש'}</span><span class="n ${dd>0?'down':'up'}">${Math.abs(dd)<1?'':esc((dd>0?'+':'')+fmtA(dd))}</span></div></div>${bad||un.length?`<p class="muted">${bad?`${bad} סעיפים לא תואמים`:''}${bad&&un.length?' · ':''}${un.length?`${un.length} חיובים בלי סעיף`:''}</p>`:''}${chg}</div>`}
+document.addEventListener('change',e=>{const el=e.target;if(!el.dataset||el.dataset.mlk==null||!canEdit())return;const F=ensureFlow();F.mlink=F.mlink||{};
+  if(el.value)F.mlink[el.dataset.mlk]=el.value;else delete F.mlink[el.dataset.mlk];saveFlow();if(panelObj)openPanel(panelObj,false)});
 function panelBody(o){
   EDR.clear();
   const c=calc(D.cur),p=calc(D.prev),b=D.cur;
@@ -2021,7 +2051,7 @@ function panelBody(o){
   const pb=D.prev;const prevB=l=>pb?pb.buckets.find(x=>key(x.label)===key(l))?.amt:null;
   if(o.kind==='notours'){
     const mList=(a,cls,t)=>`<div class="comp ${cls}"><h4>${t}</h4>${a.map(x=>`<div><span>${esc(x.label.replace(/^להוריד (מעשר )?/,'').replace(/^להוסיף (מעשר )?/,''))}</span><span>${x.amt==null?'לא הוזן':esc(fmt(x.amt))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(sum(a.map(x=>x.amt))))}</span></div></div>`;
-    const tray=`<div class="split2">${mList(b.maaser.red,'red','כבר משולם כל חודש')}${mList(b.maaser.green,'green','מעשר להוסיף החודש (10%)')}</div><div class="calc"><div class="row"><span>ירוק × 2 (מפרישים 20%)</span><span class="n">${esc(fmt(2*c.G))}</span></div><div class="row"><span>פחות האדום</span><span class="n">${esc(fmt(-c.R))}</span></div><div class="row tot"><span>תוספת למגירה החודש</span><span class="n ${c.adj<0?'down':'up'}">${esc(fmt(c.adj))}</span></div><div class="row" style="margin-top:6px"><span>במגירה כרגע</span><span class="n">${esc(fmt(c.mDrawer))}</span></div><div class="row tot"><span>${c.done?'כבר עודכן במגירה':'אחרי שתעדכנו את המגירה'}</span><span class="n">${esc(fmt(c.mAfter))}</span></div></div>`;
+    const tray=`<div class="split2">${mList(b.maaser.red,'red','כבר משולם כל חודש')}${mList(b.maaser.green,'green','מעשר להוסיף החודש (10%)')}</div><div class="calc"><div class="row"><span>ירוק × 2 (מפרישים 20%)</span><span class="n">${esc(fmt(2*c.G))}</span></div><div class="row"><span>פחות האדום</span><span class="n">${esc(fmt(-c.R))}</span></div><div class="row tot"><span>תוספת למגירה החודש</span><span class="n ${c.adj<0?'down':'up'}">${esc(fmt(c.adj))}</span></div><div class="row" style="margin-top:6px"><span>במגירה כרגע</span><span class="n">${esc(fmt(c.mDrawer))}</span></div><div class="row tot"><span>${c.done?'כבר עודכן במגירה':'אחרי שתעדכנו את המגירה'}</span><span class="n">${esc(fmt(c.mAfter))}</span></div></div>${maaserCheck(b)}`;
     return gapBox(c)+c.notOurs.map((x,i)=>{const m=x.label.includes('מעשר');return drawerHTML('no:'+i,{label:m?'מעשרות · לשלם':x.label,amt:m?c.mAfter:x.amt,delta:dlt(m?c.mAfter:x.amt,m?p?.mAfter:prevB(x.label)),tray:m?tray:null,ref:m?null:x},o.total)}).join('')}
   if(o.kind==='ours')return gapBox(c)+`<div class="box">כסף ביד = ${esc(fmt(c.total))} סה״כ − ${esc(fmt(c.lockTotal))} נעולים − ${esc(fmt(c.notOursT))} לא שלנו = <b class="n">${esc(fmt(c.inHand))}</b>\nסכום המגירות כאן: <span class="n">${esc(fmt(c.oursT))}</span></div>`+c.ours.map((x,i)=>drawerHTML('ours:'+i,{ref:x,label:x.label,amt:x.amt,delta:dlt(x.amt,prevB(x.label))},c.oursT)).join('');
   if(o.kind==='tv'){const H=D.history,L=H[H.length-1],F=H[0];
