@@ -780,7 +780,7 @@ function coinTree(g,s,seed,col){const R=k=>{const x=Math.sin(seed*71.3+k*29.1)*4
 let FANIM=null;const FRM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 function fanimStep(now,camera){const A=FANIM;if(!A||FRM)return false;if(now-(A.last||0)<33)return false;
   const see=(u,v)=>{const c=A.root.localToWorld(new THREE.Vector3(u*K,1,v*K));if(camera.position.distanceTo(c)>160)return false;c.project(camera);return c.z<1&&Math.abs(c.x)<1.6&&Math.abs(c.y)<1.6};
-  if(!see(A.box[0],A.box[1])&&!see(1500,2700)&&!see(1500,3300)&&!(A.routes&&(see(2250,1870)||see(850,1870)||see(1500,2250))))return false;A.last=now;if(A.flow)flowCoins(A.flow,now/1000);if(A.routes)routeCoins(A.routes,now/1000);
+  if(!see(A.box[0],A.box[1])&&!see(1500,2700)&&!see(1500,3300)&&!(A.routes&&(see(2150,1200)||see(850,1500)||see(1500,1500)||see(1500,2250))))return false;A.last=now;if(A.flow)flowCoins(A.flow,now/1000);if(A.routes)routeCoins(A.routes,now/1000);
   const t=now/1000;for(const T of A.trees){T.f.rotation.z=.04*Math.sin(t*1.6+T.ph);T.f.rotation.x=.03*Math.sin(t*1.15+T.ph*1.7)}
   const P=2.4,[bu,bv]=A.box,BH=120;
   for(const d of A.drops){const tt=t+d.ph,cy=Math.floor(tt/P),k=tt-cy*P,rn=q=>{const x=Math.sin(cy*12.9+d.ph*78.2+q*4.1)*43758.5;return x-Math.floor(x)};
@@ -794,8 +794,9 @@ function fanimStep(now,camera){const A=FANIM;if(!A||FRM)return false;if(now-(A.l
 // the track the money runs on (u,v of the complex)
 // the scale stands fixed in the middle, under the house; the track ends at its pan, and from it two tracks go on into the house
 const SCC=[1500,2250];
-const FPATH=[[1500,3620],[1500,3260],[600,3260],[600,2640],[2400,2640],[2400,2250],[1500+185+80,2250]];
-const FOUT={liq:[[1500-185-70,2250],[750,2250],[750,2035]],lock:[[1500,2150],[1500,2100],[2250,2100],[2250,2035]]};
+// a straight track from the income box to the scale; from the scale one track goes into the hall, and there it splits: through the door of the liquid room, and through the door of the locked room
+const FPATH=[[1500,3620],[1500,2340]];
+const HSPLIT=[1500,1500],FOUT={liq:[[1500,2160],HSPLIT,[880,1500]],lock:[[1500,2160],HSPLIT,[1500,1200],[2120,1200]]};
 const FPLEN=()=>{let L=0;for(let i=0;i<FPATH.length-1;i++)L+=Math.abs(FPATH[i+1][0]-FPATH[i][0])+Math.abs(FPATH[i+1][1]-FPATH[i][1]);return L};
 function pathAt(d){for(let i=0;i<FPATH.length-1;i++){const [u0,v0]=FPATH[i],[u1,v1]=FPATH[i+1],l=Math.abs(u1-u0)+Math.abs(v1-v0);if(d<=l||i===FPATH.length-2){const e=Math.min(1,d/l);return [u0+(u1-u0)*e,v0+(v1-v0)*e]}d-=l}return FPATH[FPATH.length-1]}
 function pathNear(u,v){let best=0,bd=1e9,acc=0;for(let i=0;i<FPATH.length-1;i++){const [u0,v0]=FPATH[i],[u1,v1]=FPATH[i+1],l=Math.abs(u1-u0)+Math.abs(v1-v0);
@@ -855,9 +856,12 @@ function buildFlow3D0(R){
     // the expenses stand on both sides of the track; the coins leave the track to them, and what is left goes on to the box before the house
     const cs=bare&&!hasAmt?[]:V.cats.filter(c=>c.c.wz!=='lock'&&!/להתעלם/.test(c.name)&&(c.t>0||(c.c.man&&c.c.subs.every(x=>!Object.keys(x.m||{}).length)))),cm=Math.max(1,...cs.map(c=>c.t)),N=cs.length,nA=Math.floor(N/2),nB=N-nA,dests=[];
     // two rows: the far one under the path, the near one between the path and the box of what is left (the rug takes its left end)
-    cs.forEach((c,i)=>{const row=i%2,k=Math.floor(i/2),sp=row?1020/Math.max(1,nA):1700/Math.max(1,nB),cu=row?1220+(k+.5)*sp:700+(k+.5)*sp,cv=row?2445:2950,col=COLS[i%COLS.length],[kind,emo]=PREFS.ficon&&PREFS.ficon[key(c.name)]?ficonOf(c.name):c.c.wz==='tax'?['gov','🏛️']:c.c.wz==='ni'?['shield','🛡️']:ficon(c.name);
+    // the expenses stand on both sides of the room: the right side and the left side of the track, in rows from the scale down to the income door
+    const sideAt=(n,k,left)=>{const W=760,H=640,cols=n<=3?1:n<=6?2:3,rows=Math.max(1,Math.ceil(n/cols)),cw=W/cols,rh=H/rows,c=k%cols,r=Math.floor(k/cols);
+      return {sp:Math.min(cw,rh*1.35),u:left?600+(cols-1-c+.5)*cw:1640+(c+.5)*cw,v:2620+(r+.5)*rh}};
+    cs.forEach((c,i)=>{const left=i%2===1,k=Math.floor(i/2),P=sideAt(left?nA:nB,k,left),sp=P.sp,cu=P.u,cv=P.v,col=COLS[i%COLS.length],[kind,emo]=PREFS.ficon&&PREFS.ficon[key(c.name)]?ficonOf(c.name):c.c.wz==='tax'?['gov','🏛️']:c.c.wz==='ni'?['shield','🛡️']:ficon(c.name);
       const s=Math.min(1.05,(Math.min(sp*(N>2?1.3:1),560)-40)/270,.5+.55*Math.sqrt(Math.max(0,c.t)/cm));const id='fc:'+c.ci;
-      let top=0;const [pu,pv]=fplace(R,'fc2:'+key(c.name),cu,cv,id,g=>{cyl(g,0,0,0,125*s,5,col,{cast:false});cyl(g,0,0,0,110*s,8,'#fff8ec',{cast:false});
+      let top=0;const [pu,pv]=fplace(R,'fc3:'+key(c.name),cu,cv,id,g=>{cyl(g,0,0,0,125*s,5,col,{cast:false});cyl(g,0,0,0,110*s,8,'#fff8ec',{cast:false});
       const inner=new THREE.Group();inner.scale.setScalar(s);inner.position.y=8*K;g.add(inner);top=fmodel(inner,kind,col)*s+8});
       dests.push({u:pu,v:pv,top,t:Math.max(0,c.t),at:pathNear(pu,pv)});
       const pct=V.expT?Math.round(c.t/V.expT*100):0;const lk=c.lockT>0;
@@ -868,18 +872,18 @@ function buildFlow3D0(R){
       for(let i=0;i<44;i++){const m=new THREE.Mesh(new THREE.CylinderGeometry(15*K,15*K,5*K,18),mat('#f6d55c',{emissive:'#5a4200'}));m.visible=false;m.castShadow=true;R.add(m);coins.push(m)}
       FANIM=FANIM||{root:R,box:[bu,bv],trees:[],drops:[]};FANIM.flow={coins,dests:dests.map(d=>({...d,p:d.t/tot})),lbox:[lu+SCB*Math.cos(sth),lv],lz:SCH+SCB*Math.sin(sth)-90,len:L}}
     // made by the creation guide: from the box of what is left, coins go on into the house: to the dressers of the funds in the locked room, and to a box in the locked room and a box in the liquid room
-    const gr=[...FOUT.lock.slice(0,-1),[2250,1960]],bl=[...FOUT.liq.slice(0,-1),[750,1960]];
+    const gr=FOUT.lock,bl=FOUT.liq;
     // from the scale the coins go on: to the liquid room what is left, to the locked room the deposits
     if(!bare&&V.incT>0){const rts=[],dep=Math.max(0,V.depT||0),liq=Math.max(0,V.incT-V.expT);
-      if(dep>0)rts.push({pts:gr,to:[2250,1880,20],w:dep});if(liq>0)rts.push({pts:bl,to:[750,1880,20],w:liq});
+      if(dep>0)rts.push({pts:gr,to:[2300,1200,20],w:dep});if(liq>0)rts.push({pts:bl,to:[700,1500,20],w:liq});
       if(rts.length){const coins=[];for(let i=0;i<30;i++){const m=new THREE.Mesh(new THREE.CylinderGeometry(15*K,15*K,5*K,18),mat('#f6d55c',{emissive:'#5a4200'}));m.visible=false;R.add(m);coins.push(m)}
         for(const r of rts){let L=0;for(let i=0;i<r.pts.length-1;i++)L+=Math.hypot(r.pts[i+1][0]-r.pts[i][0],r.pts[i+1][1]-r.pts[i][1]);r.len=L}
         FANIM=FANIM||{root:R,box:[bu,bv],trees:[],drops:[]};FANIM.routes={coins,rts,W:sum(rts.map(r=>r.w))}}}
     if(bare&&V.incT>0){const rts=[];
       for(const c of V.cats)if(c.c.wz==='lock')for(const x of c.subs){if(!(x.v>0))continue;const hk=/השתלמות/.test(x.name)?'השתלמות':'פנסי',o=OBJ.find(o=>o.cat&&!isLiq(o.cat)&&o.cat.cat.includes(hk));if(o)rts.push({pts:gr,to:[o.u+o.wu/2,o.v+o.wv/2,(o.h||120)+10],w:x.v})}
       const sp=WZF.split||{};
-      if(sp.inv>0){const [a,b]=fplace(R,'fx-lockbox',2250,1870,'ff',g=>coinBox(g,130,90,'#5aa86a','#fff6dc',17));label(`<b>📈 להשקעה ארוכת טווח</b><strong>${esc(fmt(sp.inv))}</strong>`,'plate fx',a,b,140,'ff');rts.push({pts:gr,to:[a,b,90],w:sp.inv})}
-      if(sp.liq>0){const [a,b]=fplace(R,'fx-liqbox',850,1870,'ff',g=>coinBox(g,130,90,'#5b93cc','#fff6dc',19));label(`<b>💧 לשימוש מיידי</b><strong>${esc(fmt(sp.liq))}</strong>`,'plate fx',a,b,140,'ff');rts.push({pts:bl,to:[a,b,90],w:sp.liq})}
+      if(sp.inv>0){const [a,b]=fplace(R,'fx-lockbox2',2330,1200,'ff',g=>coinBox(g,130,90,'#5aa86a','#fff6dc',17));label(`<b>📈 להשקעה ארוכת טווח</b><strong>${esc(fmt(sp.inv))}</strong>`,'plate fx',a,b,140,'ff');rts.push({pts:gr,to:[a,b,90],w:sp.inv})}
+      if(sp.liq>0){const [a,b]=fplace(R,'fx-liqbox2',700,1500,'ff',g=>coinBox(g,130,90,'#5b93cc','#fff6dc',19));label(`<b>💧 לשימוש מיידי</b><strong>${esc(fmt(sp.liq))}</strong>`,'plate fx',a,b,140,'ff');rts.push({pts:bl,to:[a,b,90],w:sp.liq})}
       if(rts.length){const coins=[];for(let i=0;i<30;i++){const m=new THREE.Mesh(new THREE.CylinderGeometry(15*K,15*K,5*K,18),mat('#f6d55c',{emissive:'#5a4200'}));m.visible=false;R.add(m);coins.push(m)}
         for(const r of rts){let L=0;for(let i=0;i<r.pts.length-1;i++)L+=Math.hypot(r.pts[i+1][0]-r.pts[i][0],r.pts[i+1][1]-r.pts[i][1]);r.len=L}
         FANIM.routes={coins,rts,W:sum(rts.map(r=>r.w))}}}}
@@ -893,9 +897,9 @@ function buildFlow3D0(R){
       label(`⚖️ המאזן החודשי<small>${SL>=0?'אחרי כל ההוצאות נשאר כסף נזיל':'ההוצאות גדולות מההכנסות'}</small>`,'sign flw left',su,sv+200,30);
       label(`🧾 כל ההוצאות<strong>${esc(fmt(V.expT))}</strong>${V.depT?`<i>כולל ${esc(fmt(V.depT))} חיסכון ופנסיה</i>`:''}`,'plate fx scl ex',su-SCB*Math.cos(th),sv,SCH-SCB*Math.sin(th)-20,'ff');
       label(`💧 נשאר נזיל<strong>${esc(sgn(SL))}</strong>`,'plate fx scl '+(SL>=0?'ok':'bad'),su+SCB*Math.cos(th),sv,SCH+SCB*Math.sin(th)-20,'ff')}
-    if(!bare||lockIn)label(`🔒 לחדר הנעול${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.lock))}</span></small>`:V.depT?`<small>הפקדות <span class="n">${esc(fmt(V.depT))}</span></small>`:''}`,'sign flw lock',2420,1870,120);
-    if(!bare||liqIn)label(`💧 לחדר הנזיל${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.liq))}</span></small>`:`<small>צפוי <span class="n">${esc(fmt(V.left-V.depT))}</span></small>`}`,'sign flw liq',650,1870,120);
-    label(fsignHTML(V),'sign fsign',950,2420,260,'ff')}
+    if(!bare||lockIn)label(`🔒 לחדר הנעול${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.lock))}</span></small>`:V.depT?`<small>הפקדות <span class="n">${esc(fmt(V.depT))}</span></small>`:''}`,'sign flw lock',2200,1330,120);
+    if(!bare||liqIn)label(`💧 לחדר הנזיל${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.liq))}</span></small>`:`<small>צפוי <span class="n">${esc(fmt(V.left-V.depT))}</span></small>`}`,'sign flw liq',800,1640,120);
+    label(fsignHTML(V),'sign fsign',2100,2330,260,'ff')}
 }
 function fsignHTML(V){const a=V.act,gap=a?V.left-(a.liq+a.lock):null;
   return `<span class="fm"><button type="button" data-fm="old" aria-label="חודש קודם">›</button><em>${esc(V.label)}</em><button type="button" data-fm="new" aria-label="חודש הבא">‹</button></span>
