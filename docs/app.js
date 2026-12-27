@@ -926,7 +926,7 @@ function flowPanel(o){const V=FV;
   const a=V.act,gap=a?V.left-(a.liq+a.lock):null;
   return `<div class="box">${mlab}</div><div class="calc"><div class="row"><span>💰 נכנס (כל מקורות ההכנסה)</span><span class="n up">${esc(fmt(V.incT))}</span></div><div class="row"><span>🧾 יוצא לתשלומים</span><span class="n down">${esc(sgn(-V.spent))}</span></div>${V.depT?`<div class="row"><span>🔒 הפקדות לחיסכון (נשאר שלנו)</span><span class="n">${esc(fmt(V.depT))}</span></div>`:''}<div class="row tot"><span>נשאר לנו ועובר לבית</span><span class="n">${esc(fmt(V.left))}</span></div></div>
   ${a?`<div class="calc"><div class="row"><span><b>מה קרה בפועל בבית ב${esc(a.month)}</b></span><span></span></div><div class="row"><span>💧 החדר הנזיל</span><span class="n">${esc(sgn(a.liq))}</span></div><div class="row"><span>🔒 החדר הנעול</span><span class="n">${esc(sgn(a.lock))}</span></div><div class="row tot"><span>סה״כ השינוי בבית</span><span class="n">${esc(sgn(a.liq+a.lock))}</span></div><div class="row"><span>פער בין החישוב למה שקרה בפועל</span><span class="n">${esc(sgn(-gap))}</span></div></div><div class="box">${Math.abs(gap)<1?'החישוב תואם בדיוק את השינוי בבית ✓':'הפער נוצר בדרך כלל מ: עליות וירידות בקופות ובהשקעות, הוצאות שלא נרשמו, הכנסות נוספות (למשל מענק או החזר), או הפקדות של המעסיק לפנסיה ולהשתלמות שלא עוברות דרך המשכורת.'}</div>`:`<div class="box">כדי לראות כמה באמת עבר לכל חדר, צריך בבית את החודש הזה ואת החודש שלפניו.</div>`}
-  <div class="split2"><div class="comp green"><h4>הכנסות</h4>${V.inc.map(x=>`<div><span>${esc(x.name)}</span><span>${esc(fmt(x.v))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.incT))}</span></div></div><div class="comp red"><h4>הוצאות</h4>${V.cats.map(c=>`<div><span>${esc(c.name)}${c.lockT?' 🔒':''}</span><span>${esc(fmt(c.t))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.expT))}</span></div></div></div>${canEdit()?misCard(V):''}${canEdit()?'<div class="fxb main"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button><button type="button" data-spush="1">📤 עדכון הגיליון המקורי ("פירוט הוצאות")</button><button type="button" data-cmpopen="1">🔍 השוואה לקובץ המקור</button></div>':''}`}
+  <div class="split2"><div class="comp green"><h4>הכנסות</h4>${V.inc.map(x=>`<div><span>${esc(x.name)}</span><span>${esc(fmt(x.v))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.incT))}</span></div></div><div class="comp red"><h4>הוצאות</h4>${V.cats.map(c=>`<div><span>${esc(c.name)}${c.lockT?' 🔒':''}</span><span>${esc(fmt(c.t))}</span></div>`).join('')}<div><span>סה״כ</span><span>${esc(fmt(V.expT))}</span></div></div></div>${canEdit()?misCard(V):''}`}
 // export: the "פירוט הוצאות" tab, in the same columns as the sheet, with what was uploaded here
 async function exportExp(btn){const F=flowData();if(!F||!F.cats.length){toast('אין עדיין הוצאות לייצוא',3000);return}
   if(btn){btn.disabled=true}try{const X=await loadXLSX();normFlow(F);
@@ -1046,7 +1046,8 @@ async function cmpLoad(){if(!CMP)return;CMP.st='load';cmpRender();const id=sheet
     CMP.spl=keep(CMP.spl,o=>'s|'+enc(o.c.name,o.s.name)+'|'+o.q+'|'+o.cell+'|'+o.ch.map(x=>x.a).join(','));
     CMP.only=keep(CMP.only,o=>'o|'+enc(o.c.name,o.s.name)+'|'+o.ms.map(q=>q+':'+o.s.m[q]).join(','));
     CMP.diffs=keep(CMP.diffs,d=>'d|'+enc(d.c.name,d.s.name)+'|'+d.q+'|'+d.av+'|'+d.cell);
-    CMP.st='list';cmpRender()}
+    CMP.st='list';cmpRender();
+    if(CMP.auto){CMP.auto=false;try{applyFlowRows(CMP.rows,[],Date.now());rebuildAll();cmpClose();toast('✓ האפליקציה עודכנה מהגיליון',3500)}catch(_){toast('העדכון נכשל',3000)}}}
   catch(e){if(!CMP)return;CMP.err=spAuthErr(e);CMP.st='err';cmpRender()}}
 function cmpRowOpts(o){const L=CMP.mp.L;let h='',cat=null;
   L.forEach((x,i)=>{if(x.cat!==cat){if(cat!=null)h+='</optgroup>';cat=x.cat;h+=`<optgroup label="${esc(cat)}">`}h+=`<option value="mv:${i}"${o.act==='mv:'+i?' selected':''}>➡️ להעביר אל: ${esc(x.sub)}</option>`});
@@ -1191,6 +1192,11 @@ function cmpClick(e){if(!CMP)return;if(e.target.id==='cmpDlg'){cmpClose();return
   if(a==='x')cmpClose();else if(a==='url'){CMP.st='url';cmpRender()}else if(a==='retry')cmpLoad();else if(a==='next')cmpPlan();else if(a==='pull'){try{applyFlowRows(CMP.rows,[],Date.now());rebuildAll();toast('✓ האפליקציה עודכנה מהגיליון',3500)}catch(_){toast('העדכון נכשל',3000)}cmpLoad()}else if(a==='back'){CMP.st='list';cmpRender()}else if(a==='apply')cmpApply();
   else if(a==='go'){const u=($('cmpUrl')||{}).value||'';if(!sheetIdOf(u)){toast('צריך להדביק את הקישור המלא לגיליון',3000);return}CMP.url=u.trim();cmpLoad()}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cmpopen]');if(b)openCompare()});
+document.addEventListener('click',e=>{if(!e.target.closest('[data-mpull]'))return;openCompare();if(CMP){CMP.auto=true;if(CMP.st==='list'&&CMP.rows){CMP.auto=false;try{applyFlowRows(CMP.rows,[],Date.now());rebuildAll();cmpClose();toast('✓ האפליקציה עודכנה מהגיליון',3500)}catch(_){toast('העדכון נכשל',3000)}}}});
+// "more actions" in the top bar
+function renderMore(){const b=$('moreBtn');if(b)b.hidden=!canEdit()}
+$('moreBtn').addEventListener('click',()=>{const m=$('moreMenu'),b=$('moreBtn');if(!canEdit()){m.hidden=true;return}m.hidden=!m.hidden;b.setAttribute('aria-expanded',!m.hidden);if(!m.hidden)m.style.top=(document.querySelector('.hud').offsetHeight+8)+'px'});
+document.addEventListener('click',e=>{const m=$('moreMenu');if(!m||m.hidden)return;if(e.target.closest('#moreBtn'))return;if(e.target.closest('#moreMenu button')||!e.target.closest('#moreMenu')){m.hidden=true;$('moreBtn').setAttribute('aria-expanded','false')}},true);
 
 // "what is missing this month": rows to check, bills that usually come and did not, bills with no charge
 function misRows(F,t){const L=[];if(t==null)return L;const ok=new Set(F.mok||[]);
@@ -1236,7 +1242,7 @@ function flowImportForm(){return FB&&MODE==='live'?`<div class="opt"><h3>מהג�
 function flowSec(){const F=flowData(),V=FV;
   if(!F)return `<p class="muted">כאן מזינים את ההכנסות וההוצאות החודשיות, והן מופיעות במתחם שמתחת למרכז הבית.</p>${canEdit()?'<div class="fxb main"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button></div>':''}<button class="sbtn" type="button" data-act="flowstart">להתחיל עם קטגוריות בסיסיות</button>`+flowImportForm();
   const mode=V?V.mode:'avg',ms=V?V.ms:[],avg=mode==='avg';
-  let h=`${canEdit()?'<div class="fxb main" style="margin-bottom:8px"><button type="button" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button><button type="button" data-spush="1">📤 עדכון הגיליון המקורי ("פירוט הוצאות")</button><button type="button" data-cmpopen="1">🔍 השוואה לקובץ המקור</button></div>':''}<p class="muted">${F.sheetAt?'הנתונים מגיעים מהגיליון (עדכון אחרון: '+esc(new Date(F.sheetAt).toLocaleString('he-IL'))+'). סכום שמשנים כאן יוחלף בסנכרון הבא. סימוני 🔒 ושורות שנוספו כאן נשמרים.':'הנתונים נשמרים כאן באפליקציה.'}</p>
+  let h=`<p class="muted">${F.sheetAt?'הנתונים מגיעים מהגיליון (עדכון אחרון: '+esc(new Date(F.sheetAt).toLocaleString('he-IL'))+'). סכום שמשנים כאן יוחלף בסנכרון הבא. סימוני 🔒 ושורות שנוספו כאן נשמרים.':'הנתונים נשמרים כאן באפליקציה.'}</p>
   <label class="f">הסכומים שמוצגים ונערכים<select id="fmode">${['avg',...ms.slice().reverse()].map(s=>`<option value="${s}"${s===mode?' selected':''}>${s==='avg'?'ממוצע חודשי (12 החודשים האחרונים)':esc(labelOf(s))}</option>`).join('')}</select></label>
   ${avg?'<p class="muted">בממוצע: שדה ריק = חישוב אוטומטי מהחודשים (המספר האפור). מספר שרושמים קובע את הממוצע ידנית.</p>':''}<b>💰 מקורות הכנסה</b>`;
   h+=F.income.map((x,i)=>`<div class="erow">${inp(`F:income.${i}.name`,x.name,{ph:'שם',al:'מקור הכנסה'})}${inp(avg?`F:income.${i}.exp`:`F:income.${i}.m.${mode}`,avg?x.exp:x.m[mode],{t:'n',cls:'amt',ph:avg?'סכום':String(x.exp||0),al:avg?'צפי חודשי':'בפועל'})}${delB(`F:income.${i}`,'מחיקת '+x.name)}</div>`).join('')+addB('F:income',{name:'',exp:0,m:{},man:true},'מקור הכנסה');
@@ -2346,7 +2352,7 @@ function openEditor(s){if(!B())return;{const t=navTop();if(!(t&&t.t==='editor'))
   if(s){const d=$('eb').querySelector(`[data-sec="${s}"]`);if(d)setTimeout(()=>d.scrollIntoView({block:'start',behavior:'smooth'}),60)}setTimeout(()=>$('closeE').focus({preventScroll:true}),300)}
 function closeEditorUI(){if(edOpen&&edSnap){try{recordDiff(JSON.parse(edSnap).months.map(normBlock),STATE.months)}catch(_){}}edOpen=false;$('editor').classList.remove('on');$('editor').setAttribute('aria-hidden','true');flush()}
 let rbT=null;function scheduleRebuild(now){clearTimeout(rbT);rbT=setTimeout(rebuildAll,now?0:350)}
-function rebuildAll(){if(typeof wzDrawers==='function')wzDrawers();derive();buildObjects();build3D();renderDock();if(panelObj){const o=objById(panelObj.id);if(o)openPanel(o,false);else closePanel()}}
+function rebuildAll(){if(typeof renderMore==='function')try{renderMore()}catch(_){}if(typeof wzDrawers==='function')wzDrawers();derive();buildObjects();build3D();renderDock();if(panelObj){const o=objById(panelObj.id);if(o)openPanel(o,false);else closePanel()}}
 let armed=null;
 function arm(btn,txt){if(armed===btn){armed=null;return true}armed=btn;const old=btn.textContent;btn.textContent=txt;btn.classList.add('armed');setTimeout(()=>{if(armed===btn){armed=null;btn.textContent=old;btn.classList.remove('armed')}},4000);return false}
 $('eb').addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k)return;let v;
@@ -2892,7 +2898,7 @@ async function signIn(){
     if(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request')return;
     const m=$('authMsg');if(m)m.textContent=c==='auth/unauthorized-domain'?'הכתובת של האתר עדיין לא מאושרת ב-Firebase (Authentication ← Settings ← Authorized domains).':'ההתחברות נכשלה: '+(c||'שגיאה')}
 }
-function renderAcct(){
+function renderAcct(){try{renderMore()}catch(_){}
   const b=$('acctBtn');
   if(MODE==='live'&&user){const n=user.displayName||user.email||'';b.innerHTML=user.photoURL?`<img src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">`:`<span>${esc((n.trim()[0]||'?').toUpperCase())}</span>`;b.setAttribute('aria-label','החשבון של '+n);b.hidden=false}
   else if(FB&&MODE==='demo'&&!user){b.innerHTML='<span class="t2">התחברות</span>';b.setAttribute('aria-label','התחברות');b.hidden=false}
