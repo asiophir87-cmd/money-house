@@ -808,9 +808,10 @@ function flowCoins(F,t){const DT=.28,SP=430,JMP=.65,N=F.coins.length,hs=q=>{cons
   for(const m of F.coins)m.visible=false;const k1=Math.floor(t/DT);
   for(let k=k1;k>k1-N;k--){const m=F.coins[((k%N)+N)%N],age=t-k*DT;if(age<0)continue;
     let r=hs(k),dst=null;for(const d of F.dests){if(r<d.p){dst=d;break}r-=d.p}
-    const stop=dst?dst.at:F.len,tr=stop/SP;if(age>tr+JMP)continue;m.visible=true;
+    const stop=dst?dst.at:F.len,tr=stop/SP,tb=tr+(dst&&dst.br?dst.bl/SP:0);if(age>tb+JMP)continue;m.visible=true;
     if(age<=tr){const [u,v]=pathAt(age*SP);m.position.set(u*K,(14+15)*K,v*K);const [u2,v2]=pathAt(Math.min(F.len,age*SP+5));m.rotation.set(0,Math.atan2(u2-u,v2-v),Math.PI/2)}
-    else{const e=(age-tr)/JMP,[u0,v0]=pathAt(stop),[u1,v1]=dst?[dst.u,dst.v]:F.lbox,z1=dst?dst.top*.8:(F.lz||110),z0=29;
+    else if(age<=tb){const d=(age-tr)*SP,[u,v]=polyAt(dst.br,d),[u2,v2]=polyAt(dst.br,d+5);m.position.set(u*K,(14+15)*K,v*K);m.rotation.set(0,Math.atan2(u2-u,v2-v),Math.PI/2)}
+    else{const e=(age-tb)/JMP,[u0,v0]=dst&&dst.br?dst.br[dst.br.length-1]:pathAt(stop),[u1,v1]=dst?[dst.u,dst.v]:F.lbox,z1=dst?dst.top*.8:(F.lz||110),z0=29;
       m.position.set((u0+(u1-u0)*e)*K,(z0+(z1-z0)*e+220*e*(1-e))*K,(v0+(v1-v0)*e)*K);m.rotation.set(e*8,0,0);if(e>.95)m.visible=false}}}
 // coins on the way from the box of what is left into the house; each way gets coins by its share
 function polyAt(P,d){for(let i=0;i<P.length-1;i++){const [u0,v0]=P[i],[u1,v1]=P[i+1],l=Math.hypot(u1-u0,v1-v0);if(d<=l||i===P.length-2){const e=l?Math.min(1,d/l):1;return [u0+(u1-u0)*e,v0+(v1-v0)*e]}d-=l}return P[P.length-1]}
@@ -831,11 +832,10 @@ function buildFlow3D0(R){
   WCTR=[15,13.75];
   const empty=!V||(!V.inc.length&&!V.cats.length),bare=bareHouse(),hasInc=!!(V&&V.inc.length),hasAmt=!!(V&&V.incT>0),WZF=(V&&V.F.wz)||{};
   rugG(R,'inc',[1150,4380,1850,4650],'#fff6dc','#e0b53a',[[['חדר מקורות ההכנסה',.9],[V?V.label+' · נטו':'נכנס כל חודש · נטו',.6],[V?fmt(V.incT):'—',1.3]],'#6b4426'],[1190,4400,620,230]);
-  rugG(R,'exp2',[680,2290,1160,2560],'#fde8e2','#d9708e',[[['חדר פירוט ההוצאות',.9],[V?V.label:'יוצא כל חודש',.6],[V?fmt(V.expT):'—',1.3]],'#7a2f45'],[710,2310,420,230]);
   decoG(R,'p-f1',1070,4630,g=>plant3(g,1070,4630,.8));decoG(R,'p-f2',2430,3280,g=>plant3(g,2430,3280,.8));
   // arrows: in from outside, on to the payments, and what is left on to the two rooms of the house
   // the money track: from the income box, through the expense room, to the box of what is left
-  const trk=P=>{for(let i=0;i<P.length-1;i++){const [u0,v0]=P[i],[u1,v1]=P[i+1],w=96,lu=Math.min(u0,u1)-w/2,lv=Math.min(v0,v1)-w/2,du=Math.abs(u1-u0)+w,dv=Math.abs(v1-v0)+w;
+  const trk=(P,w=96)=>{for(let i=0;i<P.length-1;i++){const [u0,v0]=P[i],[u1,v1]=P[i+1],lu=Math.min(u0,u1)-w/2,lv=Math.min(v0,v1)-w/2,du=Math.abs(u1-u0)+w,dv=Math.abs(v1-v0)+w;
     bx(R,lu,lv,0,du,dv,6,'#f3e3b8',{cast:false});if(u0===u1){bx(R,lu,lv,0,10,dv,14,'#c99a3a',{cast:false});bx(R,lu+du-10,lv,0,10,dv,14,'#c99a3a',{cast:false})}else{bx(R,lu,lv,0,du,10,14,'#c99a3a',{cast:false});bx(R,lu,lv+dv-10,0,du,10,14,'#c99a3a',{cast:false})}}};
   if(!bare||hasAmt)for(let i=0;i<FPATH.length-1;i++){const [u0,v0]=FPATH[i],[u1,v1]=FPATH[i+1],w=96,lu=Math.min(u0,u1)-w/2,lv=Math.min(v0,v1)-w/2,du=Math.abs(u1-u0)+w,dv=Math.abs(v1-v0)+w;
     bx(R,lu,lv,0,du,dv,6,'#f3e3b8',{cast:false});if(u0===u1){bx(R,lu,lv,0,10,dv,14,'#c99a3a',{cast:false});bx(R,lu+du-10,lv,0,10,dv,14,'#c99a3a',{cast:false})}else{bx(R,lu,lv,0,du,10,14,'#c99a3a',{cast:false});bx(R,lu,lv+dv-10,0,du,10,14,'#c99a3a',{cast:false})}}
@@ -857,13 +857,19 @@ function buildFlow3D0(R){
     const cs=bare&&!hasAmt?[]:V.cats.filter(c=>c.c.wz!=='lock'&&!/להתעלם/.test(c.name)&&(c.t>0||(c.c.man&&c.c.subs.every(x=>!Object.keys(x.m||{}).length)))),cm=Math.max(1,...cs.map(c=>c.t)),N=cs.length,nA=Math.floor(N/2),nB=N-nA,dests=[];
     // two rows: the far one under the path, the near one between the path and the box of what is left (the rug takes its left end)
     // the expenses stand on both sides of the room: the right side and the left side of the track, in rows from the scale down to the income door
-    const sideAt=(n,k,left)=>{const W=760,H=640,cols=n<=3?1:n<=6?2:3,rows=Math.max(1,Math.ceil(n/cols)),cw=W/cols,rh=H/rows,c=k%cols,r=Math.floor(k/cols);
-      return {sp:Math.min(cw,rh*1.35),u:left?600+(cols-1-c+.5)*cw:1640+(c+.5)*cw,v:2620+(r+.5)*rh}};
+    // one row along each wall: the side wall from the scale down, then the wall of the income door, on each side of the door
+    const sideAt=(n,k,left)=>{const w=n<=4?n:Math.ceil(n*.6),b=n-w,sg=left?-1:1;
+      if(k<w){const sp=Math.min(260,(2960-2330)/Math.max(1,w));return {sp,u:1500+sg*800,v:2330+(k+.5)*sp,wall:true}}
+      const sp=Math.min(280,620/Math.max(1,b)),q=k-w;return {sp,u:1500+sg*(870-(q+.5)*sp),v:3190,wall:false}};
     cs.forEach((c,i)=>{const left=i%2===1,k=Math.floor(i/2),P=sideAt(left?nA:nB,k,left),sp=P.sp,cu=P.u,cv=P.v,col=COLS[i%COLS.length],[kind,emo]=PREFS.ficon&&PREFS.ficon[key(c.name)]?ficonOf(c.name):c.c.wz==='tax'?['gov','🏛️']:c.c.wz==='ni'?['shield','🛡️']:ficon(c.name);
       const s=Math.min(1.05,(Math.min(sp*(N>2?1.3:1),560)-40)/270,.5+.55*Math.sqrt(Math.max(0,c.t)/cm));const id='fc:'+c.ci;
-      let top=0;const [pu,pv]=fplace(R,'fc3:'+key(c.name),cu,cv,id,g=>{cyl(g,0,0,0,125*s,5,col,{cast:false});cyl(g,0,0,0,110*s,8,'#fff8ec',{cast:false});
+      let top=0;const [pu,pv]=fplace(R,'fc4:'+key(c.name),cu,cv,id,g=>{cyl(g,0,0,0,125*s,5,col,{cast:false});cyl(g,0,0,0,110*s,8,'#fff8ec',{cast:false});
       const inner=new THREE.Group();inner.scale.setScalar(s);inner.position.y=8*K;g.add(inner);top=fmodel(inner,kind,col)*s+8});
-      dests.push({u:pu,v:pv,top,t:Math.max(0,c.t),at:pathNear(pu,pv)});
+      // a small track from the middle track to this expense
+      const r0=125*s+10,bot=pv>3050&&Math.abs(pu-1500)<900,jv=bot?3040:Math.max(2400,Math.min(3500,pv)),eu=bot?pu:pu+(pu<1500?r0:-r0),ev=bot?pv-r0:pv;
+      const br=[[1500,jv],[eu,jv],[eu,ev]].filter((q,j,a)=>!j||q[0]!==a[j-1][0]||q[1]!==a[j-1][1]);
+      if(!bare||hasAmt)trk(br,52);let bl=0;for(let j=0;j<br.length-1;j++)bl+=Math.abs(br[j+1][0]-br[j][0])+Math.abs(br[j+1][1]-br[j][1]);
+      dests.push({u:pu,v:pv,top,t:Math.max(0,c.t),at:FPATH[0][1]-jv,br,bl});
       const pct=V.expT?Math.round(c.t/V.expT*100):0;const lk=c.lockT>0;
       fobj(id,'fcat',emo+' '+c.name,c.t,col,{ci:c.ci,kind3:kind});label(`<b>${emo} ${esc(c.name)}</b><strong>${esc(fmt(c.t))}</strong><i>${pct}% מההוצאות${lk?' · 🔒 חיסכון':''}</i>`,'plate fx'+(lk?' lockp':''),pu,pv,top+30,id)});
     const SE=V.expT,SL=V.incT-V.expT,sth=scaleTilt(SE,SL);
