@@ -780,7 +780,7 @@ function coinTree(g,s,seed,col){const R=k=>{const x=Math.sin(seed*71.3+k*29.1)*4
 let FANIM=null;const FRM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 function fanimStep(now,camera){const A=FANIM;if(!A||FRM)return false;if(now-(A.last||0)<33)return false;
   const see=(u,v)=>{const c=A.root.localToWorld(new THREE.Vector3(u*K,1,v*K));if(camera.position.distanceTo(c)>160)return false;c.project(camera);return c.z<1&&Math.abs(c.x)<1.6&&Math.abs(c.y)<1.6};
-  if(!see(A.box[0],A.box[1])&&!see(1500,2700)&&!see(1500,3300)&&!(A.routes&&(see(2150,1200)||see(850,1500)||see(1500,1500)||see(1500,2250))))return false;A.last=now;if(A.flow)flowCoins(A.flow,now/1000);if(A.routes)routeCoins(A.routes,now/1000);
+  if(!see(A.box[0],A.box[1])&&!see(1500,2700)&&!see(1500,3300)&&!(A.routes&&(see(2150,1200)||see(850,1500)||see(1500,1850)||see(1500,2250))))return false;A.last=now;if(A.flow)flowCoins(A.flow,now/1000);if(A.routes)routeCoins(A.routes,now/1000);
   const t=now/1000;for(const T of A.trees){T.f.rotation.z=.04*Math.sin(t*1.6+T.ph);T.f.rotation.x=.03*Math.sin(t*1.15+T.ph*1.7)}
   const P=2.4,[bu,bv]=A.box,BH=120;
   for(const d of A.drops){const tt=t+d.ph,cy=Math.floor(tt/P),k=tt-cy*P,rn=q=>{const x=Math.sin(cy*12.9+d.ph*78.2+q*4.1)*43758.5;return x-Math.floor(x)};
@@ -796,7 +796,8 @@ function fanimStep(now,camera){const A=FANIM;if(!A||FRM)return false;if(now-(A.l
 const SCC=[1500,2250];
 // a straight track from the income box to the scale; from the scale one track goes into the hall, and there it splits: through the door of the liquid room, and through the door of the locked room
 const FPATH=[[1500,3620],[1500,2340]];
-const HSPLIT=[1500,1500],FOUT={liq:[[1500,2160],HSPLIT,[880,1500]],lock:[[1500,2160],HSPLIT,[1500,1200],[2120,1200]]};
+// the split is right inside the hall door; both tracks go round the rug in the middle (1250-1750)
+const HSPLIT=[1500,1850],FOUT={liq:[[1500,2160],HSPLIT,[1180,1850],[1180,1500],[880,1500]],lock:[[1500,2160],HSPLIT,[1820,1850],[1820,1200],[2120,1200]]};
 const FPLEN=()=>{let L=0;for(let i=0;i<FPATH.length-1;i++)L+=Math.abs(FPATH[i+1][0]-FPATH[i][0])+Math.abs(FPATH[i+1][1]-FPATH[i][1]);return L};
 function pathAt(d){for(let i=0;i<FPATH.length-1;i++){const [u0,v0]=FPATH[i],[u1,v1]=FPATH[i+1],l=Math.abs(u1-u0)+Math.abs(v1-v0);if(d<=l||i===FPATH.length-2){const e=Math.min(1,d/l);return [u0+(u1-u0)*e,v0+(v1-v0)*e]}d-=l}return FPATH[FPATH.length-1]}
 function pathNear(u,v){let best=0,bd=1e9,acc=0;for(let i=0;i<FPATH.length-1;i++){const [u0,v0]=FPATH[i],[u1,v1]=FPATH[i+1],l=Math.abs(u1-u0)+Math.abs(v1-v0);
@@ -823,7 +824,6 @@ function buildFlow3D(R){MVOFF=true;try{buildFlow3D0(R)}finally{MVOFF=false}}
 function buildFlow3D0(R){
   FOBJ=[];const V=FV=computeFlow();
   floor3(R,FX.inc,'#e8c592');floor3(R,FX.exp,'#dfc6a2');
-  bx(R,200,3615,-47,800,170,47,'#d7cfc2',{cast:false});
   WCTR=[15,26.75];wall3(R,'v',500,2000,3350,EXT,[],'#f1f6ea');wall3(R,'v',2500,2000,3350,EXT,[],'#f1f6ea',20);wall3(R,'u',3350,500,1000,EXT,[],'#f1f6ea',20);wall3(R,'u',3350,2000,2500,EXT,[],'#f1f6ea',20);
   WCTR=[15,40.25];wall3(R,'v',1000,3350,4700,EXT,[[3580,3820]],'#f1f6ea');wall3(R,'v',2000,3350,4700,EXT,[],'#f1f6ea',20);wall3(R,'u',4700,1000,2000,EXT,[],'#f1f6ea',20);
   wall3(R,'u',3350,1000,2000,INT,[[1380,1620]],'#efe5d6',20,false);
@@ -833,7 +833,6 @@ function buildFlow3D0(R){
   rugG(R,'exp2',[680,2290,1160,2560],'#fde8e2','#d9708e',[[['חדר פירוט ההוצאות',.9],[V?V.label:'יוצא כל חודש',.6],[V?fmt(V.expT):'—',1.3]],'#7a2f45'],[710,2310,420,230]);
   decoG(R,'p-f1',1070,4630,g=>plant3(g,1070,4630,.8));decoG(R,'p-f2',2430,3280,g=>plant3(g,2430,3280,.8));
   // arrows: in from outside, on to the payments, and what is left on to the two rooms of the house
-  if(!bare||hasAmt)farrow(R,[[250,3700],[1340,3700]],'#e0b53a');
   // the money track: from the income box, through the expense room, to the box of what is left
   const trk=P=>{for(let i=0;i<P.length-1;i++){const [u0,v0]=P[i],[u1,v1]=P[i+1],w=96,lu=Math.min(u0,u1)-w/2,lv=Math.min(v0,v1)-w/2,du=Math.abs(u1-u0)+w,dv=Math.abs(v1-v0)+w;
     bx(R,lu,lv,0,du,dv,6,'#f3e3b8',{cast:false});if(u0===u1){bx(R,lu,lv,0,10,dv,14,'#c99a3a',{cast:false});bx(R,lu+du-10,lv,0,10,dv,14,'#c99a3a',{cast:false})}else{bx(R,lu,lv,0,du,10,14,'#c99a3a',{cast:false});bx(R,lu,lv+dv-10,0,du,10,14,'#c99a3a',{cast:false})}}};
@@ -892,7 +891,6 @@ function buildFlow3D0(R){
   if(bare&&!hasAmt){}
   else if(empty)label(SHEETAT?'💸 צריך לעדכן את קוד הסנכרון<small>לחיצה כאן להסבר</small>':'💸 עוד אין כאן הכנסות והוצאות<small>לחיצה כאן להסבר ולהוספה</small>','sign fsign',1500,2750,330,'ff');
   else{const a=V.act;
-    label(`💰 נכנס ${esc(fmt(V.incT))}`,'sign flw in',420,3700,140);
     {const SL=V.incT-V.expT,th=scaleTilt(V.expT,SL),[su,sv]=SCPOS;
       
       label(`🧾 כל ההוצאות<strong>${esc(fmt(V.expT))}</strong>${V.depT?`<i>כולל ${esc(fmt(V.depT))} חיסכון ופנסיה</i>`:''}`,'plate fx scl ex',su-SCB*Math.cos(th),sv,SCH-SCB*Math.sin(th)-20,'ff');
