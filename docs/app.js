@@ -2019,9 +2019,11 @@ function loop(now){
   // labels
   const W=renderer.domElement.clientWidth,H=renderer.domElement.clientHeight;const far=camera.position.distanceTo(controls.target);const v=new THREE.Vector3();
   for(const L of LABELS){v.copy(L.p);const dist=camera.position.distanceTo(L.p);v.project(camera);
-    const show=v.z<1&&v.x>-1.2&&v.x<1.2&&v.y>-1.3&&v.y<1.3&&(!L.plate||dist<(L.wide?(R3.camera.aspect<.8?150:90):R3.camera.aspect<.8?46:34)||far<30)&&!(CARD&&L.obj===CARD.id);
+    // a balloon shrinks with the house as the camera goes away, and from a certain distance it is not shown at all
+    const s=L.wide?Math.min(.95,24/dist):Math.min(L.plate?.95:.9,(L.plate?15:26)/dist);
+    const show=v.z<1&&v.x>-1.2&&v.x<1.2&&v.y>-1.3&&v.y<1.3&&(!L.plate||dist<(L.wide?(R3.camera.aspect<.8?150:90):R3.camera.aspect<.8?46:34)||far<30)&&s>=(L.plate||L.wide?.42:.5)&&!(CARD&&L.obj===CARD.id);
     if(show!==L.on){L.on=show;L.el.style.display=show?'':'none'}
-    if(!show)continue;const s=L.wide?Math.max(.6,Math.min(.95,24/dist)):Math.max(L.plate?.45:.6,Math.min(L.plate?.95:.9,(L.plate?15:26)/dist));
+    if(!show)continue;
     L.el.style.transform=`translate(${((v.x+1)/2*W).toFixed(1)}px,${((1-v.y)/2*H).toFixed(1)}px) translate(-50%,-100%) scale(${s.toFixed(3)})`;L.el.style.zIndex=String(Math.round(10000-dist*50))}
   if(CARD){v.copy(CARD.p);v.project(camera);const on=v.z<1;CARD.el.style.display=on?'':'none';if(on)CARD.el.style.transform=`translate(${((v.x+1)/2*W).toFixed(1)}px,${((1-v.y)/2*H).toFixed(1)}px) translate(-50%,-100%)`}
   const t=controls.target;const ar=far>allDist()*.7?'all':areaOf(t.x/K,t.z/K);
