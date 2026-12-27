@@ -894,12 +894,12 @@ function buildFlow3D0(R){
   else{const a=V.act;
     label(`💰 נכנס ${esc(fmt(V.incT))}`,'sign flw in',420,3700,140);
     {const SL=V.incT-V.expT,th=scaleTilt(V.expT,SL),[su,sv]=SCPOS;
-      label(`⚖️ המאזן החודשי<small>${SL>=0?'אחרי כל ההוצאות נשאר כסף נזיל':'ההוצאות גדולות מההכנסות'}</small>`,'sign flw left',su,sv+200,30);
+      
       label(`🧾 כל ההוצאות<strong>${esc(fmt(V.expT))}</strong>${V.depT?`<i>כולל ${esc(fmt(V.depT))} חיסכון ופנסיה</i>`:''}`,'plate fx scl ex',su-SCB*Math.cos(th),sv,SCH-SCB*Math.sin(th)-20,'ff');
       label(`💧 נשאר נזיל<strong>${esc(sgn(SL))}</strong>`,'plate fx scl '+(SL>=0?'ok':'bad'),su+SCB*Math.cos(th),sv,SCH+SCB*Math.sin(th)-20,'ff')}
     if(!bare||lockIn)label(`🔒 לחדר הנעול${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.lock))}</span></small>`:V.depT?`<small>הפקדות <span class="n">${esc(fmt(V.depT))}</span></small>`:''}`,'sign flw lock',2200,1330,120);
     if(!bare||liqIn)label(`💧 לחדר הנזיל${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.liq))}</span></small>`:`<small>צפוי <span class="n">${esc(fmt(V.left-V.depT))}</span></small>`}`,'sign flw liq',800,1640,120);
-    label(fsignHTML(V),'sign fsign',2100,2330,260,'ff')}
+    label(fsignHTML(V),'sign fsign fsm',SCPOS[0],SCPOS[1]+60,10,'ff')}
 }
 function fsignHTML(V){const a=V.act,gap=a?V.left-(a.liq+a.lock):null;
   return `<span class="fm"><button type="button" data-fm="old" aria-label="חודש קודם">›</button><em>${esc(V.label)}</em><button type="button" data-fm="new" aria-label="חודש הבא">‹</button></span>
@@ -2019,7 +2019,7 @@ function loop(now){
   // labels
   const W=renderer.domElement.clientWidth,H=renderer.domElement.clientHeight;const far=camera.position.distanceTo(controls.target);const v=new THREE.Vector3();
   for(const L of LABELS){v.copy(L.p);const dist=camera.position.distanceTo(L.p);v.project(camera);
-    const show=v.z<1&&v.x>-1.2&&v.x<1.2&&v.y>-1.3&&v.y<1.3&&(!L.plate||dist<(L.wide?(R3.camera.aspect<.8?150:90):R3.camera.aspect<.8?46:34)||far<30)&&!(CARD&&L.obj===CARD.id)&&!(L.fs&&far<45);
+    const show=v.z<1&&v.x>-1.2&&v.x<1.2&&v.y>-1.3&&v.y<1.3&&(!L.plate||dist<(L.wide?(R3.camera.aspect<.8?150:90):R3.camera.aspect<.8?46:34)||far<30)&&!(CARD&&L.obj===CARD.id);
     if(show!==L.on){L.on=show;L.el.style.display=show?'':'none'}
     if(!show)continue;const s=L.wide?Math.max(.6,Math.min(.95,24/dist)):Math.max(L.plate?.45:.6,Math.min(L.plate?.95:.9,(L.plate?15:26)/dist));
     L.el.style.transform=`translate(${((v.x+1)/2*W).toFixed(1)}px,${((1-v.y)/2*H).toFixed(1)}px) translate(-50%,-100%) scale(${s.toFixed(3)})`;L.el.style.zIndex=String(Math.round(10000-dist*50))}

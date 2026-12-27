@@ -6,7 +6,7 @@
 /* עדכון אוטומטי: האתר בודק כל דקה (וגם בכל חזרה אליו) אם עלתה גרסה חדשה.
    אם כן, הוא שומר קודם את כל מה שבאמצע (window.__beforeUpdate באפליקציה) ואז נטען מחדש בגרסה החדשה,
    גם אם הוא פתוח באמצע עבודה. בכל עדכון קוד מעלים את המספר כאן ואת docs/version.txt לאותו מספר. */
-(function(){var V='134';window.APP_V=V;var busy=false,going=false;
+(function(){var V='135';window.APP_V=V;var busy=false,going=false;
 function go(t){if(going)return;going=true;
   var d=document.createElement('div');d.textContent='מתעדכן לגרסה חדשה…';d.style.cssText='position:fixed;z-index:99;left:50%;top:14px;transform:translateX(-50%);background:#3a2a1c;color:#fff8ec;padding:8px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)';
   (document.body||document.documentElement).appendChild(d);
@@ -348,6 +348,8 @@ body:has(#editor.on) #wzBtn,body:has(#addDlg) #wzBtn,body.guiding #wzBtn{display
 .sign.fsign .fm button{pointer-events:auto;border:0;border-radius:99px;background:#c49a24;color:#fff;width:30px;height:30px;font-size:18px;font-weight:800;cursor:pointer;line-height:1}
 .sign.fsign .fr{display:flex;justify-content:space-between;gap:14px}.sign.fsign .fr.tot{border-top:1.5px solid #c9a27a;margin-top:2px;padding-top:2px;font-weight:800;font-size:13.5px}
 .sign.fsign .fa{margin-top:4px;font-size:10.5px;opacity:.85}
+/* the small sign at the foot of the scale */
+.fsign.fsm{font-size:9px;min-width:120px;padding:2px 7px 4px;border-width:2px;opacity:.94}.fsign.fsm .fm em{font-size:10.5px}.fsign.fsm .fm button{width:22px;height:22px;font-size:14px}.fsign.fsm .fr{gap:8px}.fsign.fsm .fr.tot{font-size:10.5px}.fsign.fsm .fa{font-size:8.5px;margin-top:2px}
 .plate.fx{border-color:#c49a24}.plate.fx.lockp{border-color:#4f9a5f;background:#eef8ec}
 .fbars{display:flex;align-items:flex-end;gap:3px;direction:ltr;margin-top:6px}.fbars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0}
 .fbars i{width:100%;background:var(--c,#c49a24);border-radius:3px 3px 0 0;min-height:1px}.fbars span,.fbars small{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;line-height:1}.fbars span{font-size:10px;opacity:.75;margin-top:3px;height:38px;text-align:end}.fbars small{font-size:9.5px;opacity:.85;margin-bottom:2px}
@@ -392,6 +394,6 @@ body.editmode .plate.fin strong{border-bottom:2px dashed #8a5a32;cursor:text}bod
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=134"></script>
+<script src="app.js?v=135"></script>
 </body>
 </html>
