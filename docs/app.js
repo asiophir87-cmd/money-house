@@ -1211,7 +1211,7 @@ function cmpClick(e){if(!CMP)return;if(e.target.id==='cmpDlg'){cmpClose();return
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cmpopen]');if(b)openCompare()});
 document.addEventListener('click',e=>{if(!e.target.closest('[data-mpull]'))return;openCompare();if(CMP){CMP.auto=true;if(CMP.st==='list'&&CMP.rows){CMP.auto=false;try{applyFlowRows(CMP.rows,[],Date.now());rebuildAll();cmpClose();toast('✓ האפליקציה עודכנה מהגיליון',3500)}catch(_){toast('העדכון נכשל',3000)}}}});
 // "more actions" in the top bar
-function renderMore(){const b=$('moreBtn');if(b)b.hidden=!canEdit()}
+function renderMore(){const b=$('moreBtn');if(b)b.hidden=!canEdit();const a=$('aiBtn');if(a)a.hidden=!(MODE==='live'&&user&&isAdminDev(user.uid))}
 $('moreBtn').addEventListener('click',()=>{const m=$('moreMenu'),b=$('moreBtn');if(!canEdit()){m.hidden=true;return}m.hidden=!m.hidden;b.setAttribute('aria-expanded',!m.hidden);if(!m.hidden)m.style.top=(document.querySelector('.hud').offsetHeight+8)+'px'});
 document.addEventListener('click',e=>{const m=$('moreMenu');if(!m||m.hidden)return;if(e.target.closest('#moreBtn'))return;if(e.target.closest('#moreMenu button')||!e.target.closest('#moreMenu')){m.hidden=true;$('moreBtn').setAttribute('aria-expanded','false')}},true);
 
@@ -3024,7 +3024,7 @@ async function openRegistry(){
 $('acctBtn').addEventListener('click',()=>{
   if(FB&&!user){showWelcome('signin');return}
   const m=$('acctMenu');if(!m.hidden){m.hidden=true;return}
-  m.innerHTML=MODE==='live'?`<b>${esc(user.displayName||'')}</b><span>${esc(user.email||'')}</span><p class="muted">הנתונים שלך פרטיים: רק את/ה יכול/ה לקרוא ולכתוב אותם. השם והמייל שלך נשמרים ברשימת הנרשמים, שרק מנהל האפליקציה רואה.</p>${isAdminDev(user.uid)?'<button class="sbtn" type="button" id="regBtn">🛡️ מאגר הנרשמים'+(ADM_UNREAD?' · ✉️ '+ADM_UNREAD:'')+'</button><button class="sbtn" type="button" id="aiBtn">🤖 בינה מלאכותית לקריאת קבצים</button>':''}<button class="sbtn" type="button" id="signOut">התנתקות</button>`
+  m.innerHTML=MODE==='live'?`<b>${esc(user.displayName||'')}</b><span>${esc(user.email||'')}</span><p class="muted">הנתונים שלך פרטיים: רק את/ה יכול/ה לקרוא ולכתוב אותם. השם והמייל שלך נשמרים ברשימת הנרשמים, שרק מנהל האפליקציה רואה.</p>${isAdminDev(user.uid)?'<button class="sbtn" type="button" id="regBtn">🛡️ מאגר הנרשמים'+(ADM_UNREAD?' · ✉️ '+ADM_UNREAD:'')+'</button>':''}<button class="sbtn" type="button" id="signOut">התנתקות</button>`
     :`<b>מצב מקומי</b><p class="muted">הנתונים נשמרים רק בדפדפן הזה. כדי להתחבר עם Google ולסנכרן בין מכשירים צריך להגדיר את Firebase (ראו את קובץ ההוראות).</p>`;
   m.insertAdjacentHTML('beforeend',`<p class="muted" style="font-size:12px;opacity:.6;margin-top:8px">גרסה ${esc(String(window.APP_V||''))}</p>`);
   m.hidden=false;

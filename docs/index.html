@@ -6,7 +6,7 @@
 /* עדכון אוטומטי: האתר בודק כל דקה (וגם בכל חזרה אליו) אם עלתה גרסה חדשה.
    אם כן, הוא שומר קודם את כל מה שבאמצע (window.__beforeUpdate באפליקציה) ואז נטען מחדש בגרסה החדשה,
    גם אם הוא פתוח באמצע עבודה. בכל עדכון קוד מעלים את המספר כאן ואת docs/version.txt לאותו מספר. */
-(function(){var V='140';window.APP_V=V;var busy=false,going=false;
+(function(){var V='141';window.APP_V=V;var busy=false,going=false;
 function go(t){if(going)return;going=true;
   var d=document.createElement('div');d.textContent='מתעדכן לגרסה חדשה…';d.style.cssText='position:fixed;z-index:99;left:50%;top:14px;transform:translateX(-50%);background:#3a2a1c;color:#fff8ec;padding:8px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)';
   (document.body||document.documentElement).appendChild(d);
@@ -366,7 +366,7 @@ body.editmode .plate.fin strong{border-bottom:2px dashed #8a5a32;cursor:text}bod
   <button class="tbtn" id="moreBtn" type="button" hidden aria-haspopup="menu" aria-expanded="false"><span aria-hidden="true" style="font-size:20px;line-height:1">⋯</span><span class="t">עוד פעולות</span></button>
   <button class="tbtn main" id="editBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></svg><span class="t">עריכת נתונים</span></button>
 </header>
-<div class="acctMenu" id="acctMenu" hidden></div><div class="acctMenu moreMenu" id="moreMenu" hidden role="menu"><b>עוד פעולות</b><button type="button" role="menuitem" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button><button type="button" role="menuitem" data-spush="1">📤 עדכון הגיליון המקורי ("פירוט הוצאות")</button><button type="button" role="menuitem" data-mpull="1">🔄 עדכון האפליקציה מהגיליון המקורי</button><button type="button" role="menuitem" data-cmpopen="1">🔍 השוואה לקובץ המקור</button></div>
+<div class="acctMenu" id="acctMenu" hidden></div><div class="acctMenu moreMenu" id="moreMenu" hidden role="menu"><b>עוד פעולות</b><button type="button" role="menuitem" data-upl="1">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button><button type="button" role="menuitem" data-spush="1">📤 עדכון הגיליון המקורי ("פירוט הוצאות")</button><button type="button" role="menuitem" data-mpull="1">🔄 עדכון האפליקציה מהגיליון המקורי</button><button type="button" role="menuitem" data-cmpopen="1">🔍 השוואה לקובץ המקור</button><button type="button" role="menuitem" id="aiBtn" hidden>🤖 בינה מלאכותית לקריאת קבצים</button></div>
 <div class="toprow" id="toprow"><span class="pill"><span class="dot" id="syncdot"></span><span id="synctxt">טוען…</span></span><span class="where" id="where">כל הבית</span></div>
 <div id="todo" hidden></div><div id="guide" hidden></div><button id="wzBtn" type="button" hidden>🏗️ יצירת בית הכספים</button>
 <div id="addFab" hidden><div id="addMenu" hidden role="menu"><button type="button" role="menuitem" data-add="cab">🗄️ הוסף ארונית חדשה</button><button type="button" role="menuitem" data-add="dresser">🗃️ הוסף שידה חדשה</button><button type="button" role="menuitem" data-add="drawer">➕ הוסף מגירה בשידה קיימת</button><button type="button" role="menuitem" data-add="finc">💰 הוסף מקור הכנסה</button><button type="button" role="menuitem" data-add="fcat">🧾 הוסף קטגוריית הוצאה</button><button type="button" role="menuitem" data-add="fsub">➕ הוסף שורת הוצאה בקטגוריה</button><button type="button" role="menuitem" data-add="fup">📄 העלאת קבצים: אשראי, בנק, תלושים, פנסיה</button><button type="button" role="menuitem" data-add="layout">🛋️ סידור הבית (הזזה, סיבוב וגודל)</button><button type="button" role="menuitem" data-add="backup">☁️ גיבוי לגוגל שיטס</button><button type="button" role="menuitem" data-add="video">🎬 סרטון הסבר על האפליקציה</button><button type="button" role="menuitem" data-add="guide">🎓 הדרכה: מה יש בבית?</button></div><button type="button" id="addBtn" aria-expanded="false" aria-controls="addMenu">➕ הוספת אלמנטים</button></div>
@@ -394,6 +394,6 @@ body.editmode .plate.fin strong{border-bottom:2px dashed #8a5a32;cursor:text}bod
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=140"></script>
+<script src="app.js?v=141"></script>
 </body>
 </html>
