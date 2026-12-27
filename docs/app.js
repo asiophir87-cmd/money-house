@@ -576,7 +576,7 @@ function clearRoot(){
   const root=R3.root;root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&!Array.isArray(o.material)&&o.material.map){o.material.map.dispose();o.material.dispose()}else if(Array.isArray(o.material))o.material.forEach(m=>{if(m.map){m.map.dispose();m.dispose()}})});
   root.clear();CLICK=[];WALLS=[];LABELS=[];MOVERS=[];GHOSTS=[];CARD=null;$('labels').innerHTML='';
 }
-function label(html,cls,u,v,z,objId){const el=document.createElement('div');el.className='lbl';el.innerHTML=`<div class="${cls}"${objId?` data-obj="${esc(objId)}" role="button" tabindex="0"`:''}>${html}</div>`;$('labels').appendChild(el);LABELS.push({el,p:new THREE.Vector3(u*K,z*K,v*K),plate:(!!objId&&!/\bfsign\b/.test(cls))||/\bzone\b/.test(cls),wide:/\bfx\b/.test(cls),fs:/\bfsign\b/.test(cls)&&!/ריק/.test(cls),obj:objId||null,on:null});return el}
+function label(html,cls,u,v,z,objId){const el=document.createElement('div');el.className='lbl';el.innerHTML=`<div class="${cls}"${objId?` data-obj="${esc(objId)}" role="button" tabindex="0"`:''}>${html}</div>`;$('labels').appendChild(el);LABELS.push({el,p:new THREE.Vector3(u*K,z*K,v*K),plate:(!!objId&&!/\bfsign\b/.test(cls))||/\bzone\b/.test(cls),wide:/\bfx\b/.test(cls),fs:/\bfsign\b/.test(cls)&&!/ריק/.test(cls),below:/\bfsm\b/.test(cls),obj:objId||null,on:null});return el}
 function plateHTML(o){const d=o.delta,dc=d==null?'':Math.abs(d)<1?'#8b7b6b':d>0?'var(--up)':'var(--down)',ds=d==null?'':Math.abs(d)<1?'ללא שינוי':(d>0?'▲ ':'▼ ')+fmt(Math.abs(d));return `<b>${esc(o.short)}</b><strong>${esc(fmt(o.total))}</strong>${ds?`<i style="color:${dc}">${esc(ds)}</i>`:''}`}
 
 function build3D(){
@@ -898,7 +898,7 @@ function buildFlow3D0(R){
       label(`💧 נשאר נזיל<strong>${esc(sgn(SL))}</strong>`,'plate fx scl '+(SL>=0?'ok':'bad'),su+SCB*Math.cos(th),sv,SCH+SCB*Math.sin(th)-20,'ff')}
     if(!bare||lockIn)label(`🔒 לחדר הנעול${V.penT?`<small>מהמשכורות לפנסיה ולהשתלמות: <span class="n">${esc(fmt(V.penT))}</span></small>`:''}${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.lock))}</span></small>`:V.depT?`<small>הפקדות <span class="n">${esc(fmt(V.depT))}</span></small>`:''}`,'sign flw lock',2200,1330,120);
     if(!bare||liqIn)label(`💧 לחדר הנזיל${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.liq))}</span></small>`:`<small>צפוי <span class="n">${esc(fmt(V.left-V.depT))}</span></small>`}`,'sign flw liq',800,1640,120);
-    label(fsignHTML(V),'sign fsign fsm',SCPOS[0],SCPOS[1]+60,10,'ff')}
+    label(fsignHTML(V),'sign fsign fsm',SCPOS[0],SCPOS[1]+110,0,'ff')}
 }
 function fsignHTML(V){const a=V.act,gap=a?V.left-(a.liq+a.lock):null;
   return `<span class="fm"><button type="button" data-fm="old" aria-label="חודש קודם">›</button><em>${esc(V.label)}</em><button type="button" data-fm="new" aria-label="חודש הבא">‹</button></span>
@@ -2020,11 +2020,11 @@ function loop(now){
   const W=renderer.domElement.clientWidth,H=renderer.domElement.clientHeight;const far=camera.position.distanceTo(controls.target);const v=new THREE.Vector3();
   for(const L of LABELS){v.copy(L.p);const dist=camera.position.distanceTo(L.p);v.project(camera);
     // a balloon shrinks with the house as the camera goes away, and from a certain distance it is not shown at all
-    const s=L.wide?Math.min(.95,24/dist):Math.min(L.plate?.95:.9,(L.plate?15:26)/dist);
-    const show=v.z<1&&v.x>-1.2&&v.x<1.2&&v.y>-1.3&&v.y<1.3&&(!L.plate||dist<(L.wide?(R3.camera.aspect<.8?150:90):R3.camera.aspect<.8?46:34)||far<30)&&s>=(L.plate||L.wide?.42:.5)&&!(CARD&&L.obj===CARD.id);
+    const s=L.below?Math.min(.95,30/dist):L.wide?Math.min(.95,24/dist):Math.min(L.plate?.95:.9,(L.plate?15:26)/dist);
+    const show=v.z<1&&v.x>-1.2&&v.x<1.2&&v.y>-1.3&&v.y<1.3&&(!L.plate||dist<(L.wide?(R3.camera.aspect<.8?150:90):R3.camera.aspect<.8?46:34)||far<30)&&s>=(L.below?.3:L.plate||L.wide?.42:.5)&&!(CARD&&L.obj===CARD.id);
     if(show!==L.on){L.on=show;L.el.style.display=show?'':'none'}
     if(!show)continue;
-    L.el.style.transform=`translate(${((v.x+1)/2*W).toFixed(1)}px,${((1-v.y)/2*H).toFixed(1)}px) translate(-50%,-100%) scale(${s.toFixed(3)})`;L.el.style.zIndex=String(Math.round(10000-dist*50))}
+    L.el.style.transform=`translate(${((v.x+1)/2*W).toFixed(1)}px,${((1-v.y)/2*H).toFixed(1)}px) translate(-50%,${L.below?'0':'-100%'}) scale(${s.toFixed(3)})`;L.el.style.transformOrigin=L.below?'50% 0':'';L.el.style.zIndex=String(Math.round(10000-dist*50))}
   if(CARD){v.copy(CARD.p);v.project(camera);const on=v.z<1;CARD.el.style.display=on?'':'none';if(on)CARD.el.style.transform=`translate(${((v.x+1)/2*W).toFixed(1)}px,${((1-v.y)/2*H).toFixed(1)}px) translate(-50%,-100%)`}
   const t=controls.target;const ar=far>allDist()*.7?'all':areaOf(t.x/K,t.z/K);
   if(ar!==lastWhere){lastWhere=ar;$('where').textContent=NAMES[ar]||NAMES.all;document.querySelectorAll('.chipb').forEach(b=>b.classList.toggle('here',b.dataset.go===ar))}
