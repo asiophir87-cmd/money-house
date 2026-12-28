@@ -2710,8 +2710,13 @@ const WZG=[{n:'תשלומים על הדירה',e:'🏠',f:[['שכר דירה'],[
   {n:'פנאי ובילויים',e:'🏖️',f:[['מסעדות ובילויים'],['טיולים וחופשות','ששולם החודש']]},
   {n:'מעשרות ותרומות',e:'💝',f:[['מעשרות ותרומות']]},{n:'חיות מחמד',e:'🐶',f:[['אוכל וטיפולים']]}];
 const WZCAR=[['ביטוחים','עלות ביטוחים לכל השנה',1],['טסט ואגרה','עלות טסט לרכב + האגרה (לשנה)',1],['דלק','הוצאות דלק החודש'],['מוסך','הוצאות על טיפולים במוסך החודש'],['חניונים','הוצאות על חניונים בתשלום החודש'],['כביש 6','הוצאות על כביש 6 החודש']];
-const wzStore=()=>{try{const o=JSON.parse(localStorage.getItem(WZK)||'null');return o&&user&&o.who===user.uid?o:null}catch(_){return null}};
-const wzSave=()=>{try{if(WZ&&!WZ.mon&&user)localStorage.setItem(WZK,JSON.stringify({who:user.uid,s:WZ.s,ix:WZ.ix,ci:WZ.ci}))}catch(_){}};
+const wzStore=()=>{let o=null;try{o=JSON.parse(localStorage.getItem(WZK)||'null');if(!(o&&user&&o.who===user.uid))o=null}catch(_){o=null}
+  const c=PREFS.wzAt;if(c&&c.s&&(!o||(c.at||0)>(o.at||0)))o=c;
+  // a house that the guide already filled on another device, before the place was kept: go on after what is there
+  if(!o){const F=flowData();if(F&&F.income.some(i=>i.wz)){const ix=F.income.length-1;o={s:F.cats.some(c=>c.wz||c.man)?'cats':'more',ix,ci:0}}}
+  return o};
+const wzSave=()=>{try{if(WZ&&!WZ.mon&&user&&!/^(busy|reset)$/.test(WZ.s)){const o={who:user.uid,s:WZ.s,ix:WZ.ix,ci:WZ.ci,at:Date.now()};localStorage.setItem(WZK,JSON.stringify(o));
+  const c=PREFS.wzAt;if(!c||c.s!==o.s||c.ix!==o.ix){PREFS.wzAt={s:o.s,ix:o.ix,ci:o.ci,at:o.at};saveMeta()}}}catch(_){}};
 const wzOn=()=>MODE==='live'&&!!user&&(bareHouse()||(newBare()&&!PREFS.noWz))&&!PREFS.wizDone&&!!D.cur&&canEdit();
 function wzBtnUpd(){const b=$('wzBtn');if(!b)return;const on=wzOn()&&!WZ&&GIDX<0&&!LAY;b.hidden=!on;if(on)b.innerHTML=wzStore()?'🏗️ המשך יצירת בית הכספים':'🏗️ יצירת בית הכספים'}
 const wzN=v=>{const n=num(String(v||'').replace(/[₪,\s]/g,''));return n==null||n<0?0:Math.round(n)};
@@ -2831,7 +2836,7 @@ function wzAct(a){const F=ensureFlow(),el=$('guide'),val=n=>{const i=el.querySel
   if(a==='pause'){wzPause();return}
   if(a==='keep'){PREFS.noWz=1;saveMeta();wzPause();return}
   if(a==='reset'){if(typeof closeEditor==='function')closeEditor();for(const m of STATE.months)queueSave(m.id,null);if(FLOWDOC)queueSave('flow',null);FLOWDOC=null;CHANGES=[];PREFS.bare=true;PREFS.wizDone=0;
-    STATE={months:[starterBlock()],history:[]};viewIdx=0;for(const m of STATE.months)queueSave(m.id,monthDoc(m));saveMeta();try{localStorage.removeItem(WZK)}catch(_){}renderTodo();rebuildAll();WZ=null;wzStart();return}
+    STATE={months:[starterBlock()],history:[]};viewIdx=0;for(const m of STATE.months)queueSave(m.id,monthDoc(m));delete PREFS.wzAt;saveMeta();try{localStorage.removeItem(WZK)}catch(_){}renderTodo();rebuildAll();WZ=null;wzStart();return}
   if(a==='fwd'){const n=WZ.f&&WZ.f.pop();if(n){WZ.h=WZ.h||[];WZ.h.push(WZ.s);WZ.back=true;WZ.fwd=true;wzGo(n)}return}
   if(a==='back'){const p=(WZ.h&&WZ.h.pop())||WZPREV[WZ.s];if(p){WZ.f=WZ.f||[];WZ.f.push(WZ.s);WZ.fwd=true}if(WZ.ix<0&&F.income.length)WZ.ix=F.income.length-1;if(p){WZ.back=true;wzGo(p)}return}
   if(a.startsWith('go:')){wzGo(a.slice(3));return}
@@ -2859,7 +2864,7 @@ function wzAct(a){const F=ensureFlow(),el=$('guide'),val=n=>{const i=el.querySel
   if(a==='catx'){const amt=wzN($('wzAmt').value),nm=($('wzCn').value||'').trim();if(!nm)return wzErr('צריך לכתוב שם להוצאה');if(!amt)return wzErr('צריך לכתוב סכום');
     if(wzCat(F,nm))return wzErr('כבר יש הוצאה בשם הזה');wzPut(F,nm,[[nm,amt]]);done(nm);return}
   if(a==='split'){const inv=wzN(val('inv')),liq=wzN(val('liq'));if(inv+liq>WZ.free+1)return wzErr(`יחד זה יותר ממה שנשאר (${fmt(WZ.free)})`);F.wz={...(F.wz||{}),split:{inv,liq}};saveFlow();rebuildAll();wzGo('end');return}
-  if(a==='done'){PREFS.wizDone=1;saveMeta();try{localStorage.removeItem(WZK)}catch(_){}wzPause();rebuildAll();return}}
+  if(a==='done'){PREFS.wizDone=1;delete PREFS.wzAt;saveMeta();try{localStorage.removeItem(WZK)}catch(_){}wzPause();rebuildAll();return}}
 $('guide').addEventListener('click',e=>{const b=e.target.closest('[data-wz]');if(b&&WZ)wzAct(b.dataset.wz)});
 $('guide').addEventListener('change',e=>{const f=e.target.closest('[data-wzf]');if(f&&f.files&&f.files[0]&&WZ)wzSlip(f.files[0])});
 $('guide').addEventListener('change',e=>{const r=e.target;if(WZ&&r.name==='rep'){const d=$('guide').querySelector('.wzrep');if(d)d.hidden=r.value!=='1';return}if(!WZ||r.name!=='kind')return;WZ.gross=r.value==='gross';const row=r.closest('.gtx').querySelector('[name=net]').closest('.wzr').querySelector('span');row.innerHTML=WZ.gross?'💵 סכום ברוטו<small>לפני כל הניכויים</small>':'💵 נכנס לחשבון (נטו)<small>הסכום שמגיע לבנק</small>';const h=$('guide').querySelector('.wzhint');if(h)h.textContent=wzHint()});
