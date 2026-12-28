@@ -2714,7 +2714,7 @@ const wzStore=()=>{let o=null;try{o=JSON.parse(localStorage.getItem(WZK)||'null'
   const c=PREFS.wzAt;if(c&&c.s&&(!o||(c.at||0)>(o.at||0)))o=c;
   {const F=flowData();if(o&&/^(hi|inc)$/.test(o.s)&&F&&F.income.some(i=>i.wz))o=null}
   // a house that the guide already filled on another device, before the place was kept: go on after what is there
-  if(!o){const F=flowData();if(F&&F.income.some(i=>i.wz)){const ix=F.income.length-1;o={s:F.cats.some(c=>c.wz||c.man)?'cats':'more',ix,ci:0}}}
+  if(!o){const F=flowData();if(F&&F.income.some(i=>i.wz)){const ix=F.income.length-1;o={s:F.cats.some(c=>c.wz||c.man)?'cats':'inq',ix,ci:0}}}
   return o};
 const wzSave=()=>{try{if(WZ&&!WZ.mon&&user&&!/^(busy|reset)$/.test(WZ.s)){const o={who:user.uid,s:WZ.s,ix:WZ.ix,ci:WZ.ci,at:Date.now()};localStorage.setItem(WZK,JSON.stringify(o));
   const c=PREFS.wzAt;if(!c||c.s!==o.s||c.ix!==o.ix){PREFS.wzAt={s:o.s,ix:o.ix,ci:o.ci,at:o.at};saveMeta()}}}catch(_){}};
@@ -2767,8 +2767,8 @@ function wzDrawers(){const F=flowData();if(GDEMO||MODE!=='live'||!F||!bareHouse(
 const wzEst=(o,d)=>{const E=PREFS&&Array.isArray(PREFS.est)?PREFS.est:[];return !!(o&&o.cat&&d&&d.ref&&E.some(e=>!e.man&&e.cat===o.cat.cat&&e.loc===first(d.ref.loc)))};
 function wzHold(name,loc){const b=B();if(!b)return;let c=b.holdings.find(h=>!isLiq(h)&&h.cat===name);if(!c){c={cat:name,kidFund:false,rows:[]};b.holdings.push(c)}if(!c.rows.some(r=>r.loc===loc))c.rows.push({loc,amt:0})}
 // the step before each step, when the guide was opened again in the middle and has no steps of its own yet
-const WZSKIP=s=>/^(hi|inc|name|how|amt|more\w*)$/.test(s)?'a1':/^(a1|a2|upq|upy|upd)$/.test(s)?'cats':/^(cats|cf|carN|car|tel1|tel2|tel|catx)$/.test(s)?'left':s==='mhi'?'minc':s==='minc'?'cats':null;
-const WZPREV={inc:'hi',name:'inc',how:'name',amt:'how',more:'amt',more2:'more',more3:'more2',more3b:'more3',more3c:'more3b',more4:'more3',a1:'more4',a2:'a1',upq:'a2',upy:'upq',upd:'a2',cats:'a2',cf:'cats',carN:'cats',car:'carN',tel1:'cats',tel2:'tel1',tel:'tel1',catx:'cats',left:'cats',end:'left',minc:'mhi',mend:'cats'};
+const WZSKIP=s=>/^(hi|inc|name|how|amt|inq|more\w*)$/.test(s)?'a1':/^(a1|a2|upq|upy|upd)$/.test(s)?'cats':/^(cats|cf|carN|car|tel1|tel2|tel|catx)$/.test(s)?'left':s==='mhi'?'minc':s==='minc'?'cats':null;
+const WZPREV={inc:'hi',name:'inc',how:'name',amt:'how',inq:'amt',more:'inq',more2:'more',more3:'more2',more3b:'more3',more3c:'more3b',more4:'more3',a1:'more4',a2:'a1',upq:'a2',upy:'upq',upd:'a2',cats:'a2',cf:'cats',carN:'cats',car:'carN',tel1:'cats',tel2:'tel1',tel:'tel1',catx:'cats',left:'cats',end:'left',minc:'mhi',mend:'cats'};
 function wzBub(html,cheer){const el=$('guide');el.hidden=false;document.body.classList.add('guiding');
   el.innerHTML=`<img class="gface${cheer?' cheer':''}" src="guide-face.jpg" alt=""><div class="gbub wzb" role="dialog" aria-live="polite"><button type="button" class="wzx" data-wz="pause" aria-label="הפסקה">✕</button><div class="wzbf">${WZ&&((WZ.h&&WZ.h.length)||WZPREV[WZ.s])?'<button type="button" class="wzback" data-wz="back">→ חזרה שלב אחד</button>':''}${WZ&&WZ.f&&WZ.f.length?'<button type="button" class="wzback" data-wz="fwd">המשך שלב ←</button>':WZ&&WZSKIP(WZ.s)?'<button type="button" class="wzback" data-wz="skip">דלג ←</button>':''}</div><div class="gtx">${html}</div></div>`;
   el.style.bottom=(($('dock').offsetHeight||70)+10)+'px';const i=el.querySelector('input:not([type=file])');if(i)setTimeout(()=>i.focus(),60)}
@@ -2806,7 +2806,8 @@ function wzGo(s,extra){if(!WZ)return;
   if(s==='more3'){go('expense',[1300,2120]);const pen=F.income.some(i=>i.wz&&(i.wz.pen||i.wz.hish));wzBub(`ניתן לראות כבר עכשיו כי חלק מהמטבעות הולכות עבור תשלומי <b>מיסים</b> ו<b>ביטוח לאומי</b> בחדר ההוצאות, ${pen?'חלק מהמטבעות הולכות ל<b>חדר הכספים הנעולים</b>, ':''}וחלק מהמטבעות נשארות ב<b>מאזניים</b>.<div class="wzb2"><button type="button" data-wz="go:more3b">הבא</button></div>`);return}
   if(s==='more3b'){go('flow',[1700,2110]);wzBub(`🤔 <b>מה הרעיון שעומד מאחורי החלוקה הזו?</b><br>למה חלק מההפחתות בתלוש המשכורת <b>"נעלם"</b> בחדר ההוצאות, וחלק מההפחתות בתלוש הולכות ל<b>חדר הכספים הנעולים</b>?<div class="wzb2"><button type="button" data-wz="go:more3c">הבא</button></div>`);return}
   if(s==='more3c'){go('flow',[1700,2110],true);wzBub(`💡 <b>ההסתכלות היא פשוטה:</b><br>🧾 <b>מיסים וביטוח לאומי</b> הם תשלומים כמו כל תשלום אחר.<br>🔒 <b>פנסיה, השתלמות וגמל</b> הם כספי חסכונות עבורנו, שישמשו אותנו בהמשך החיים. לכן הם "נעולים" כרגע משימוש.<br>💧 <b>כל שאר הכספים</b> הם כספים שיושבים לנו בעו"ש ומוגדרים כספים נזילים לשימוש מיידי.<div class="wzb2"><button type="button" data-wz="go:more4">הבא</button></div>`,true);return}
-  if(s==='more4'){go('flow',[1700,2110],true);wzBub(`שאר הכסף מגיע ל<b>מאזניים</b> שבקצה חדר ההוצאות, המציגות לנו את <b>המאזן החודשי</b>.<br>מהמאזניים המטבעות ממשיכות לחדרים בהתאם לבחירה שלנו:<br>ניתן לווסת את הכספים ל<b>חדר הכספים הנזילים</b> לשימוש מיידי, וניתן לווסת אותם ל<b>חדר הכספים הנעולים</b> להשקעה ארוכת טווח.<br><br><b>האם יש מקור הכנסה נוסף?</b><div class="wzb2"><button type="button" data-wz="go:inc">כן</button><button type="button" class="sec" data-wz="go:a1">לא</button></div>`,true);return}
+  if(s==='inq'){go('income',[1220,4300],true);wzBub(`🎉 העץ של <b>${esc(x?x.name:'')}</b> מוכן!<br><br><b>האם יש מקור הכנסה נוסף?</b><div class="wzb2"><button type="button" data-wz="go:inc">כן</button><button type="button" class="sec" data-wz="go:more">לא</button></div>`,true);return}
+  if(s==='more4'){go('flow',[1700,2110],true);wzBub(`מהמאזניים המטבעות ממשיכות לחדרים בהתאם לבחירה שלנו:<br>ניתן לווסת את הכספים ל<b>חדר הכספים הנזילים</b> לשימוש מיידי, וניתן לווסת אותם ל<b>חדר הכספים הנעולים</b> להשקעה ארוכת טווח.<div class="wzb2"><button type="button" data-wz="go:a1">הבא</button></div>`,true);return}
   if(s==='a1'){go('flow',[1700,2110],true);wzBub('✅ <b>שלב א\' בוצע בהצלחה.</b> עכשיו אנחנו יודעים כמה כסף נכנס לקופה.<br>אבל האם אנחנו יודעים כמה כסף <b>"נעלם"</b> לנו בדרך...?<div class="wzb2"><button type="button" data-wz="go:a2">הבא</button></div>',true);return}
   if(s==='a2'){go('expense',[1300,2120]);wzBub('🧾 בואו נתחיל להגדיר את <b>ההוצאות</b>.<div class="wzb2"><button type="button" data-wz="go:upq">הבא</button></div>');return}
   if(s==='upq'){go('expense',[1300,2120]);wzBub('💳 האם אתם מעוניינים להעלות לי לפה את <b>פירוט הוצאות האשראי</b> שלכם? אל דאגה, אני כבר אסתדר איתו...<div class="wzb2"><button type="button" data-wz="go:upy">כן</button><button type="button" class="sec" data-wz="cat0">לא</button></div>');return}
@@ -2855,7 +2856,7 @@ function wzAct(a){const F=ensureFlow(),el=$('guide'),val=n=>{const i=el.querySel
   if(a==='amt'){const x=F.income[WZ.ix];if(!x)return;const w={net:wzN(val('net')),tax:wzN(val('tax')),ni:wzN(val('ni')),pen:wzN(val('pen')),hish:wzN(val('hish'))};if(!w.net)return wzErr(WZ.gross?'צריך לכתוב את סכום הברוטו':'צריך לכתוב כמה נכנס לחשבון');
     if(WZ.gross&&el.querySelector('[name=kind]')){const g=w.net,n=g-w.tax-w.ni-w.pen-w.hish;if(n<=0)return wzErr('הניכויים גדולים מסכום הברוטו. כדאי לבדוק את הסכומים');w.net=n;w.gross=g}
     x.wz=w;x.exp=w.net+w.tax+w.ni+w.pen+w.hish;wzSync(F);const one=f=>F.income.filter(i=>i.wz&&i.wz[f]>0).length>1?' - '+x.name:'',bb=B(),hasP=bb&&bb.holdings.some(h=>h.cat==='קופות פנסיה');
-    if(!w.pen&&!hasP)wzHold('קופות פנסיה','פנסיה');saveCur();saveFlow();rebuildAll();wzGo('more');return}
+    if(!w.pen&&!hasP)wzHold('קופות פנסיה','פנסיה');saveCur();saveFlow();rebuildAll();wzGo('inq');return}
   if(a==='up'){WZ.s='up';wzSave();$('guide').hidden=true;openUpload();return}
   if(a==='cat0'){wzGo('cats','first');return}
   const done=n=>{saveFlow();rebuildAll();toast('✓ '+n+' נשמר בחדר ההוצאות',2500);wzGo('cats')};
