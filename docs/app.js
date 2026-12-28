@@ -730,6 +730,13 @@ function coinBox(g,w,h,col,rc,seed=1){const t=9,dk=mix(col,-.18),R=k=>{const x=M
   for(let i=0;i<3;i++){const c=cyl(g,(R(i+200)-.5)*w*.5,(R(i+300)-.3)*w*.35,0,cr,5,'#f6d55c',{seg:18});c.rotation.x=Math.PI/2-.25;c.position.y=(lv+cr*.7)*K}
   const lid=new THREE.Group();lid.position.set(0,h*K,-w/2*K);g.add(lid);bx(lid,-w/2-5,0,0,w+10,w+6,16,mix(col,.12),{edges:true});bx(lid,-w*.08,-1,-1,w*.16,w+8,18,rc);lid.rotation.x=-1.95;
   for(let i=0;i<4;i++){const c=cyl(g,w/2+cr*1.6,(i-1.5)*cr*.4,i*6,cr,5,'#f6d55c',{seg:18});void c}}
+// the income pool: sunk in the floor, a low stone rim, golden water and coins on its bottom
+function coinPool(g,r,seed=1){const R=k=>{const x=Math.sin(seed*91.7+k*37.3)*43758.5;return x-Math.floor(x)};
+  cyl(g,0,0,0,r+16,9,'#e9dcc4',{seg:40});cyl(g,0,0,0,r+4,10,'#cdb894',{seg:40});
+  cyl(g,0,0,0,r,10.5,'#7a5a1e',{seg:40});cyl(g,0,0,0,r-10,11,'#a37a24',{seg:40});
+  const cr=Math.max(11,r*.09),n=Math.round(r*r/(cr*cr*1.6));
+  for(let i=0;i<n;i++){const a=R(i)*Math.PI*2,d=Math.sqrt(R(i+50))*(r-14-cr),c=cyl(g,Math.cos(a)*d,Math.sin(a)*d,11.2+R(i+99)*1.5,cr,2,R(i+7)<.5?'#f6d55c':'#e8b93a',{seg:16});c.rotation.set((R(i+3)-.5)*.2,0,(R(i+5)-.5)*.2)}
+  const w=cyl(g,0,0,0,r-2,14,'#f3d36a',{seg:40});if(w.material){w.material=w.material.clone();w.material.transparent=true;w.material.opacity=.38}}
 // the scales of the month: on one pan all the payments (savings and pension too), on the other what is left free. The beam leans to the heavier side
 const SCB=185,SCH=300;let SCPOS=[2250,2250];
 function scaleTilt(E,Lq){const l=Math.max(0,Lq),t=E+l;if(!(t>0))return 0;const r=(E-l)/t;return Math.abs(r)<.02?0:Math.sign(r)*(.12+.22*Math.abs(r))}
@@ -785,7 +792,7 @@ function fanimStep(now,camera){const A=FANIM;if(!A||FRM)return false;if(now-(A.l
   const see=(u,v)=>{const c=A.root.localToWorld(new THREE.Vector3(u*K,1,v*K));if(camera.position.distanceTo(c)>160)return false;c.project(camera);return c.z<1&&Math.abs(c.x)<1.6&&Math.abs(c.y)<1.6};
   if(!see(A.box[0],A.box[1])&&!see(1500,2700)&&!see(1500,3300)&&!(A.routes&&(see(2150,1200)||see(850,1500)||see(1500,1850)||see(1500,2250))))return false;A.last=now;if(A.flow)flowCoins(A.flow,now/1000);if(A.routes)routeCoins(A.routes,now/1000);
   const t=now/1000;for(const T of A.trees){T.f.rotation.z=.04*Math.sin(t*1.6+T.ph);T.f.rotation.x=.03*Math.sin(t*1.15+T.ph*1.7)}
-  const P=2.4,[bu,bv]=A.box,BH=120;
+  const P=2.4,[bu,bv]=A.box,BH=16;
   for(const d of A.drops){const tt=t+d.ph,cy=Math.floor(tt/P),k=tt-cy*P,rn=q=>{const x=Math.sin(cy*12.9+d.ph*78.2+q*4.1)*43758.5;return x-Math.floor(x)};
     const to=Math.atan2(bv-d.v,bu-d.u)+(rn(1)-.5)*1.4,r=85*d.s*.95,su=d.u+Math.cos(to)*r,sv=d.v+Math.sin(to)*r,sz=150*d.s+85*d.s*(.4+rn(2)*.5);
     const gu=su+Math.cos(to)*30,gv=sv+Math.sin(to)*30,m=d.m;
@@ -846,8 +853,8 @@ function buildFlow3D0(R){
   FANIM=null;
   if(V&&(!bare||hasInc)){const ins=V.inc,mx=Math.max(1,...ins.map(x=>x.v)),n=ins.length;
     // every source of income is a tree that grows coins; its size follows the amount. The coins fall one by one into the box in the middle
-    const [bu,bv]=fplace(R,'fi-box',1500,3700,'ff',g=>coinBox(g,180,120,'#e0b53a','#fff6dc',7));
-    if(n)label(`<b>💰 כל ההכנסות</b><strong>${esc(fmt(V.incT))}</strong><i>${V.gross?'ברוטו: כולל מסים והפקדות':'נטו, מה שנכנס לבנק'}</i>`,'plate fx fin',bu,bv,170,'ff');
+    const [bu,bv]=fplace(R,'fi-box',1500,3700,'ff',g=>coinPool(g,115,7));
+    if(n)label(`<b>💰 כל ההכנסות</b><strong>${esc(fmt(V.incT))}</strong><i>${V.gross?'ברוטו: כולל מסים והפקדות':'נטו, מה שנכנס לבנק'}</i>`,'plate fx fin',bu,bv,70,'ff');
     const A={root:R,box:[bu,bv],trees:[],drops:[]};
     ins.forEach((x,i)=>{const a=Math.PI/2+(i+(n%2?0:.5))*2*Math.PI/Math.max(1,n),cu=1500+(n===1?0:330*Math.cos(a)),cv=3780+(n===1?400:330*Math.sin(a)),col=COLS[(i+2)%COLS.length];
       const sc=.4+.75*Math.sqrt(Math.max(0,x.v)/mx),id='fi:'+i;let T=null;
@@ -2648,7 +2655,7 @@ const GUIDE=[
  {go:'trend',at:[1330,560],t:'📈 <b>חדר המגמה</b><br>בטלוויזיה יש גרף של <b>ההון של המשפחה לאורך זמן</b>: רואים אם אנחנו מתקדמים ומה קרה בכל חודש. על השטיח רשום ההון הנוכחי וכמה הוא השתנה מהחודש הקודם. לחיצה על הטלוויזיה פותחת את הגרף המלא.'},
  {go:'trend',at:[1330,560],t:'✍️ <b>צעד 5</b><br>פעם בחודש מעדכנים את הסכומים בכל החדרים. כל עדכון מוסיף נקודה לגרף, וכך רואים את ההתקדמות לאורך זמן.'},
  {go:'flow',at:[1700,2110],t:'💸 <b>מתחם ההכנסות וההוצאות</b><br>עד עכשיו ראינו <b>כמה כסף יש</b>. המתחם שמתחת למרכז הבית מראה <b>את הדרך שהכסף עושה בכל חודש</b>:<br>1️⃣ הכסף <b>נכנס</b> לחדר מקורות ההכנסה<br>2️⃣ ממנו <b>יוצאים התשלומים</b> בחדר פירוט ההוצאות<br>3️⃣ מה שנשאר <b>ממשיך לבית</b>: לחדר הנזיל ולחדר הנעול'},
- {go:'income',at:[1220,4300],t:'💰 <b>חדר מקורות ההכנסה</b><br>כל מקור הכנסה הוא <b>עץ שמצמיח מטבעות</b>: משכורת, דירה מושכרת וכל מקור אחר. ככל שהמקור מכניס יותר (נטו), העץ גדול יותר.<br>המטבעות נופלות מהעצים לקופסת <b>כל ההכנסות</b>, וממנה יוצאות במסלול ישר לחדר ההוצאות. על השטיח רשום כמה נכנס בסך הכל. לחיצה על עץ מראה את הפרטים שלו.'},
+ {go:'income',at:[1220,4300],t:'💰 <b>חדר מקורות ההכנסה</b><br>כל מקור הכנסה הוא <b>עץ שמצמיח מטבעות</b>: משכורת, דירה מושכרת וכל מקור אחר. ככל שהמקור מכניס יותר (נטו), העץ גדול יותר.<br>המטבעות נופלות מהעצים לבריכת <b>כל ההכנסות</b>, וממנה יוצאות במסלול ישר לחדר ההוצאות. על השטיח רשום כמה נכנס בסך הכל. לחיצה על עץ מראה את הפרטים שלו.'},
  {go:'expense',at:[1300,2120],t:'🧾 <b>חדר פירוט ההוצאות</b><br>כל קטגוריה של הוצאות היא <b>חפץ שממחיש אותה</b>: מכונית לרכב, נורה להוצאות הקבועות, עגלה לקניות, ערכת עזרה ראשונה לבריאות, שמשייה לפנאי.<br>מעל כל חפץ רשום כמה הוא עולה בחודש, ואיזה חלק הוא מכל ההוצאות.'},
  {go:'expense',at:[1300,2120],t:'🔍 <b>לחיצה על חפץ</b> פותחת את הפירוט שלו:<br>• <b>תתי הקטגוריות</b>, למשל ברכב: דלק, ביטוח, מוסך<br>• לחיצה על שורה מראה <b>גרף של 36 החודשים האחרונים</b>, כדי לראות אם ההוצאה עולה, יורדת או קבועה'},
  {go:'flow',at:[1700,2110],t:'➡️ <b>החצים: לאן הולך מה שנשאר</b><br>• <b style="color:#2e7d43">החץ הירוק</b> נכנס לחדר הנעול<br>• <b style="color:#3f6fb5">החץ הכחול</b> נכנס לחדר הנזיל<br>על כל חץ רשום כמה החדר <b>השתנה בפועל</b> החודש.<br>🐷 <b>הפקדות לקופות</b> (גמל, השתלמות, פנסיה) מסומנות ב-🔒: זה לא כסף ש"נעלם" בתשלומים, הוא עובר לחדר הנעול.'},
@@ -2786,7 +2793,7 @@ function wzGo(s,extra){if(!WZ)return;
       ${p.from?'':`<div class="wzseg" role="radiogroup"><label><input type="radio" name="kind" value="net"${WZ.gross?'':' checked'}>נטו לבנק</label><label><input type="radio" name="kind" value="gross"${WZ.gross?' checked':''}>ברוטו</label></div><p class="wzhint muted">${wzHint()}</p>`}<div class="wzf">${wzRow(WZ.gross&&!p.from?'💵 סכום ברוטו':'💵 נכנס לחשבון (נטו)','net',p.net,WZ.gross&&!p.from?'לפני כל הניכויים':'הסכום שמגיע לבנק')}${wzRow('🏛️ מס הכנסה','tax',p.tax,'לא חובה')}${wzRow('🛡️ ביטוח לאומי ומס בריאות','ni',p.ni,'לא חובה')}${wzRow('🐷 הפקדה לפנסיה','pen',p.pen,'עובד ומעסיק יחד, לא חובה')}${wzRow('📚 הפקדה לקרן השתלמות','hish',p.hish,'לא חובה')}</div>${B2}
       <div class="wzb2"><button type="button" data-wz="amt">שמירה</button><button type="button" class="sec" data-wz="go:how">חזרה</button></div>`);return}
   if(s==='more'){go('flow',[1700,2110],true);const pen=F.income.some(i=>i.wz&&i.wz.pen);
-    wzBub(`🎉 העץ של <b>${esc(x?x.name:'')}</b> מוכן!<br>המטבעות נופלות מהעץ לקופסת ההכנסות, עוברות בחדר ההוצאות, וחלק מהן קופצות ל<b>מיסים למדינה</b> ול<b>ביטוח לאומי</b>. שאר הכסף מגיע ל<b>מאזניים</b> שבקצה חדר ההוצאות${pen?', וממנן ההפקדות ממשיכות לשידות בחדר הכספים הנעולים':''}.<br><br><b>האם יש מקור הכנסה נוסף?</b><div class="wzb2"><button type="button" data-wz="go:inc">כן</button><button type="button" class="sec" data-wz="go:a1">לא</button></div>`,true);return}
+    wzBub(`🎉 העץ של <b>${esc(x?x.name:'')}</b> מוכן!<br>המטבעות נופלות מהעץ לבריכת ההכנסות, עוברות בחדר ההוצאות, וחלק מהן קופצות ל<b>מיסים למדינה</b> ול<b>ביטוח לאומי</b>. שאר הכסף מגיע ל<b>מאזניים</b> שבקצה חדר ההוצאות${pen?', וממנן ההפקדות ממשיכות לשידות בחדר הכספים הנעולים':''}.<br><br><b>האם יש מקור הכנסה נוסף?</b><div class="wzb2"><button type="button" data-wz="go:inc">כן</button><button type="button" class="sec" data-wz="go:a1">לא</button></div>`,true);return}
   if(s==='a1'){go('flow',[1700,2110],true);wzBub('✅ <b>שלב א\' בוצע בהצלחה.</b> עכשיו אנחנו יודעים כמה כסף נכנס לקופה.<br>אבל האם אנחנו יודעים כמה כסף <b>"נעלם"</b> לנו בדרך...?<div class="wzb2"><button type="button" data-wz="go:a2">הבא</button></div>',true);return}
   if(s==='a2'){go('expense',[1300,2120]);wzBub('🧾 בואו נתחיל להגדיר את <b>ההוצאות</b>.<div class="wzb2"><button type="button" data-wz="go:upq">הבא</button></div>');return}
   if(s==='upq'){go('expense',[1300,2120]);wzBub('💳 האם אתם מעוניינים להעלות לי לפה את <b>פירוט הוצאות האשראי</b> שלכם? אל דאגה, אני כבר אסתדר איתו...<div class="wzb2"><button type="button" data-wz="go:upy">כן</button><button type="button" class="sec" data-wz="cat0">לא</button></div>');return}
