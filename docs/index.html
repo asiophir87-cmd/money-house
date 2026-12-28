@@ -6,7 +6,7 @@
 /* עדכון אוטומטי: האתר בודק כל דקה (וגם בכל חזרה אליו) אם עלתה גרסה חדשה.
    אם כן, הוא שומר קודם את כל מה שבאמצע (window.__beforeUpdate באפליקציה) ואז נטען מחדש בגרסה החדשה,
    גם אם הוא פתוח באמצע עבודה. בכל עדכון קוד מעלים את המספר כאן ואת docs/version.txt לאותו מספר. */
-(function(){var V='148';window.APP_V=V;var busy=false,going=false;
+(function(){var V='149';window.APP_V=V;var busy=false,going=false;
 function go(t){if(going)return;going=true;
   var d=document.createElement('div');d.textContent='מתעדכן לגרסה חדשה…';d.style.cssText='position:fixed;z-index:99;left:50%;top:14px;transform:translateX(-50%);background:#3a2a1c;color:#fff8ec;padding:8px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)';
   (document.body||document.documentElement).appendChild(d);
@@ -88,7 +88,9 @@ button,input,select{font:inherit;color:inherit}
 .x{margin-inline-start:auto;width:44px;height:44px;flex:none;border-radius:50%;border:0;background:#fff;cursor:pointer;font-size:20px;font-weight:700;box-shadow:0 2px 6px rgba(80,55,30,.2)}
 .ph .edit{flex:none;min-height:44px;padding:0 14px;border-radius:99px;border:0;background:#fff;font-weight:700;cursor:pointer;box-shadow:0 2px 6px rgba(80,55,30,.2)}
 .pb{overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;position:relative;touch-action:pan-y}
-.lid{position:absolute;inset:0;pointer-events:none;display:flex;z-index:3}
+/* the panel never scrolls sideways: the lid that opens and wide rows stay inside it */
+.panel{overflow:hidden}.pb{overflow-x:hidden;overscroll-behavior-x:none}.pb>*{max-width:100%;min-width:0;box-sizing:border-box}.pb table{max-width:100%}
+.lid{position:absolute;inset:0;pointer-events:none;display:flex;z-index:3;overflow:hidden}
 .lid i{flex:1;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 80%,#fff),var(--c));border:3px solid var(--ol)}
 .panel.on .lid i:first-child{animation:lidR .7s .15s forwards cubic-bezier(.5,0,.3,1)}
 .panel.on .lid i:last-child{animation:lidL .7s .15s forwards cubic-bezier(.5,0,.3,1)}
@@ -394,6 +396,6 @@ body.editmode .plate.fin strong{border-bottom:2px dashed #8a5a32;cursor:text}bod
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=148"></script>
+<script src="app.js?v=149"></script>
 </body>
 </html>
