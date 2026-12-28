@@ -2754,7 +2754,7 @@ function wzHold(name,loc){const b=B();if(!b)return;let c=b.holdings.find(h=>!isL
 // the step before each step, when the guide was opened again in the middle and has no steps of its own yet
 const WZPREV={inc:'hi',name:'inc',how:'name',amt:'how',more:'amt',a1:'more',a2:'a1',upq:'a2',upy:'upq',upd:'a2',cats:'a2',cf:'cats',carN:'cats',car:'carN',tel1:'cats',tel2:'tel1',tel:'tel1',catx:'cats',left:'cats',end:'left',minc:'mhi',mend:'cats'};
 function wzBub(html,cheer){const el=$('guide');el.hidden=false;document.body.classList.add('guiding');
-  el.innerHTML=`<img class="gface${cheer?' cheer':''}" src="guide-face.jpg" alt=""><div class="gbub wzb" role="dialog" aria-live="polite"><button type="button" class="wzx" data-wz="pause" aria-label="הפסקה">✕</button>${WZ&&((WZ.h&&WZ.h.length)||WZPREV[WZ.s])?'<button type="button" class="wzback" data-wz="back">→ חזרה שלב אחד</button>':''}<div class="gtx">${html}</div></div>`;
+  el.innerHTML=`<img class="gface${cheer?' cheer':''}" src="guide-face.jpg" alt=""><div class="gbub wzb" role="dialog" aria-live="polite"><button type="button" class="wzx" data-wz="pause" aria-label="הפסקה">✕</button><div class="wzbf">${WZ&&((WZ.h&&WZ.h.length)||WZPREV[WZ.s])?'<button type="button" class="wzback" data-wz="back">→ חזרה שלב אחד</button>':''}${WZ&&WZ.f&&WZ.f.length?'<button type="button" class="wzback" data-wz="fwd">המשך שלב ←</button>':''}</div><div class="gtx">${html}</div></div>`;
   el.style.bottom=(($('dock').offsetHeight||70)+10)+'px';const i=el.querySelector('input:not([type=file])');if(i)setTimeout(()=>i.focus(),60)}
 const wzErr=t=>{const p=$('guide').querySelector('.wzerr');if(p){p.textContent=t;p.hidden=false}};
 function wzStart(){if(!wzOn())return;if(LAY)exitLay();closeCardNow();if(panelObj)closePanelUI();closeAddUI();
@@ -2767,7 +2767,7 @@ const wzHint=()=>WZ&&WZ.gross?'המיסים, הפנסיה וקרן ההשתלמ�
 function wzRow(lbl,name,v,hint){return `<label class="wzr"><span>${lbl}${hint?`<small>${hint}</small>`:''}</span><input class="wzin" name="${name}" inputmode="decimal" value="${v?esc(String(v)):''}" placeholder="0"></label>`}
 function wzGo(s,extra){if(!WZ)return;
   // the steps on the way, for the button that goes one step back
-  WZ.h=WZ.h||[];if(!WZ.back&&WZ.s&&WZ.s!==s&&!/^(busy|reset|done)$/.test(WZ.s)){WZ.h.push(WZ.s);if(WZ.h.length>40)WZ.h.shift()}WZ.back=false;WZ.s=s;wzSave();const F=ensureFlow(),x=F.income[WZ.ix],n=F.income.filter(i=>i.wz).length,B2='<p class="wzerr" hidden></p>';
+  WZ.h=WZ.h||[];WZ.f=WZ.f||[];if(!WZ.back&&!WZ.fwd)WZ.f=[];WZ.fwd=false;if(!WZ.back&&WZ.s&&WZ.s!==s&&!/^(busy|reset|done)$/.test(WZ.s)){WZ.h.push(WZ.s);if(WZ.h.length>40)WZ.h.shift()}WZ.back=false;WZ.s=s;wzSave();const F=ensureFlow(),x=F.income[WZ.ix],n=F.income.filter(i=>i.wz).length,B2='<p class="wzerr" hidden></p>';
   const go=(r,at,ch)=>{goRoom(r);if(at)walkTo(at,ch)};
   if(WZ.mon){const q=CURM(),ML=HM[q%12]+' '+Math.floor(q/12);
     if(s==='mhi'){go('all',[1500,1880],true);wzBub(`🗓️ <b>תכנון חודש ${ML}</b><br>נעבור על מה שנכנס ומה ששולם בפועל החודש. הסכומים יתווספו לחודשים הקודמים, והבית יציג את הממוצע של כולם.<div class="wzb2"><button type="button" data-wz="go:minc">💰 קודם ההכנסות</button><button type="button" class="sec" data-wz="go:cats">🧾 ישר להוצאות</button></div>`,true);return}
@@ -2781,7 +2781,7 @@ function wzGo(s,extra){if(!WZ)return;
   if(s==='name'){go('income',[1220,4300]);wzBub(`🌱 נוצר עץ כספים חדש!<br>איך נקרא למקור ההכנסה הזה?<input class="wzin" id="wzName" maxlength="40" placeholder="הזנת שם מקור ההכנסה (למשל: משכורת, דירה מושכרת)" value="${x&&!/^מקור הכנסה \d+$/.test(x.name)?esc(x.name):''}">${B2}<div class="wzb2"><button type="button" data-wz="name">אישור</button></div>`);return}
   if(s==='how'){go('income',[1220,4300]);wzBub(`💵 <b>${esc(x?x.name:'')}</b>: איך נזין את גובה ההכנסה?<div class="wzch"><button type="button" class="wzbig" data-wz="go:amt">✍️ הזנה ידנית של הסכום</button><label class="wzbig alt"><input type="file" accept="image/*,application/pdf" data-wzf hidden>📄 ייבוא תלוש משכורת<small>קובץ, מסמך או תמונה. הבינה המלאכותית תקרא אותו ותציב את הנתונים</small></label></div>${B2}`);return}
   if(s==='busy'){wzBub('⏳ קורא את התלוש… זה לוקח כמה שניות.');return}
-  if(s==='amt'){const p=extra||{};go('income',[1220,4300]);
+  if(s==='amt'){const p=extra||(x&&x.wz&&x.wz.net?{net:WZ.gross&&x.wz.gross?x.wz.gross:x.wz.net,tax:x.wz.tax,ni:x.wz.ni,pen:x.wz.pen,hish:x.wz.hish}:{});go('income',[1220,4300]);
     wzBub(`${p.from?'✓ קראתי את התלוש. כדאי לבדוק שהסכומים נכונים:':`✍️ <b>${esc(x?x.name:'')}</b>: כמה נכנס כל חודש?`}${p.from&&!p.tax&&!p.ni?'<br><small class="muted">מס הכנסה וביטוח לאומי לא נקראו מהתלוש. אפשר להשלים אותם כאן.</small>':''}
       ${p.from?'':`<div class="wzseg" role="radiogroup"><label><input type="radio" name="kind" value="net"${WZ.gross?'':' checked'}>נטו לבנק</label><label><input type="radio" name="kind" value="gross"${WZ.gross?' checked':''}>ברוטו</label></div><p class="wzhint muted">${wzHint()}</p>`}<div class="wzf">${wzRow(WZ.gross&&!p.from?'💵 סכום ברוטו':'💵 נכנס לחשבון (נטו)','net',p.net,WZ.gross&&!p.from?'לפני כל הניכויים':'הסכום שמגיע לבנק')}${wzRow('🏛️ מס הכנסה','tax',p.tax,'לא חובה')}${wzRow('🛡️ ביטוח לאומי ומס בריאות','ni',p.ni,'לא חובה')}${wzRow('🐷 הפקדה לפנסיה','pen',p.pen,'עובד ומעסיק יחד, לא חובה')}${wzRow('📚 הפקדה לקרן השתלמות','hish',p.hish,'לא חובה')}</div>${B2}
       <div class="wzb2"><button type="button" data-wz="amt">שמירה</button><button type="button" class="sec" data-wz="go:how">חזרה</button></div>`);return}
@@ -2823,7 +2823,8 @@ function wzAct(a){const F=ensureFlow(),el=$('guide'),val=n=>{const i=el.querySel
   if(a==='keep'){PREFS.noWz=1;saveMeta();wzPause();return}
   if(a==='reset'){if(typeof closeEditor==='function')closeEditor();for(const m of STATE.months)queueSave(m.id,null);if(FLOWDOC)queueSave('flow',null);FLOWDOC=null;CHANGES=[];PREFS.bare=true;PREFS.wizDone=0;
     STATE={months:[starterBlock()],history:[]};viewIdx=0;for(const m of STATE.months)queueSave(m.id,monthDoc(m));saveMeta();try{localStorage.removeItem(WZK)}catch(_){}renderTodo();rebuildAll();WZ=null;wzStart();return}
-  if(a==='back'){const p=(WZ.h&&WZ.h.pop())||WZPREV[WZ.s];if(WZ.ix<0&&F.income.length)WZ.ix=F.income.length-1;if(p){WZ.back=true;wzGo(p)}return}
+  if(a==='fwd'){const n=WZ.f&&WZ.f.pop();if(n){WZ.h=WZ.h||[];WZ.h.push(WZ.s);WZ.back=true;WZ.fwd=true;wzGo(n)}return}
+  if(a==='back'){const p=(WZ.h&&WZ.h.pop())||WZPREV[WZ.s];if(p){WZ.f=WZ.f||[];WZ.f.push(WZ.s);WZ.fwd=true}if(WZ.ix<0&&F.income.length)WZ.ix=F.income.length-1;if(p){WZ.back=true;wzGo(p)}return}
   if(a.startsWith('go:')){wzGo(a.slice(3));return}
   if(a==='minc'){const q=CURM();F.income.forEach((x,i)=>{const v=val('i'+i);x.m=x.m||{};if(String(v).trim()==='')delete x.m[q];else x.m[q]=wzN(v)});saveFlow();rebuildAll();wzGo('cats');return}
   if(a.startsWith('mcf:')){const c=F.cats[+a.slice(4)];if(c){const q=CURM();c.subs.forEach((x,k)=>{const v=val('r'+k);x.m=x.m||{};if(String(v).trim()===''||!wzN(v))delete x.m[q];else{x.m[q]=wzN(v);delete x.avg;if(x.u)delete x.u[q]}})}saveFlow();rebuildAll();toast('✓ נשמר',2000);wzGo('cats');return}
