@@ -903,7 +903,7 @@ function buildFlow3D0(R){
     {const SL=V.incT-V.expT,th=scaleTilt(V.expT,SL),[su,sv]=SCPOS;
       
       label(`🧾 כל ההוצאות<strong>${esc(fmt(V.expT))}</strong>${V.depT?`<i>כולל ${esc(fmt(V.depT))} חיסכון ופנסיה</i>`:''}`,'plate fx scl ex',su-SCB*Math.cos(th),sv,SCH-SCB*Math.sin(th)-20,'ff');
-      label(`💧 נשאר נזיל<strong>${esc(sgn(SL))}</strong>`,'plate fx scl '+(SL>=0?'ok':'bad'),su+SCB*Math.cos(th),sv,SCH+SCB*Math.sin(th)-20,'ff')}
+      label(`💧 נטו לבנק<strong>${esc(sgn(SL))}</strong>`,'plate fx scl '+(SL>=0?'ok':'bad'),su+SCB*Math.cos(th),sv,SCH+SCB*Math.sin(th)-20,'ff')}
     if(!bare||lockIn)label(`🔒 לחדר הנעול${V.penT?`<small>מהמשכורות לפנסיה ולהשתלמות: <span class="n">${esc(fmt(V.penT))}</span></small>`:''}${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.lock))}</span></small>`:V.depT?`<small>הפקדות <span class="n">${esc(fmt(V.depT))}</span></small>`:''}`,'sign flw lock',2200,1330,120);
     if(!bare||liqIn)label(`💧 לחדר הנזיל${a?`<small>בפועל ב${esc(a.month)}: <span class="n">${esc(sgn(a.liq))}</span></small>`:`<small>צפוי <span class="n">${esc(fmt(V.left-V.depT))}</span></small>`}`,'sign flw liq',800,1640,120);
     label(fsignHTML(V),'sign fsign fsm',SCPOS[0],SCPOS[1]+110,0,'ff')}
