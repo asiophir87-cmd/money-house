@@ -2751,8 +2751,10 @@ function wzDrawers(){const F=flowData();if(GDEMO||MODE!=='live'||!F||!bareHouse(
   for(const b of ch)queueSave(b.id,monthDoc(b));if(meta)saveMeta()}
 const wzEst=(o,d)=>{const E=PREFS&&Array.isArray(PREFS.est)?PREFS.est:[];return !!(o&&o.cat&&d&&d.ref&&E.some(e=>!e.man&&e.cat===o.cat.cat&&e.loc===first(d.ref.loc)))};
 function wzHold(name,loc){const b=B();if(!b)return;let c=b.holdings.find(h=>!isLiq(h)&&h.cat===name);if(!c){c={cat:name,kidFund:false,rows:[]};b.holdings.push(c)}if(!c.rows.some(r=>r.loc===loc))c.rows.push({loc,amt:0})}
+// the step before each step, when the guide was opened again in the middle and has no steps of its own yet
+const WZPREV={inc:'hi',name:'inc',how:'name',amt:'how',more:'amt',a1:'more',a2:'a1',upq:'a2',upy:'upq',upd:'a2',cats:'a2',cf:'cats',carN:'cats',car:'carN',tel1:'cats',tel2:'tel1',tel:'tel1',catx:'cats',left:'cats',end:'left',minc:'mhi',mend:'cats'};
 function wzBub(html,cheer){const el=$('guide');el.hidden=false;document.body.classList.add('guiding');
-  el.innerHTML=`<img class="gface${cheer?' cheer':''}" src="guide-face.jpg" alt=""><div class="gbub wzb" role="dialog" aria-live="polite"><button type="button" class="wzx" data-wz="pause" aria-label="הפסקה">✕</button>${WZ&&WZ.h&&WZ.h.length?'<button type="button" class="wzback" data-wz="back">→ חזרה שלב אחד</button>':''}<div class="gtx">${html}</div></div>`;
+  el.innerHTML=`<img class="gface${cheer?' cheer':''}" src="guide-face.jpg" alt=""><div class="gbub wzb" role="dialog" aria-live="polite"><button type="button" class="wzx" data-wz="pause" aria-label="הפסקה">✕</button>${WZ&&((WZ.h&&WZ.h.length)||WZPREV[WZ.s])?'<button type="button" class="wzback" data-wz="back">→ חזרה שלב אחד</button>':''}<div class="gtx">${html}</div></div>`;
   el.style.bottom=(($('dock').offsetHeight||70)+10)+'px';const i=el.querySelector('input:not([type=file])');if(i)setTimeout(()=>i.focus(),60)}
 const wzErr=t=>{const p=$('guide').querySelector('.wzerr');if(p){p.textContent=t;p.hidden=false}};
 function wzStart(){if(!wzOn())return;if(LAY)exitLay();closeCardNow();if(panelObj)closePanelUI();closeAddUI();
@@ -2821,7 +2823,7 @@ function wzAct(a){const F=ensureFlow(),el=$('guide'),val=n=>{const i=el.querySel
   if(a==='keep'){PREFS.noWz=1;saveMeta();wzPause();return}
   if(a==='reset'){if(typeof closeEditor==='function')closeEditor();for(const m of STATE.months)queueSave(m.id,null);if(FLOWDOC)queueSave('flow',null);FLOWDOC=null;CHANGES=[];PREFS.bare=true;PREFS.wizDone=0;
     STATE={months:[starterBlock()],history:[]};viewIdx=0;for(const m of STATE.months)queueSave(m.id,monthDoc(m));saveMeta();try{localStorage.removeItem(WZK)}catch(_){}renderTodo();rebuildAll();WZ=null;wzStart();return}
-  if(a==='back'){const p=WZ.h&&WZ.h.pop();if(p){WZ.back=true;wzGo(p)}return}
+  if(a==='back'){const p=(WZ.h&&WZ.h.pop())||WZPREV[WZ.s];if(WZ.ix<0&&F.income.length)WZ.ix=F.income.length-1;if(p){WZ.back=true;wzGo(p)}return}
   if(a.startsWith('go:')){wzGo(a.slice(3));return}
   if(a==='minc'){const q=CURM();F.income.forEach((x,i)=>{const v=val('i'+i);x.m=x.m||{};if(String(v).trim()==='')delete x.m[q];else x.m[q]=wzN(v)});saveFlow();rebuildAll();wzGo('cats');return}
   if(a.startsWith('mcf:')){const c=F.cats[+a.slice(4)];if(c){const q=CURM();c.subs.forEach((x,k)=>{const v=val('r'+k);x.m=x.m||{};if(String(v).trim()===''||!wzN(v))delete x.m[q];else{x.m[q]=wzN(v);delete x.avg;if(x.u)delete x.u[q]}})}saveFlow();rebuildAll();toast('✓ נשמר',2000);wzGo('cats');return}
