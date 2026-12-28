@@ -2712,6 +2712,7 @@ const WZG=[{n:'תשלומים על הדירה',e:'🏠',f:[['שכר דירה'],[
 const WZCAR=[['ביטוחים','עלות ביטוחים לכל השנה',1],['טסט ואגרה','עלות טסט לרכב + האגרה (לשנה)',1],['דלק','הוצאות דלק החודש'],['מוסך','הוצאות על טיפולים במוסך החודש'],['חניונים','הוצאות על חניונים בתשלום החודש'],['כביש 6','הוצאות על כביש 6 החודש']];
 const wzStore=()=>{let o=null;try{o=JSON.parse(localStorage.getItem(WZK)||'null');if(!(o&&user&&o.who===user.uid))o=null}catch(_){o=null}
   const c=PREFS.wzAt;if(c&&c.s&&(!o||(c.at||0)>(o.at||0)))o=c;
+  {const F=flowData();if(o&&/^(hi|inc)$/.test(o.s)&&F&&F.income.some(i=>i.wz))o=null}
   // a house that the guide already filled on another device, before the place was kept: go on after what is there
   if(!o){const F=flowData();if(F&&F.income.some(i=>i.wz)){const ix=F.income.length-1;o={s:F.cats.some(c=>c.wz||c.man)?'cats':'more',ix,ci:0}}}
   return o};
@@ -2766,9 +2767,10 @@ function wzDrawers(){const F=flowData();if(GDEMO||MODE!=='live'||!F||!bareHouse(
 const wzEst=(o,d)=>{const E=PREFS&&Array.isArray(PREFS.est)?PREFS.est:[];return !!(o&&o.cat&&d&&d.ref&&E.some(e=>!e.man&&e.cat===o.cat.cat&&e.loc===first(d.ref.loc)))};
 function wzHold(name,loc){const b=B();if(!b)return;let c=b.holdings.find(h=>!isLiq(h)&&h.cat===name);if(!c){c={cat:name,kidFund:false,rows:[]};b.holdings.push(c)}if(!c.rows.some(r=>r.loc===loc))c.rows.push({loc,amt:0})}
 // the step before each step, when the guide was opened again in the middle and has no steps of its own yet
+const WZSKIP=s=>/^(hi|inc|name|how|amt|more)$/.test(s)?'a1':/^(a1|a2|upq|upy|upd)$/.test(s)?'cats':/^(cats|cf|carN|car|tel1|tel2|tel|catx)$/.test(s)?'left':s==='mhi'?'minc':s==='minc'?'cats':null;
 const WZPREV={inc:'hi',name:'inc',how:'name',amt:'how',more:'amt',a1:'more',a2:'a1',upq:'a2',upy:'upq',upd:'a2',cats:'a2',cf:'cats',carN:'cats',car:'carN',tel1:'cats',tel2:'tel1',tel:'tel1',catx:'cats',left:'cats',end:'left',minc:'mhi',mend:'cats'};
 function wzBub(html,cheer){const el=$('guide');el.hidden=false;document.body.classList.add('guiding');
-  el.innerHTML=`<img class="gface${cheer?' cheer':''}" src="guide-face.jpg" alt=""><div class="gbub wzb" role="dialog" aria-live="polite"><button type="button" class="wzx" data-wz="pause" aria-label="הפסקה">✕</button><div class="wzbf">${WZ&&((WZ.h&&WZ.h.length)||WZPREV[WZ.s])?'<button type="button" class="wzback" data-wz="back">→ חזרה שלב אחד</button>':''}${WZ&&WZ.f&&WZ.f.length?'<button type="button" class="wzback" data-wz="fwd">המשך שלב ←</button>':''}</div><div class="gtx">${html}</div></div>`;
+  el.innerHTML=`<img class="gface${cheer?' cheer':''}" src="guide-face.jpg" alt=""><div class="gbub wzb" role="dialog" aria-live="polite"><button type="button" class="wzx" data-wz="pause" aria-label="הפסקה">✕</button><div class="wzbf">${WZ&&((WZ.h&&WZ.h.length)||WZPREV[WZ.s])?'<button type="button" class="wzback" data-wz="back">→ חזרה שלב אחד</button>':''}${WZ&&WZ.f&&WZ.f.length?'<button type="button" class="wzback" data-wz="fwd">המשך שלב ←</button>':WZ&&WZSKIP(WZ.s)?'<button type="button" class="wzback" data-wz="skip">דלג ←</button>':''}</div><div class="gtx">${html}</div></div>`;
   el.style.bottom=(($('dock').offsetHeight||70)+10)+'px';const i=el.querySelector('input:not([type=file])');if(i)setTimeout(()=>i.focus(),60)}
 const wzErr=t=>{const p=$('guide').querySelector('.wzerr');if(p){p.textContent=t;p.hidden=false}};
 function wzStart(){if(!wzOn())return;if(LAY)exitLay();closeCardNow();if(panelObj)closePanelUI();closeAddUI();
@@ -2838,6 +2840,7 @@ function wzAct(a){const F=ensureFlow(),el=$('guide'),val=n=>{const i=el.querySel
   if(a==='reset'){if(typeof closeEditor==='function')closeEditor();for(const m of STATE.months)queueSave(m.id,null);if(FLOWDOC)queueSave('flow',null);FLOWDOC=null;CHANGES=[];PREFS.bare=true;PREFS.wizDone=0;
     STATE={months:[starterBlock()],history:[]};viewIdx=0;for(const m of STATE.months)queueSave(m.id,monthDoc(m));delete PREFS.wzAt;saveMeta();try{localStorage.removeItem(WZK)}catch(_){}renderTodo();rebuildAll();WZ=null;wzStart();return}
   if(a==='fwd'){const n=WZ.f&&WZ.f.pop();if(n){WZ.h=WZ.h||[];WZ.h.push(WZ.s);WZ.back=true;WZ.fwd=true;wzGo(n)}return}
+  if(a==='skip'){const n=WZSKIP(WZ.s);if(n){if(n==='a1'&&WZ.ix<0&&F.income.length)WZ.ix=F.income.length-1;wzGo(n)}return}
   if(a==='back'){const p=(WZ.h&&WZ.h.pop())||WZPREV[WZ.s];if(p){WZ.f=WZ.f||[];WZ.f.push(WZ.s);WZ.fwd=true}if(WZ.ix<0&&F.income.length)WZ.ix=F.income.length-1;if(p){WZ.back=true;wzGo(p)}return}
   if(a.startsWith('go:')){wzGo(a.slice(3));return}
   if(a==='minc'){const q=CURM();F.income.forEach((x,i)=>{const v=val('i'+i);x.m=x.m||{};if(String(v).trim()==='')delete x.m[q];else x.m[q]=wzN(v)});saveFlow();rebuildAll();wzGo('cats');return}
