@@ -2706,7 +2706,7 @@ let WZ=null;const WZK='mh.wz';
 const WZG=[{n:'תשלומים על הדירה',e:'🏠',f:[['שכר דירה'],['ארנונה','ששולם החודש (אם החשבון דו־חודשי ולא שולם החודש, משאירים ריק)'],['חשמל','ששולם החודש'],['מים','ששולם החודש'],['גז','ששולם החודש'],['ועד בית']]},
   {n:'רכב ותחבורה',e:'🚗',sp:'car'},{n:'תקשורת',e:'📱',sp:'tel'},
   {n:'צרכנות',e:'🛒',f:[['סופר ומכולת'],['פארם'],['ציוד לבית'],['ביגוד והנעלה']]},{n:'בריאות',e:'🩺',f:[['קופת חולים'],['תרופות'],['רופאים וטיפולים']]},
-  {n:'ביטוחים',e:'☂️',f:[['ביטוח חיים'],['ביטוח בריאות'],['ביטוח דירה ומבנה']]},{n:'הלוואות',e:'🏦',f:[['משכנתא','ההחזר ששולם החודש'],['הלוואה מהבנק','ההחזר ששולם החודש'],['הלוואה אחרת','למשל מקרן, מהעבודה או ממשפחה']]},{n:'ילדים וחינוך',e:'🧸',f:[['גן או מעון'],['צהרון'],['חוגים'],['בית ספר']]},
+  {n:'ביטוחים',e:'☂️',f:[['ביטוח חיים'],['ביטוח בריאות'],['ביטוח דירה ומבנה']]},{n:'משכנתא והלוואות',e:'🏦',f:[['משכנתא','ההחזר ששולם החודש'],['הלוואה מהבנק','ההחזר ששולם החודש'],['הלוואה אחרת','למשל מקרן, מהעבודה או ממשפחה']]},{n:'ילדים וחינוך',e:'🧸',f:[['גן או מעון'],['צהרון'],['חוגים'],['בית ספר']]},
   {n:'פנאי ובילויים',e:'🏖️',f:[['מסעדות ובילויים'],['טיולים וחופשות','ששולם החודש']]},
   {n:'מעשרות ותרומות',e:'💝',f:[['מעשרות ותרומות']]},{n:'חיות מחמד',e:'🐶',f:[['אוכל וטיפולים']]}];
 const WZCAR=[['ביטוחים','עלות ביטוחים לכל השנה',1],['טסט ואגרה','עלות טסט לרכב + האגרה (לשנה)',1],['דלק','הוצאות דלק החודש'],['מוסך','הוצאות על טיפולים במוסך החודש'],['חניונים','הוצאות על חניונים בתשלום החודש'],['כביש 6','הוצאות על כביש 6 החודש']];
@@ -2723,7 +2723,7 @@ function wzSync(F){const src=F.income.filter(x=>x.wz),nm=(x,t,f)=>src.filter(i=>
   put('tax','מיסים למדינה',src.map(x=>[nm(x,'מס הכנסה','tax'),x.wz.tax||0]))}
 function wzCat(F,n){return F.cats.find(c=>key(c.name)===key(n))}
 // the shopping and the clothing of the guide are now one category: consumption
-function wzMerge(F){const t=['קניות','ביגוד והנעלה'].map(n=>wzCat(F,n)).filter(Boolean);if(!t.length)return false;let c=wzCat(F,'צרכנות');if(!c){c={name:'צרכנות',man:true,subs:[]};F.cats.splice(F.cats.indexOf(t[0]),0,c)}
+function wzMerge(F){let rn=false;{const o=wzCat(F,'הלוואות');if(o&&!wzCat(F,'משכנתא והלוואות')){o.name='משכנתא והלוואות';rn=true}}const t=['קניות','ביגוד והנעלה'].map(n=>wzCat(F,n)).filter(Boolean);if(!t.length)return rn;let c=wzCat(F,'צרכנות');if(!c){c={name:'צרכנות',man:true,subs:[]};F.cats.splice(F.cats.indexOf(t[0]),0,c)}
   for(const o of t){for(const x of o.subs){const y=c.subs.find(y=>key(y.name)===key(x.name));if(y){y.m=Object.assign({},x.m||{},y.m||{});if(y.avg==null&&x.avg!=null)y.avg=x.avg}else c.subs.push(x)}F.cats.splice(F.cats.indexOf(o),1)}
   const f=['סופר ומכולת','פארם','ציוד לבית','ביגוד והנעלה'];c.subs.sort((a,b)=>(f.indexOf(a.name)+1||99)-(f.indexOf(b.name)+1||99));return true}
 // what was paid this month is kept for this month; the house shows the average of the months. A yearly cost (asAvg) is kept as a monthly average
