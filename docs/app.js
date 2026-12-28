@@ -910,7 +910,7 @@ function buildFlow3D0(R){
 }
 function fsignHTML(V){const a=V.act,gap=a?V.left-(a.liq+a.lock):null;
   return `<span class="fm"><button type="button" data-fm="old" aria-label="חודש קודם">›</button><em>${esc(V.label)}</em><button type="button" data-fm="new" aria-label="חודש הבא">‹</button></span>
-  <div class="fr"><span>💰 נכנס</span><b class="n">${esc(fmt(V.incT))}</b></div><div class="fr"><span>🧾 תשלומים</span><b class="n">${esc(sgn(-V.spent))}</b></div>${V.depT?`<div class="fr"><span>🔒 הפקדות לחיסכון</span><b class="n">${esc(sgn(-V.depT))}</b></div>`:''}<div class="fr tot"><span>💧 נשאר נזיל</span><b class="n">${esc(sgn(V.left-V.depT))}</b></div>${V.penT?`<div class="fr"><span>🔒 ועוד מהמשכורות לפנסיה (לפני הנטו)</span><b class="n">${esc(fmt(V.penT))}</b></div>`:''}
+  <div class="fr"><span>💰 נכנס</span><b class="n">${esc(fmt(V.incT))}</b></div><div class="fr"><span>🧾 תשלומים</span><b class="n">${esc(sgn(-V.spent))}</b></div>${V.depT?`<div class="fr"><span>🔒 הפקדות לחיסכון</span><b class="n">${esc(sgn(-V.depT))}</b></div>`:''}<div class="fr tot"><span>💧 נטו לבנק</span><b class="n">${esc(sgn(V.left-V.depT))}</b></div>${V.penT?`<div class="fr"><span>🔒 ועוד מהמשכורות לפנסיה (לפני הנטו)</span><b class="n">${esc(fmt(V.penT))}</b></div>`:''}
   ${a?`<div class="fa">בפועל ב${esc(a.month)}: 💧 <span class="n">${esc(sgn(a.liq))}</span> · 🔒 <span class="n">${esc(sgn(a.lock))}</span>${Math.abs(gap)>=1?`<br>פער מהחישוב: <span class="n">${esc(sgn(-gap))}</span>`:''}</div>`:''}`}
 function ensureFlow(){let F=flowData();if(!F){F={type:'flow',v:1,income:[],cats:[]};if(MODE==='demo')STATE.flow=F;else FLOWDOC=F}return normFlow(F)}
 function fDlg(title,fields,onOk){closeAddUI();const el=document.createElement('div');el.id='addDlg';el.className='addwrap';
