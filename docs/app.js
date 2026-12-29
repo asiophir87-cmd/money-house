@@ -195,7 +195,8 @@ function buildObjects(){layMig();
     lockSlots(locked),(it,i)=>PREFS.ctype[key(it.cat.cat)]==='cabinet'?[170,105,150,'cabinet']:[180,110,160,'dresser']);
   // the kids' funds stand like gateposts at the entrance of the kids corner
   const GP=[[KGATE[0]-150,'#e98fb0'],[KGATE[1]+30,'#6fb6e0'],[60,'#9fdc9a'],[820,'#f6d55c']];
-  c.locked.filter(isKidFund).forEach((cat,i)=>{const g=GP[i];const base=lockObj(cat,'kg'+i,g?g[1]:COLS[i%COLS.length]);
+  // in a house built by the guide the kids' funds are only in the kids' wardrobes
+  if(!bareHouse())c.locked.filter(isKidFund).forEach((cat,i)=>{const g=GP[i];const base=lockObj(cat,'kg'+i,g?g[1]:COLS[i%COLS.length]);
     o.push({...base,onote:/הראל/.test(cat.cat)?'תוספת 207 ש"ח לכל אחד בכל חודש מקצבת הילדים':/חיסכון לכל ילד/.test(cat.cat)?'תוספת 116 ש"ח לכל אחד בכל חודש':'',room:'locked',gate:true,...(g?{u:2010,v:g[0]}:spare(OC.locked,i)),wu:170,wv:120,h:175,f:'v',type:'dresser',short:shortName(cat.cat)})});
   // the general (non-kids) money of the Harel kids' fund is shown as a drawer in the provident-funds dresser
   {const kf=c.locked.find(x=>isKidFund(x)&&x.cat.includes('הראל')),gr=kf&&kf.rows.find(r=>/^כללי/.test(first(r.loc)));
