@@ -2754,7 +2754,7 @@ function wzDrawers(){const F=flowData();if(GDEMO||MODE!=='live'||!F||!bareHouse(
     const dup=E.find(o=>o!==e&&o.f===e.f&&o.id===x.wz.id);if(dup){for(const b of STATE.months){const h=b.holdings.find(h=>h.cat===dup.cat);const i=h?h.rows.findIndex(r=>first(r.loc)===dup.loc):-1;if(i>=0){h.rows.splice(i,1);ch.add(b)}}E.splice(E.indexOf(dup),1)}
     e.id=x.wz.id;meta=true}
   for(const [f,cat,lb] of WZF2){const src=F.income.filter(x=>x.wz&&x.wz[f]>0),many=src.length>1;
-    for(const x of src){const want=many?lb+' - '+x.name:lb;let e=E.find(e=>e.f===f&&e.id===x.wz.id);if(e&&e.inc!==x.name){e.inc=x.name;meta=true}
+    for(const x of src){const want=lb+' - '+x.name;void many;let e=E.find(e=>e.f===f&&e.id===x.wz.id);if(e&&e.inc!==x.name){e.inc=x.name;meta=true}
       if(!e){const B0=STATE.months[viewIdx]||STATE.months[STATE.months.length-1],old=[want,lb,lb+' - '+x.name].find(l=>rowOf(B0,cat,l)&&!E.some(o=>o.cat===cat&&o.loc===l));
         e={f,id:x.wz.id,inc:x.name,cat,loc:old||want,s:seqOf(B0.month)??cur,w:{}};E.push(e);meta=true}
       if(e.loc!==want){for(const b of STATE.months){const r=rowOf(b,cat,e.loc);if(r){r.loc=want+tail(r.loc);ch.add(b)}}e.loc=want;meta=true}
