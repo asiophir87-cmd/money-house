@@ -282,7 +282,7 @@ function rugG(par,id,r,c1,c2,text,tb){const L=layOf('rug',id)||{};
 // the mark is saved with the account when its house is started, so an existing house (the admin's) never changes
 const bareHouse=()=>{try{return !!(PREFS&&PREFS.bare)}catch(_){return false}};
 const newBare=()=>{try{return !!(FB&&MODE==='live'&&user&&!isAdminDev(user.uid))}catch(_){return false}};
-const DECOR=/^(arch|bed|bench|bush|cab|car|chair|desk|lamp|p-|sand|sofa|table|tv)/;
+const DECOR=/^(arch|bed|bench|bush|cab|car|chair|desk|lamp|p-|sand|sofa|table)/;
 function decoG(par,id,cu,cv,fn){if(DECOR.test(id)&&bareHouse())return new THREE.Group();const L=layOf('deco',id)||{},[mu,mw]=MV(cu,cv),u=L.u??mu,v=L.v??mw;
   const g=new THREE.Group();g.position.set(u*K,0,v*K);g.rotation.y=L.r||0;if(L.s)g.scale.setScalar(L.s);g.userData.lay={t:'deco',id,u,v};par.add(g);
   const inner=new THREE.Group();inner.position.set(-cu*K,0,-cv*K);g.add(inner);fn(inner);return g}
@@ -541,12 +541,19 @@ function cardEdit(st){
   ['pointerdown','pointerup','click'].forEach(t=>inp.addEventListener(t,ev=>ev.stopPropagation()));
 }
 function tvTexture(){
-  const W=1024,Hh=570,c=document.createElement('canvas');c.width=W;c.height=Hh;const g=c.getContext('2d');
-  g.fillStyle='#eaf4fb';g.fillRect(0,0,W,Hh);g.fillStyle='#33241a';g.font='700 44px Rubik, Arial';g.textAlign='center';g.direction='rtl';g.fillText('ההון שלנו לאורך זמן',W/2,64);
-  const H=D.history;const n=H.length;if(n){const max=Math.max(1,...H.map(x=>x.total))*1.08;const X=i=>60+(W-120)*(n<2?.5:i/(n-1)),Y=v=>Hh-40-(Hh-130)*(v/max);
-    g.strokeStyle='rgba(51,36,26,.15)';g.lineWidth=2;for(let k=1;k<=4;k++){const y=Y(max*k/4.4);g.beginPath();g.moveTo(50,y);g.lineTo(W-50,y);g.stroke()}
-    for(const [k,col] of [['total','#e3a92a'],['liquid','#2e8c86']]){g.strokeStyle=col;g.lineWidth=9;g.lineJoin='round';g.beginPath();H.forEach((x,i)=>{const px=X(i),py=Y(x[k]);i?g.lineTo(px,py):g.moveTo(px,py)});g.stroke()}}
-  const t=new THREE.CanvasTexture(c);return t;
+  const W=1280,Hh=720,c=document.createElement('canvas');c.width=W;c.height=Hh;const g=c.getContext('2d');
+  g.fillStyle='#102033';g.fillRect(0,0,W,Hh);g.fillStyle='#ffffff';g.font='700 52px Rubik, Arial';g.textAlign='center';g.direction='rtl';g.fillText('הסכום במרכז הבית בכל חודש',W/2,78);
+  const H=D.history.slice(-12);const n=H.length;
+  if(!n){g.fillStyle='#9fb6cc';g.font='500 40px Rubik, Arial';g.fillText('כאן יופיע הגרף אחרי החודש הראשון',W/2,Hh/2);return new THREE.CanvasTexture(c)}
+  const vals=H.map(x=>x.total),max=Math.max(1,...vals)*1.18,min=Math.min(0,...vals);
+  const L=90,R=W-90,T=140,B=Hh-110,X=i=>n<2?(L+R)/2:R-(R-L)*i/(n-1),Y=v=>B-(B-T)*((v-min)/(max-min||1));
+  g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=2;for(let k=0;k<=4;k++){const y=B-(B-T)*k/4;g.beginPath();g.moveTo(L-30,y);g.lineTo(R+30,y);g.stroke()}
+  if(n>1){g.beginPath();H.forEach((x,i)=>{const px=X(i),py=Y(x.total);i?g.lineTo(px,py):g.moveTo(px,py)});g.lineTo(X(n-1),B);g.lineTo(X(0),B);g.closePath();g.fillStyle='rgba(227,169,42,.22)';g.fill();
+    g.strokeStyle='#f2b630';g.lineWidth=10;g.lineJoin='round';g.beginPath();H.forEach((x,i)=>{const px=X(i),py=Y(x.total);i?g.lineTo(px,py):g.moveTo(px,py)});g.stroke()}
+  const every=Math.max(1,Math.ceil(n/6));
+  H.forEach((x,i)=>{const px=X(i),py=Y(x.total);g.fillStyle='#f2b630';g.beginPath();g.arc(px,py,n<2?20:13,0,7);g.fill();g.strokeStyle='#102033';g.lineWidth=4;g.stroke();
+    if(i%every===0||i===n-1){g.fillStyle='#ffffff';g.font=`700 ${n<2?54:34}px Rubik, Arial`;g.fillText(fmt(x.total),px,py-(n<2?40:26));g.fillStyle='#9fb6cc';g.font='500 30px Rubik, Arial';g.fillText(String(x.month||''),px,B+52)}});
+  return new THREE.CanvasTexture(c);
 }
 
 function init3D(){
@@ -623,7 +630,7 @@ function build3D(){
   decoG(R,'sofa',2660,1850,g=>{bx(g,2460,1790,16,400,120,55,'#e9e2d6',{edges:true});bx(g,2460,1880,16,400,30,120,'#e9e2d6',{edges:true});bx(g,2460,1790,16,40,120,95,'#e9e2d6',{edges:true});bx(g,2820,1790,16,40,120,95,'#e9e2d6',{edges:true});bx(g,2540,1820,71,90,50,30,'#f2c45a')});
   decoG(R,'p-t',2940,1090,g=>plant3(g,2940,1090,.9));decoG(R,'lamp-t',2070,1090,g=>lamp3(g,2070,1090));decoG(R,'desk',2105,1390,g=>{bx(g,2060,1300,0,90,180,110,'#9b6b45',{edges:true});bx(g,2075,1360,110,40,60,50,'#2a2a2e')});
   decoG(R,'tv',2710,1055,g=>{bx(g,2530,1020,0,360,70,60,'#9b6b45',{edges:true,id:'tv'});bx(g,2700,1050,60,20,20,30,'#2a2a2e',{id:'tv'});
-   const fr=bx(g,2520,1040,62,380,10,215,'#2a2a2e',{id:'tv'});const scr=new THREE.Mesh(new THREE.PlaneGeometry(3.6,1.98),new THREE.MeshBasicMaterial({map:tvTexture()}));scr.position.set(27.1,1.695,10.51);g.add(scr);tag(scr,'tv');void fr});
+   const fr=bx(g,2420,1040,70,580,10,330,'#1b1b1f',{id:'tv'});const scr=new THREE.Mesh(new THREE.PlaneGeometry(5.5,3.09),new THREE.MeshBasicMaterial({map:tvTexture()}));scr.position.set(27.1,2.35,10.51);g.add(scr);tag(scr,'tv');void fr});
   // garden
   bx(R,3190,2120,-10,120,630,2,'#d7cfc2',{cast:false});bx(R,3150,2005,-10,200,110,20,'#bfb6a8',{edges:true});bx(R,3180,2005,10,140,55,20,'#cfc7ba',{edges:true});
   decoG(R,'sand',1320,2310,g=>{bx(g,1180,2200,-10,280,220,30,'#c98a5a',{edges:true});bx(g,1200,2220,-10,240,180,32,'#f1d79a',{cast:false});bx(g,1260,2270,22,40,40,40,'#e8607a',{edges:true});bx(g,1360,2320,22,36,36,36,'#5f9be0',{edges:true})});
@@ -2771,8 +2778,8 @@ function wzDrawers(){const F=flowData();if(GDEMO||MODE!=='live'||!F||!bareHouse(
 const wzEst=(o,d)=>{const E=PREFS&&Array.isArray(PREFS.est)?PREFS.est:[];return !!(o&&o.cat&&d&&d.ref&&E.some(e=>!e.man&&e.cat===o.cat.cat&&e.loc===first(d.ref.loc)))};
 function wzHold(name,loc){const b=B();if(!b)return;let c=b.holdings.find(h=>!isLiq(h)&&h.cat===name);if(!c){c={cat:name,kidFund:false,rows:[]};b.holdings.push(c)}if(!c.rows.some(r=>r.loc===loc))c.rows.push({loc,amt:0})}
 // the step before each step, when the guide was opened again in the middle and has no steps of its own yet
-const WZSKIP=s=>/^(hi|inc|name|how|amt|inq|more\w*)$/.test(s)?'a1':/^(a1|a1b|a1c|a2|upq|upy|upd)$/.test(s)?'cats':/^(cats|cf|carN|car|tel1|tel2|tel|catx)$/.test(s)?'left':/^(left|lk\w*|kd\w*|lq\w*|sm\d)$/.test(s)?'end':s==='mhi'?'minc':s==='minc'?'cats':null;
-const WZPREV={lk1:'left',lk2:'lk1',lk3:'lk2',lkg:'lk3',lkh:'lkg',lko:'lkh',lked:'lkg',kd1:'lko',kd2:'kd1',kdq:'kd2',kdn:'kdq',kdc:'kdn',kdx:'kdc',lq1:'kdq',lq2:'lq1',lq3:'lq2',lq4:'lq3',lq5:'lq4',lqb:'lq5',lqb2:'lqb',lqo:'lqb',lqp:'lqo',lqp2:'lqp',lqe:'lqb',lqpe:'lqp',sm1:'lqp',sm2:'sm1',sm3:'sm2',sm4:'sm3',sm5:'sm4',sm6:'sm5',sm7:'sm6',sm8:'sm7',end:'sm8',inc:'hi',name:'inc',how:'name',amt:'how',inq:'amt',more:'inq',more2:'more',more3:'more2',more3b:'more3',more3c:'more3b',more3s1:'more3c',more3s2:'more3s1',more4:'more3s2',a1:'more4',a1b:'a1',a1c:'a1b',a2:'a1c',upq:'a2',upy:'upq',upd:'a2',cats:'a2',cf:'cats',carN:'cats',car:'carN',tel1:'cats',tel2:'tel1',tel:'tel1',catx:'cats',left:'cats',minc:'mhi',mend:'cats'};
+const WZSKIP=s=>/^(hi|inc|name|how|amt|inq|more\w*)$/.test(s)?'a1':/^(a1|a1b|a1c|a2|upq|upy|upd)$/.test(s)?'cats':/^(cats|cf|carN|car|tel1|tel2|tel|catx)$/.test(s)?'left':/^(left|lk\w*|kd\w*|lq\w*|sm\d+)$/.test(s)?'end':s==='mhi'?'minc':s==='minc'?'cats':null;
+const WZPREV={lk1:'left',lk2:'lk1',lk3:'lk2',lkg:'lk3',lkh:'lkg',lko:'lkh',lked:'lkg',kd1:'lko',kd2:'kd1',kdq:'kd2',kdn:'kdq',kdc:'kdn',kdx:'kdc',lq1:'kdq',lq2:'lq1',lq3:'lq2',lq4:'lq3',lq5:'lq4',lqb:'lq5',lqb2:'lqb',lqo:'lqb',lqp:'lqo',lqp2:'lqp',lqe:'lqb',lqpe:'lqp',sm1:'lqp',sm2:'sm1',sm3:'sm2',sm4:'sm3',sm5:'sm4',sm6:'sm5',sm7:'sm6',sm8:'sm7',sm9:'sm8',sm10:'sm9',end:'sm10',inc:'hi',name:'inc',how:'name',amt:'how',inq:'amt',more:'inq',more2:'more',more3:'more2',more3b:'more3',more3c:'more3b',more3s1:'more3c',more3s2:'more3s1',more4:'more3s2',a1:'more4',a1b:'a1',a1c:'a1b',a2:'a1c',upq:'a2',upy:'upq',upd:'a2',cats:'a2',cf:'cats',carN:'cats',car:'carN',tel1:'cats',tel2:'tel1',tel:'tel1',catx:'cats',left:'cats',minc:'mhi',mend:'cats'};
 // big arrows of the guide that point at rooms of the house
 let WZARR=[],WZARRP=null;function wzArrows(P){for(const el of WZARR){const i=LABELS.findIndex(L=>L.el===el);if(i>=0)LABELS.splice(i,1);el.remove()}WZARRP=P||null;WZARR=(P||[]).map(([u,v])=>label('<svg width="64" height="86" viewBox="0 0 64 86" aria-hidden="true"><path d="M20 2h24v44h18L32 84 2 46h18z" fill="#f08a24" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg>','wzarrow',u,v,260))}
 function wzBub(html,cheer){const el=$('guide');el.hidden=false;document.body.classList.add('guiding');
@@ -2875,7 +2882,9 @@ function wzGo(s,extra){if(!WZ)return;wzArrows(null);
   if(s==='sm5'){goRoom('all');walkerHide();wzBub('🔒 <b>חדר הכספים הנעולים</b> משקף לנו כמה כסף יושב בקופות הפנסיה, גמל והשתלמות.<br>כמובן הכספים שנכנסים לחדר מצטרפים לכספים שהיו כבר בחדר מחודשים קודמים.<div class="wzb2"><button type="button" data-wz="go:sm6">הבא</button></div>',false);wzArrows([[2600,1500]]);return}
   if(s==='sm6'){goRoom('all');walkerHide();wzBub('🧸 מתוך חדר הכספים הנעולים עוברים ל<b>חדר הילדים</b>, המשקף לנו כמה כסף יש לכל ילד מתוכנית "חיסכון לכל ילד".<br>יש לציין כי כספים אלו לא משוקפים במסלול ההכנסות, אלא מגיעים ישר מכספי המדינה.<div class="wzb2"><button type="button" data-wz="go:sm7">הבא</button></div>',false);wzArrows([[3600,1500]]);return}
   if(s==='sm7'){goRoom('all');walkerHide();wzBub('💧 <b>חדר הכספים הנזילים</b> משקף לנו כמה כסף נזיל יושב פיזית בכל מקום: בבנק, מזומן, פייבוקס וכד\'.<br>כמובן הכספים שנכנסים לחדר מצטרפים לכספים שהיו כבר בחדר מחודשים קודמים.<div class="wzb2"><button type="button" data-wz="go:sm8">הבא</button></div>',false);wzArrows([[500,1500]]);return}
-  if(s==='sm8'){goRoom('all');walkerHide();wzBub('🎯 <b>חדר ייעוד הכספים</b> עושה לנו סדר בראש: האם יש לנו מספיק תקציב עבור מטרות שונות שהגדרנו.<br>צריך לזכור שהוא משקף את <b>אותם כספים נזילים</b> בחדר הקודם.<div class="wzb2"><button type="button" data-wz="go:end">הבא</button></div>',false);wzArrows([[-500,1500]]);return}
+  if(s==='sm8'){goRoom('all');walkerHide();wzBub('🎯 <b>חדר ייעוד הכספים</b> עושה לנו סדר בראש: האם יש לנו מספיק תקציב עבור מטרות שונות שהגדרנו.<br>צריך לזכור שהוא משקף את <b>אותם כספים נזילים</b> בחדר הקודם.<div class="wzb2"><button type="button" data-wz="go:sm9">הבא</button></div>',false);wzArrows([[-500,1500]]);return}
+  if(s==='sm9'){goRoom('all');walkerHide();wzBub('🏠 סך הכספים הנמצאים ב<b>חדר הכספים הנעולים</b> וב<b>חדר הכספים הנזילים</b> משוקף לנו ב<b>מרכז הבית</b>.<div class="wzb2"><button type="button" data-wz="go:sm10">הבא</button></div>');wzArrows([[1500,1500]]);return}
+  if(s==='sm10'){walkerHide();goRoom('trend');setTimeout(()=>{if(WZ&&WZ.s==='sm10'){const asp=R3.camera.aspect,d=asp<.8?19:12;flyTo(new THREE.Vector3(17.1,.6,4.2),new THREE.Vector3(17.1,.6+d*.42,4.2+d))}},950);wzBub('📈 <b>ועכשיו לחדר המגמה.</b> חדר המשקף לנו את <b>מגמת הכספים</b> לאורך כל החודשים.<br>בטלוויזיה הגדולה יש גרף של הסכום שבמרכז הבית בכל חודש.<div class="wzb2"><button type="button" data-wz="go:end">הבא</button></div>',true);return}
   if(s==='end'){go('all',[1500,1880],true);wzBub('🎉 <b>בית הכספים שלכם מוכן!</b><br>עכשיו רואים מאיפה הכסף מגיע, לאן הוא הולך, ומה נשאר לנו בכל חודש.<br>מכאן אפשר להוסיף מגירות וסכומים בכל חדר ב<b>➕ הוספת אלמנטים</b>, ולשנות כל סכום בלחיצה עליו.<div class="wzb2"><button type="button" data-wz="done">סיום</button></div>',true);return}}
 async function wzSlip(file){wzGo('busy');try{if(!await aiCfg())throw new Error(aiOff());const isImg=/^image\//.test(file.type);
     const r=await aiSend({name:file.name,mime:isImg?'image/jpeg':'application/pdf',data:isImg?await imgB64(file):await fileB64(file),full:1});
