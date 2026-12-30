@@ -908,7 +908,8 @@ function buildFlow3D0(R){
     if(bare&&V.incT>0){const rts=[];
       for(const c of V.cats)if(c.c.wz==='lock')for(const x of c.subs){if(!(x.v>0))continue;const hk=/השתלמות/.test(x.name)?'השתלמות':'פנסי',o=OBJ.find(o=>o.cat&&!isLiq(o.cat)&&o.cat.cat.includes(hk));if(o)rts.push({pts:gr,to:[o.u+o.wu/2,o.v+o.wv/2,(o.h||120)+10],w:x.v})}
       const sp=WZF.split||{};
-      if(sp.inv>0){const [a,b]=fplace(R,'fx-lockbox2',2330,1200,'ff',g=>coinBox(g,130,90,'#5aa86a','#fff6dc',17));label(`<b>📈 להשקעה ארוכת טווח</b><strong>${esc(fmt(sp.inv))}</strong>`,'plate fx',a,b,140,'ff');rts.push({pts:gr,to:[a,b,90],w:sp.inv})}
+      // money for long-term investment goes straight to a dresser of the locked room, without a box of its own
+      if(sp.inv>0){const o=OBJ.find(o=>o.room==='locked'&&o.cat&&!isLiq(o.cat)&&!o.cat.kidFund&&!/פנסי|השתלמות/.test(o.cat.cat))||OBJ.find(o=>o.room==='locked'&&o.cat&&!isLiq(o.cat)&&!o.cat.kidFund);if(o)rts.push({pts:gr,to:[o.u+o.wu/2,o.v+o.wv/2,(o.h||120)+10],w:sp.inv})}
       if(sp.liq>0){const [a,b]=fplace(R,'fx-liqbox2',700,1500,'ff',g=>coinBox(g,130,90,'#5b93cc','#fff6dc',19));label(`<b>💧 לשימוש מיידי</b><strong>${esc(fmt(sp.liq))}</strong>`,'plate fx',a,b,140,'ff');rts.push({pts:bl,to:[a,b,90],w:sp.liq})}
       if(rts.length){const coins=[];for(let i=0;i<30;i++){const m=new THREE.Mesh(new THREE.CylinderGeometry(15*K,15*K,5*K,18),mat('#f6d55c',{emissive:'#5a4200'}));m.visible=false;R.add(m);coins.push(m)}
         for(const r of rts){let L=0;for(let i=0;i<r.pts.length-1;i++)L+=Math.hypot(r.pts[i+1][0]-r.pts[i][0],r.pts[i+1][1]-r.pts[i][1]);r.len=L}
