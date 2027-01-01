@@ -6,7 +6,7 @@
 /* עדכון אוטומטי: האתר בודק כל דקה (וגם בכל חזרה אליו) אם עלתה גרסה חדשה.
    אם כן, הוא שומר קודם את כל מה שבאמצע (window.__beforeUpdate באפליקציה) ואז נטען מחדש בגרסה החדשה,
    גם אם הוא פתוח באמצע עבודה. בכל עדכון קוד מעלים את המספר כאן ואת docs/version.txt לאותו מספר. */
-(function(){var V='182';window.APP_V=V;var busy=false,going=false;
+(function(){var V='183';window.APP_V=V;var busy=false,going=false;
 function go(t){if(going)return;going=true;
   var d=document.createElement('div');d.textContent='מתעדכן לגרסה חדשה…';d.style.cssText='position:fixed;z-index:99;left:50%;top:14px;transform:translateX(-50%);background:#3a2a1c;color:#fff8ec;padding:8px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)';
   (document.body||document.documentElement).appendChild(d);
@@ -290,6 +290,7 @@ body:has(#editor.on) #wzBtn,body:has(#addDlg) #wzBtn,body.guiding #wzBtn{display
 @keyframes wzp{0%,100%{box-shadow:0 6px 18px rgba(160,70,10,.4),0 0 0 0 rgba(242,162,58,.55)}50%{box-shadow:0 6px 18px rgba(160,70,10,.4),0 0 0 12px rgba(242,162,58,0)}}
 #guide .wzb{position:relative;padding-top:14px}
 #guide .wzarrow{line-height:0;pointer-events:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35));animation:wzbob .9s ease-in-out infinite alternate}@keyframes wzbob{from{transform:translateY(-14px)}to{transform:translateY(4px)}}
+.minc{background:#eef7ee;border:2px solid #5aa86a;border-radius:14px;padding:10px 12px;margin:6px 0 10px;white-space:normal;line-height:1.7}.minc .big{font-size:1.5em}
 .wzbf{display:flex;justify-content:space-between;gap:8px;margin-inline-end:26px}.wzbf:empty{display:none}.wzback{display:block;margin:0 0 6px;background:none!important;color:#8a6a3a!important;border:1.5px solid #d8c3a0!important;border-radius:99px!important;padding:3px 12px!important;font-size:13px!important;font-weight:700}
 .wzx{position:absolute;top:4px;left:6px;background:none!important;color:#9a8670!important;padding:2px 8px!important;font-size:15px!important}
 #guide .wzbig{display:block;width:100%;margin-top:10px;font-size:16px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#3fb565,#2e9b4f);color:#fff;font-weight:800;text-align:center;border:0;cursor:pointer;box-shadow:0 4px 12px rgba(46,155,79,.3)}
@@ -398,6 +399,6 @@ body.editmode .plate.fin strong{border-bottom:2px dashed #8a5a32;cursor:text}bod
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=182"></script>
+<script src="app.js?v=183"></script>
 </body>
 </html>
